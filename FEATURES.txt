@@ -15,6 +15,23 @@ CUM ÎL PORNEȘTI
 - Cerință: Docker Desktop pornit (pentru interfață și căutare)
 - Detalii complete: „INSTRUCTIONS how to start.md”
 
+CHAT RAPID (⌥Space + iconița din bara de sus)
+- Instalare o singură dată: ./install-quick.sh (pornește apoi singur la login)
+- ⌥Space (Option+Space) oriunde în macOS: fereastră tip Spotlight pentru întrebări rapide
+- Alegi din fereastră: Rapid · 9B sau Deștept · 27B (⌘1 / ⌘2)
+- Buton Internet (⌘I): modelul scrie singur interogarea, caută și răspunde cu surse [1] pe care dai click
+- Buton Gândire (⌘T): raționează înainte, gândirea apare pliată deasupra răspunsului
+- Răspuns formatat frumos: liste, tabele, cod cu buton „Copiază”, temă light/dark automată
+- Poți continua conversația; ⌘N începe una nouă; Esc ascunde (sau oprește răspunsul în curs)
+- Pin: fereastra rămâne deschisă cât lucrezi în altă aplicație
+- Iconița ✨ din bara de sus (dreapta), ca la Docker: arată ce model e în memorie și câtă memorie e ocupată
+  - Pornește modelul rapid (9B) / deștept (27B)
+  - Oprește modelul (eliberează memoria imediat)
+  - Oprește tot / Pornește serverul
+  - ✨ = model în memorie, 🌙 = memorie liberă, ⏳ = se încarcă
+- Dacă serverul e oprit, ⌥Space îl pornește singur
+- Dezinstalare: ./install-quick.sh --remove
+
 CE O FACE SPECIALĂ
 - 100% local: nimic nu pleacă de pe Mac (doar căutarea pe internet, când o pornești tu)
 - Necenzurat: modele „abliterated”, fără refuzuri, moralizări sau disclaimere

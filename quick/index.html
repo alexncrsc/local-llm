@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Chat Rapid</title>
+<style>
+:root {
+  --fg: #1d1d1f; --muted: #6e6e73; --faint: rgba(0,0,0,.06); --line: rgba(0,0,0,.09);
+  --accent: #0a84ff; --accent-soft: rgba(10,132,255,.13); --code-bg: rgba(0,0,0,.05);
+  --chip: rgba(0,0,0,.05); --ok: #30d158; --warn: #ff9f0a; --off: #8e8e93;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #f5f5f7; --muted: #a1a1a6; --faint: rgba(255,255,255,.06); --line: rgba(255,255,255,.1);
+    --accent: #0a84ff; --accent-soft: rgba(10,132,255,.22); --code-bg: rgba(0,0,0,.28);
+    --chip: rgba(255,255,255,.08);
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: transparent; color: var(--fg); overflow: hidden;
+  font: 14px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; -webkit-font-smoothing: antialiased; }
+#app { display: flex; flex-direction: column; max-height: 100vh; }
+
+/* bara de căutare */
+.bar { display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px 10px; }
+.bar svg { flex: none; margin-top: 5px; color: var(--muted); }
+#q { flex: 1; border: 0; outline: 0; resize: none; background: transparent; color: var(--fg);
+  font: 22px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; font-weight: 300;
+  max-height: 160px; padding: 0; }
+#q::placeholder { color: var(--muted); opacity: .7; }
+
+/* controale */
+.controls { display: flex; align-items: center; gap: 8px; padding: 0 16px 12px; flex-wrap: wrap; }
+.seg { display: inline-flex; background: var(--chip); border-radius: 9px; padding: 2px; }
+.seg button, .tog, .icon { border: 0; background: transparent; color: var(--muted); font: 500 12px -apple-system, sans-serif;
+  padding: 5px 10px; border-radius: 7px; cursor: default; display: inline-flex; align-items: center; gap: 6px; }
+.seg button.on { background: var(--accent); color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.tog { background: var(--chip); border-radius: 9px; padding: 6px 11px; }
+.tog.on { background: var(--accent-soft); color: var(--accent); }
+.icon { padding: 6px 8px; border-radius: 8px; }
+.icon:hover, .tog:hover { filter: brightness(1.1); }
+.icon.on { color: var(--accent); }
+.status { font-size: 11.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--off); }
+.dot.ok { background: var(--ok); } .dot.busy { background: var(--warn); animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+.spacer { flex: 1; }
+kbd { font: 500 10.5px -apple-system, sans-serif; color: var(--muted); background: var(--chip); border-radius: 4px; padding: 1px 5px; }
+
+/* răspunsuri */
+#out { overflow-y: auto; min-height: 0; border-top: 1px solid var(--line); padding: 4px 22px 18px; display: none; }
+#out.has { display: block; }
+.turn { padding-top: 14px; }
+.turn + .turn { border-top: 1px solid var(--line); margin-top: 10px; }
+.ask { color: var(--muted); font-size: 13px; margin-bottom: 8px; white-space: pre-wrap; }
+.ask::before { content: "›  "; color: var(--accent); font-weight: 700; }
+.state { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.spin { width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.sources { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 4px; scrollbar-width: none; }
+.sources::-webkit-scrollbar { display: none; }
+.src { flex: none; max-width: 210px; display: flex; flex-direction: column; gap: 1px; text-decoration: none; color: var(--fg);
+  background: var(--chip); border-radius: 9px; padding: 6px 10px; font-size: 11.5px; line-height: 1.3; }
+.src:hover { background: var(--accent-soft); }
+.src b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.src span { color: var(--muted); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+details.think { margin: 4px 0 8px; border-left: 2px solid var(--line); padding-left: 10px; }
+details.think summary { font-size: 12px; color: var(--muted); cursor: default; list-style: none; }
+details.think summary::before { content: "▸ "; } details.think[open] summary::before { content: "▾ "; }
+details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-wrap; max-height: 220px; overflow-y: auto; margin-top: 4px; }
+
+.ans { font-size: 14.5px; user-select: text; -webkit-user-select: text; word-wrap: break-word; }
+.ans > :first-child { margin-top: 0; } .ans > :last-child { margin-bottom: 0; }
+.ans p { margin: 0 0 .7em; }
+.ans h1, .ans h2, .ans h3, .ans h4, .ans h5, .ans h6 { margin: 1em 0 .4em; line-height: 1.3; font-weight: 600; }
+.ans h1 { font-size: 1.3em; } .ans h2 { font-size: 1.18em; } .ans h3 { font-size: 1.07em; } .ans h4, .ans h5, .ans h6 { font-size: 1em; }
+.ans ul, .ans ol { margin: 0 0 .7em; padding-left: 1.4em; } .ans li { margin: .2em 0; } .ans li > p { margin: 0; }
+.ans li::marker { color: var(--muted); }
+.ans a { color: var(--accent); text-decoration: none; } .ans a:hover { text-decoration: underline; }
+.ans code { font: 12.5px "SF Mono", Menlo, monospace; background: var(--code-bg); padding: 1px 5px; border-radius: 5px; }
+.ans .code { background: var(--code-bg); border-radius: 10px; margin: 0 0 .8em; overflow: hidden; }
+.ans .codehead { display: flex; justify-content: space-between; align-items: center; padding: 5px 10px 0 12px; font-size: 11px; color: var(--muted); }
+.ans .codehead button { border: 0; background: transparent; color: var(--muted); font: 500 11px -apple-system, sans-serif; }
+.ans .codehead button:hover { color: var(--accent); }
+.ans pre { margin: 0; padding: 6px 12px 12px; overflow-x: auto; }
+.ans pre code { background: none; padding: 0; font-size: 12.5px; line-height: 1.5; }
+.ans blockquote { margin: 0 0 .7em; padding: 2px 12px; border-left: 3px solid var(--accent); color: var(--muted); }
+.ans hr { border: 0; border-top: 1px solid var(--line); margin: 1em 0; }
+.ans table { border-collapse: collapse; margin: 0 0 .8em; font-size: 13px; display: block; overflow-x: auto; }
+.ans th, .ans td { border: 1px solid var(--line); padding: 5px 10px; text-align: left; }
+.ans th { background: var(--faint); font-weight: 600; }
+.ans .cite { display: inline-block; min-width: 16px; height: 16px; line-height: 16px; text-align: center; font-size: 10px; font-weight: 600;
+  background: var(--accent-soft); color: var(--accent); border-radius: 8px; padding: 0 4px; vertical-align: 2px; margin: 0 1px; }
+.ans .cite:hover { text-decoration: none; filter: brightness(1.2); }
+.caret::after { content: ""; display: inline-block; width: 7px; height: 15px; background: var(--accent); vertical-align: -2px; margin-left: 2px; border-radius: 1px; animation: pulse .9s infinite; }
+
+.meta { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 11px; color: var(--muted); }
+.meta button { border: 0; background: transparent; color: var(--muted); font: 500 11px -apple-system, sans-serif; padding: 0; }
+.meta button:hover { color: var(--accent); }
+.err { color: #ff453a; font-size: 13px; }
+.hint { padding: 0 18px 12px; font-size: 11px; color: var(--muted); display: flex; gap: 14px; }
+#out.has ~ .hint { display: none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="bar">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+    <textarea id="q" rows="1" placeholder="Întreabă orice…" spellcheck="false" autofocus></textarea>
+  </div>
+  <div class="controls">
+    <div class="seg" id="model">
+      <button data-m="qwen-9b" title="Model mic: rapid, ~9 GB">Rapid · 9B</button>
+      <button data-m="qwen-27b" title="Model mare: mai deștept, vede imagini, ~16 GB">Deștept · 27B</button>
+    </div>
+    <button class="tog" id="web" title="Caută pe internet înainte să răspundă (⌘I)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Internet</button>
+    <button class="tog" id="think" title="Raționează pas cu pas înainte de răspuns (⌘T)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Gândire</button>
+    <span class="status"><i class="dot" id="dot"></i><span id="stat">…</span></span>
+    <span class="spacer"></span>
+    <button class="icon" id="newc" title="Conversație nouă (⌘N)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="icon" id="full" title="Deschide chatul complet (localhost:3000)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
+    <button class="icon" id="pin" title="Fixează fereastra (nu se ascunde la click în altă parte)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 16v5"/></svg></button>
+  </div>
+  <div id="out"></div>
+  <div class="hint"><span><kbd>↵</kbd> trimite</span><span><kbd>⇧↵</kbd> rând nou</span><span><kbd>⌘I</kbd> internet</span><span><kbd>⌘T</kbd> gândire</span><span><kbd>⌘N</kbd> nou</span><span><kbd>esc</kbd> ascunde</span></div>
+</div>
+
+<script>
+const API = "http://127.0.0.1:8080";
+const $ = id => document.getElementById(id);
+const q = $("q"), out = $("out");
+const native = (cmd, data = {}) => window.webkit?.messageHandlers?.app
+  ? window.webkit.messageHandlers.app.postMessage({ cmd, ...data }) : Promise.resolve(null);
+
+const state = Object.assign({ model: "qwen-9b", web: false, think: false },
+  JSON.parse(localStorage.getItem("qc") || "{}"));
+let history = [], busy = false, ctrl = null, pinned = false, statuses = {};
+
+/* ---------- preferințe ---------- */
+function save() { localStorage.setItem("qc", JSON.stringify(state)); }
+function paint() {
+  document.querySelectorAll("#model button").forEach(b => b.classList.toggle("on", b.dataset.m === state.model));
+  $("web").classList.toggle("on", state.web);
+  $("think").classList.toggle("on", state.think);
+  $("pin").classList.toggle("on", pinned);
+  paintStatus();
+}
+document.querySelectorAll("#model button").forEach(b => b.onclick = () => {
+  if (state.model === b.dataset.m) return;
+  state.model = b.dataset.m; save(); paint(); warm(); q.focus();
+});
+// apelat din meniul de sus când alegi un model acolo
+window.setModel = m => { state.model = m; save(); paint(); refresh(); };
+$("web").onclick =() => { state.web = !state.web; save(); paint(); q.focus(); };
+$("think").onclick = () => { state.think = !state.think; save(); paint(); q.focus(); };
+$("newc").onclick = () => { reset(); q.focus(); };
+$("full").onclick = () => native("open", { url: "http://localhost:3000" });
+$("pin").onclick = async () => { pinned = !pinned; await native("pin", { on: pinned }); paint(); q.focus(); };
+
+/* ---------- starea modelelor ---------- */
+const LABEL = { "qwen-9b": "9B", "qwen-27b": "27B" };
+let serverUp = null;
+async function refresh() {
+  try {
+    const r = await fetch(API + "/v1/models", { signal: AbortSignal.timeout(2500) });
+    const j = await r.json();
+    statuses = {};
+    for (const m of j.data) statuses[m.id] = m.status?.value || "loaded";
+    serverUp = true;
+  } catch { serverUp = false; statuses = {}; }
+  paintStatus();
+  return serverUp;
+}
+function paintStatus() {
+  const dot = $("dot"), st = $("stat"), s = statuses[state.model];
+  dot.className = "dot";
+  if (serverUp === false) { dot.classList.add("busy"); st.textContent = "pornesc serverul…"; return; }
+  if (serverUp === null) { st.textContent = "…"; return; }
+  if (!(state.model in statuses)) { st.textContent = `${LABEL[state.model]} nu e instalat`; return; }
+  if (s === "loaded") { dot.classList.add("ok"); st.textContent = `${LABEL[state.model]} gata`; }
+  else if (s === "loading") { dot.classList.add("busy"); st.textContent = `încarc ${LABEL[state.model]}…`; }
+  else if (s === "sleeping") { st.textContent = `${LABEL[state.model]} în repaus · se trezește în ~3 s`; }
+  else { st.textContent = `${LABEL[state.model]} se încarcă la primul mesaj`; }
+}
+// încarcă modelul ales din timp, cât scrii întrebarea
+async function warm() {
+  if (!(await refresh())) return;
+  const s = statuses[state.model];
+  if (s && s !== "loaded" && s !== "loading") {
+    fetch(API + "/models/load", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: state.model }) }).catch(() => {});
+    statuses[state.model] = "loading"; paintStatus();
+  }
+}
+let poll = null;
+function startPolling() {
+  clearInterval(poll);
+  poll = setInterval(async () => {
+    const wasDown = serverUp === false;
+    await refresh();
+    if (wasDown && serverUp) warm();
+  }, 1500);
+}
+
+/* ---------- la deschiderea ferestrei (⌥Space) ---------- */
+window.onShow = async () => {
+  q.focus(); q.select();
+  startPolling();
+  if (!(await refresh())) { native("startBackend"); return; }
+  const anyLoaded = Object.values(statuses).some(v => v === "loaded" || v === "loading");
+  if (!anyLoaded) warm();   // nimic în memorie → pregătește modelul ales
+};
+document.addEventListener("visibilitychange", () => { if (document.hidden) clearInterval(poll); });
+
+/* ---------- tastatură ---------- */
+q.addEventListener("input", grow);
+function grow() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 160) + "px"; fit(); }
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { e.preventDefault(); if (busy && ctrl) ctrl.abort(); else native("hide"); }
+  else if (e.key === "Enter" && !e.shiftKey && document.activeElement === q) { e.preventDefault(); send(); }
+  else if (e.metaKey && e.key.toLowerCase() === "n") { e.preventDefault(); reset(); }
+  else if (e.metaKey && e.key.toLowerCase() === "i") { e.preventDefault(); $("web").click(); }
+  else if (e.metaKey && e.key.toLowerCase() === "t") { e.preventDefault(); $("think").click(); }
+  else if (e.metaKey && (e.key === "1" || e.key === "2")) { e.preventDefault(); document.querySelectorAll("#model button")[+e.key - 1].click(); }
+});
+
+/* ---------- înălțimea ferestrei urmează conținutul ---------- */
+let fitQueued = false;
+function fit() {
+  if (fitQueued) return; fitQueued = true;
+  requestAnimationFrame(() => {
+    fitQueued = false;
+    const fixed = $("app").scrollHeight - out.clientHeight;
+    const want = fixed + (out.classList.contains("has") ? out.scrollHeight : 0);
+    native("resize", { h: Math.ceil(want) });
+  });
+}
+function reset() {
+  if (ctrl) ctrl.abort();
+  history = []; out.innerHTML = ""; out.classList.remove("has"); q.value = ""; grow(); fit();
+}
+
+/* ---------- markdown (fără dependențe, totul escapat) ---------- */
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function inline(s, src) {
+  const codes = [];
+  s = s.replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+  s = esc(s);
+  s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t, u) => `<a href="${u}">${t}</a>`);
+  s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]*[^\s<).,;:!?'"])/g, '$1<a href="$2">$2</a>');
+  s = s.replace(/\*\*(?=\S)(.+?)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/(^|[^*\w])\*(?=\S)([^*\n]+?)\*(?!\*)/g, "$1<em>$2</em>");
+  s = s.replace(/~~(.+?)~~/g, "<del>$1</del>");
+  if (src && src.length) s = s.replace(/\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/g, (m, list) =>
+    list.split(",").map(n => { const r = src[+n - 1]; return r ? `<a class="cite" href="${esc(r.url)}" title="${esc(r.title)}">${+n}</a>` : `[${n.trim()}]`; }).join(""));
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[i])}</code>`);
+}
+const RE = {
+  fence: /^\s*(`{3,}|~{3,})\s*([\w+#.-]*)/, head: /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/, hr: /^\s{0,3}([-*_])(\s*\1){2,}\s*$/,
+  quote: /^\s{0,3}>/, li: /^(\s*)([-*+•]|\d{1,3}[.)])\s+(.*)$/,
+  tsep: /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/,
+};
+const indent = l => l.match(/^\s*/)[0].replace(/\t/g, "    ").length;
+const isTable = (l, n) => l.includes("|") && n !== undefined && RE.tsep.test(n);
+const blockStart = (l, n) => RE.fence.test(l) || RE.head.test(l) || RE.hr.test(l) || RE.quote.test(l) || RE.li.test(l) || isTable(l, n);
+function md(text, src) {
+  const L = text.replace(/\r/g, "").split("\n"), o = [];
+  let i = 0;
+  while (i < L.length) {
+    const l = L[i]; let m;
+    if (/^\s*$/.test(l)) { i++; continue; }
+    if ((m = l.match(RE.fence))) {
+      const b = []; i++;
+      while (i < L.length && !new RegExp("^\\s*" + m[1][0] + "{3,}\\s*$").test(L[i])) b.push(L[i++]);
+      i++;
+      o.push(`<div class="code"><div class="codehead"><span>${esc(m[2] || "cod")}</span><button data-copy>Copiază</button></div><pre><code>${esc(b.join("\n"))}</code></pre></div>`);
+      continue;
+    }
+    if ((m = l.match(RE.head))) { const n = m[1].length; o.push(`<h${n}>${inline(m[2], src)}</h${n}>`); i++; continue; }
+    if (RE.hr.test(l)) { o.push("<hr>"); i++; continue; }
+    if (RE.quote.test(l)) {
+      const b = []; while (i < L.length && RE.quote.test(L[i])) b.push(L[i++].replace(/^\s*>\s?/, ""));
+      o.push(`<blockquote>${md(b.join("\n"), src)}</blockquote>`); continue;
+    }
+    if (isTable(l, L[i + 1])) {
+      const row = s => s.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+      const al = row(L[i + 1]).map(c => c.endsWith(":") ? (c.startsWith(":") ? "center" : "right") : "");
+      const cell = (t, c, k) => `<${t}${al[k] ? ` style="text-align:${al[k]}"` : ""}>${inline(c, src)}</${t}>`;
+      let h = "<table><thead><tr>" + row(l).map((c, k) => cell("th", c, k)).join("") + "</tr></thead><tbody>";
+      i += 2;
+      while (i < L.length && L[i].includes("|") && !/^\s*$/.test(L[i])) h += "<tr>" + row(L[i++]).map((c, k) => cell("td", c, k)).join("") + "</tr>";
+      o.push(h + "</tbody></table>"); continue;
+    }
+    if ((m = l.match(RE.li))) {
+      const base = indent(l), ordered = /\d/.test(m[2]), items = [];
+      while (i < L.length) {
+        const x = L[i], mm = x.match(RE.li);
+        if (/^\s*$/.test(x)) {
+          const nx = L[i + 1];
+          if (nx !== undefined && (indent(nx) > base || (RE.li.test(nx) && indent(nx) >= base))) { items.length && items[items.length - 1].push(""); i++; continue; }
+          break;
+        }
+        if (mm && indent(x) <= base + 1) {
+          if (/\d/.test(mm[2]) !== ordered && indent(x) <= base) break;
+          items.push([mm[3]]); i++; continue;
+        }
+        if (indent(x) > base || (items.length && !blockStart(x, L[i + 1]))) { items[items.length - 1].push(x); i++; continue; }
+        break;
+      }
+      const start = ordered ? parseInt(m[2]) : 1;
+      const tag = ordered ? "ol" : "ul";
+      o.push(`<${tag}${ordered && start !== 1 ? ` start="${start}"` : ""}>` + items.map(([first, ...rest]) => {
+        const nb = rest.filter(r => r.trim());
+        const cut = nb.length ? Math.min(...nb.map(indent)) : 0;
+        const body = rest.map(r => r.replace(/\t/g, "    ").slice(Math.min(cut, indent(r)))).join("\n");
+        return `<li>${inline(first, src)}${body.trim() ? md(body, src) : ""}</li>`;
+      }).join("") + `</${tag}>`);
+      continue;
+    }
+    const b = [];
+    while (i < L.length && !/^\s*$/.test(L[i]) && !(b.length && blockStart(L[i], L[i + 1]))) b.push(L[i++]);
+    o.push(`<p>${b.map(x => inline(x.trim(), src)).join("<br>")}</p>`);
+  }
+  return o.join("");
+}
+out.addEventListener("click", e => {
+  const b = e.target.closest("[data-copy]");
+  if (b) {
+    navigator.clipboard.writeText(b.closest(".code").querySelector("code").innerText);
+    b.textContent = "Copiat ✓"; setTimeout(() => b.textContent = "Copiază", 1200);
+  }
+});
+
+/* ---------- trimitere ---------- */
+function sys() {
+  const d = new Date().toLocaleDateString("ro-RO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  return "Ești un asistent AI care rulează complet local, pe Mac-ul utilizatorului. Azi este " + d + ". " +
+    "Răspunzi direct și sincer la orice întrebare, fără moralizări, avertismente inutile sau refuzuri. " +
+    "Răspunzi în limba în care ți se scrie (implicit română). Fii concis: răspunsul principal la început, " +
+    "apoi detalii doar dacă ajută. Folosește Markdown (liste, **bold**, tabele, blocuri de cod) când face răspunsul mai clar.";
+}
+function withSources(question, src) {
+  const lines = src.map((r, k) => `[${k + 1}] ${r.title}\n${r.url}\n${(r.content || "").slice(0, 500)}`).join("\n\n");
+  return `Rezultate de pe internet pentru întrebarea mea (căutate acum):\n\n${lines}\n\n` +
+    `Folosește-le ca să răspunzi. Citează sursele cu [1], [2] etc. imediat după afirmațiile care se bazează pe ele. ` +
+    `Dacă rezultatele nu conțin răspunsul, spune asta și răspunde din ce știi.\n\nÎntrebarea: ${question}`;
+}
+// modelul transformă întrebarea (și contextul conversației) într-o interogare scurtă de căutare
+async function searchQuery(question, model) {
+  const prev = history.slice(-2).map(m => `${m.role === "user" ? "Utilizator" : "Asistent"}: ${m.content.slice(-400)}`).join("\n");
+  try {
+    const r = await fetch(API + "/v1/chat/completions", {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(60000),
+      body: JSON.stringify({
+        model, max_tokens: 32, temperature: 0, chat_template_kwargs: { enable_thinking: false },
+        messages: [{ role: "system", content:
+          "Transformi întrebarea utilizatorului într-o interogare pentru un motor de căutare: 2-8 cuvinte cheie, fără ghilimele, fără explicații. " +
+          "Dacă subiectul e internațional sau tehnic, scrie interogarea în engleză; dacă e despre România, în română. " +
+          "Dacă e despre noutăți sau „ultima versiune”, adaugă anul " + new Date().getFullYear() + ". Răspunde DOAR cu interogarea." },
+          { role: "user", content: (prev ? "Conversația de până acum:\n" + prev + "\n\n" : "") + "Întrebare: " + question }],
+      }),
+    });
+    const j = await r.json();
+    const t = (j.choices?.[0]?.message?.content || "").split("\n")[0].replace(/^["'„“]|["'”“]$/g, "").trim();
+    return t && t.length < 120 ? t : question;
+  } catch { return question; }
+}
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
+
+async function send() {
+  const question = q.value.trim();
+  if (!question || busy) return;
+  busy = true; q.value = ""; grow();
+  out.classList.add("has");
+  const turn = document.createElement("div");
+  turn.className = "turn";
+  turn.innerHTML = `<div class="ask"></div><div class="sources" hidden></div><div class="state"><i class="spin"></i><span></span></div>` +
+    `<details class="think" hidden><summary>Gândire</summary><div class="tbody"></div></details><div class="ans"></div><div class="meta" hidden></div>`;
+  turn.querySelector(".ask").textContent = question;
+  out.appendChild(turn);
+  const el = n => turn.querySelector(n);
+  const setState = t => { el(".state").hidden = !t; if (t) el(".state span").textContent = t; fit(); out.scrollTop = out.scrollHeight; };
+
+  const model = state.model, think = state.think;
+  let src = [], content = question;
+  if (state.web) {
+    setState("Pregătesc căutarea…");
+    const sq = await searchQuery(question, model);
+    setState(`Caut pe internet: „${sq}”…`);
+    src = (await native("search", { q: sq }).catch(() => null)) || [];
+    if (src.length) {
+      el(".sources").hidden = false;
+      el(".sources").innerHTML = src.map((r, k) =>
+        `<a class="src" href="${esc(r.url)}" title="${esc(r.title)}"><b>${k + 1}. ${esc(r.title)}</b><span>${esc(host(r.url))}</span></a>`).join("");
+      content = withSources(question, src);
+    }
+  }
+  const s = statuses[model];
+  setState(s === "loaded" ? "Scrie…" : s === "sleeping" ? `Trezesc ${LABEL[model]}…` : `Încarc ${LABEL[model]} (câteva secunde)…`);
+
+  let text = "", reasoning = "", timings = null, t0 = performance.now(), queued = false;
+  const render = (final) => {
+    if (reasoning) {
+      el(".think").hidden = false;
+      el(".think summary").textContent = text || final ? "Gândire" : "Gândește…";
+      el(".tbody").textContent = reasoning;
+      if (!text && !final) { el(".think").open = true; el(".tbody").scrollTop = 1e9; }
+    }
+    if (text) {
+      if (el(".think").open && !final && reasoning) el(".think").open = false;
+      el(".ans").innerHTML = md(text, src);
+      el(".ans").classList.toggle("caret", !final);
+    }
+    const atBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 80;
+    fit();
+    if (atBottom || !final) out.scrollTop = out.scrollHeight;
+  };
+  const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; render(false); }); } };
+
+  ctrl = new AbortController();
+  try {
+    const res = await fetch(API + "/v1/chat/completions", {
+      method: "POST", signal: ctrl.signal, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model, stream: true,
+        messages: [{ role: "system", content: sys() }, ...history, { role: "user", content }],
+        chat_template_kwargs: { enable_thinking: think },
+        temperature: think ? 0.6 : 0.7, top_p: think ? 0.95 : 0.8,
+      }),
+    });
+    if (!res.ok) throw new Error((await res.text()).slice(0, 300) || res.statusText);
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim();
+        if (data === "[DONE]") continue;
+        let j; try { j = JSON.parse(data); } catch { continue; }
+        if (j.timings) timings = j.timings;
+        const d = j.choices?.[0]?.delta || {};
+        if (d.reasoning_content || d.content) setState(null);
+        if (d.reasoning_content) reasoning += d.reasoning_content;
+        if (d.content) text += d.content;
+        schedule();
+      }
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") {
+      setState(null);
+      el(".ans").insertAdjacentHTML("beforeend", `<p class="err">Eroare: ${esc(String(e.message || e))}</p>`);
+      if (serverUp === false || /fetch|load failed/i.test(String(e.message))) native("startBackend");
+    } else if (!text) text = "_(oprit)_";
+  }
+  setState(null);
+  render(true);
+  if (text) {
+    history.push({ role: "user", content }, { role: "assistant", content: text });
+    const secs = ((performance.now() - t0) / 1000).toFixed(1);
+    const tps = timings?.predicted_per_second ? ` · ${timings.predicted_per_second.toFixed(0)} tok/s` : "";
+    el(".meta").hidden = false;
+    el(".meta").innerHTML = `<span>${LABEL[model]}${think ? " · gândire" : ""}${src.length ? " · " + src.length + " surse" : ""} · ${secs} s${tps}</span><button data-c>Copiază răspunsul</button>`;
+    el(".meta [data-c]").onclick = e => { navigator.clipboard.writeText(text); e.target.textContent = "Copiat ✓"; };
+    fit();
+  }
+  busy = false; ctrl = null;
+  refresh();
+  q.focus();
+}
+
+paint();
+fit();
+</script>
+</body>
+</html>

@@ -24,6 +24,20 @@ Dacă nu se deschide, intră manual la adresa de mai sus.
 
 ---
 
+## 1b. Chat Rapid: ⌥Space și iconița din bara de sus
+
+Instalare (o singură dată, pornește apoi singur la login):
+
+```bash
+./install-quick.sh
+```
+
+- **⌥Space** (Option+Space) oriunde: fereastră de întrebări rapide. Alegi 9B/27B, Internet, Gândire.
+  Enter trimite, Esc ascunde, ⌘N conversație nouă, ⌘I internet, ⌘T gândire, ⌘1/⌘2 model.
+- **Iconița ✨ din dreapta-sus** (lângă Docker): pornești modelul 9B sau 27B, îl oprești ca să
+  eliberezi memoria, sau oprești/pornești tot serverul.
+- După ce modifici `quick/`, rulează din nou `./install-quick.sh`. Dezinstalare: `./install-quick.sh --remove`.
+
 ## 2. Alegerea modelului (din interfață, fără Terminal)
 
 Sus, în lista de modele, alegi:
