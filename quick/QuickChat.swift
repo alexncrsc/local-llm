@@ -45,7 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func menuWillOpen(_ menu: NSMenu) {
-        memLine.title = String(format: "   Memorie rezervată (model + sistem): %.1f GB", wiredGB())
+        memLine.title = String(format: "   Wired memory (model + system): %.1f GB", wiredGB())
         paintMenu(); refreshModels()
     }
     // mărimea și poziția alese de utilizator (trage de sus / din colțul dreapta-jos)
@@ -78,8 +78,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let main = NSMenu()
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Ascunde", action: #selector(hidePanel), keyEquivalent: "w")
-        appMenu.addItem(withTitle: "Ieșire", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Hide", action: #selector(hidePanel), keyEquivalent: "w")
+        appMenu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
         let editItem = NSMenuItem()
@@ -173,20 +173,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             m.addItem(it)
             return it
         }
-        askItem = add("Întreabă rapid  (⌥Space)", #selector(showPanel))
-        _ = add("Decupează din ecran în chat  (Tab+⌥+Space)", #selector(snipToChat))
-        _ = add("Deschide chatul complet", #selector(openFullChat))
+        askItem = add("Quick ask  (⌥Space)", #selector(showPanel))
+        _ = add("Snip screen into chat  (Tab+⌥+Space)", #selector(snipToChat))
+        _ = add("Open full chat", #selector(openFullChat))
         m.addItem(.separator())
-        item9 = add("Pornește modelul rapid (9B)", #selector(load9))
-        item27 = add("Pornește modelul deștept (27B)", #selector(load27))
-        itemUnload = add("Oprește modelul (eliberează memoria)", #selector(unloadAll))
+        item9 = add("Load fast model (9B)", #selector(load9))
+        item27 = add("Load smart model (27B)", #selector(load27))
+        itemUnload = add("Unload model (free memory)", #selector(unloadAll))
         m.addItem(.separator())
-        itemServer = add("Oprește tot (server + interfață)", #selector(toggleServer))
+        itemServer = add("Stop everything (server + UI)", #selector(toggleServer))
         m.addItem(.separator())
-        selItem = add("Preia textul selectat la ⌥Space", #selector(toggleGrab))
-        _ = add("Readu fereastra la mijloc (mărime inițială)", #selector(resetPlacement))
+        selItem = add("Grab selected text on ⌥Space", #selector(toggleGrab))
+        _ = add("Reset window position and size", #selector(resetPlacement))
         m.addItem(.separator())
-        let quit = NSMenuItem(title: "Ieșire din Chat Rapid", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit Chat Rapid", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.target = NSApp
         m.addItem(quit)
         m.delegate = self
@@ -257,23 +257,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func paintMenu() {
-        let name = ["qwen-9b": "Rapid (9B)", "qwen-27b": "Deștept (27B)"]
+        let name = ["qwen-9b": "Fast (9B)", "qwen-27b": "Smart (27B)"]
         var symbol = "sparkles"
         if let b = busyAction {
-            statusLine.title = b == "stop" ? "◌ Opresc…" : b == "start" ? "◌ Pornesc serverul…" : b == "unload" ? "◌ Eliberez memoria…" : "◌ Încarc modelul…"
+            statusLine.title = b == "stop" ? "◌ Stopping…" : b == "start" ? "◌ Starting server…" : b == "unload" ? "◌ Freeing memory…" : "◌ Loading model…"
             symbol = "hourglass"
         } else if !serverUp {
-            statusLine.title = "○ Oprit"
+            statusLine.title = "○ Stopped"
             symbol = "moon.zzz"
         } else if let m = loadedModel {
-            statusLine.title = "● Pornit: \(name[m] ?? m)"
+            statusLine.title = "● Running: \(name[m] ?? m)"
             symbol = working ? "ellipsis.bubble" : "sparkles"
         } else if models.values.contains("loading") {
-            statusLine.title = "◌ Se încarcă modelul…"
+            statusLine.title = "◌ Loading model…"
             symbol = "hourglass"
         } else {
             let sleeping = models.first { $0.value == "sleeping" }?.key
-            statusLine.title = sleeping != nil ? "○ \(name[sleeping!] ?? "") în repaus (memorie liberă)" : "○ Niciun model în memorie"
+            statusLine.title = sleeping != nil ? "○ \(name[sleeping!] ?? "") asleep (memory free)" : "○ No model in memory"
             symbol = "moon.zzz"
         }
         statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Chat Rapid")
@@ -285,13 +285,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         item9.isEnabled = !busy && models["qwen-9b"] != "loaded" && (models["qwen-9b"] != nil || !serverUp)
         item27.isEnabled = !busy && models["qwen-27b"] != "loaded" && (models["qwen-27b"] != nil || !serverUp)
         itemUnload.isEnabled = !busy && serverUp && models.values.contains { $0 == "loaded" || $0 == "loading" }
-        itemServer.title = serverUp ? "Oprește tot (server + interfață)" : "Pornește serverul (fără model)"
+        itemServer.title = serverUp ? "Stop everything (server + UI)" : "Start server (no model)"
         itemServer.isEnabled = !busy
 
         let trusted = AXIsProcessTrusted()
         selItem.state = grabSelection && trusted ? .on : .off
-        selItem.title = grabSelection && !trusted ? "Preia textul selectat la ⌥Space (cere permisiune…)"
-                                                  : "Preia textul selectat la ⌥Space"
+        selItem.title = grabSelection && !trusted ? "Grab selected text on ⌥Space (needs permission…)"
+                                                  : "Grab selected text on ⌥Space"
     }
 
     @objc func toggleGrab() {
@@ -384,7 +384,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                                          GetApplicationEventTarget(), 0, &hotKeyRef)
         if status != noErr {
             hotKeyOK = false
-            askItem.title = "Întreabă rapid  (⌥Space e folosit de altă aplicație)"
+            askItem.title = "Quick ask  (⌥Space is used by another app)"
             NSLog("Chat Rapid: nu pot înregistra ⌥Space (\(status))")
         }
         let id2 = EventHotKeyID(signature: OSType(0x51434854), id: 2)
@@ -627,8 +627,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func pickFiles(done: @escaping ([[String: String]]) -> Void) {
         let p = NSOpenPanel()
         p.allowsMultipleSelection = true; p.canChooseDirectories = false; p.canChooseFiles = true
-        p.message = "Alege imagini sau documente (PDF, Word, text…) pentru conversație"
-        p.prompt = "Adaugă"
+        p.message = "Choose images or documents (PDF, Word, text…) for the chat"
+        p.prompt = "Add"
         picking = true
         NSApp.activate(ignoringOtherApps: true)
         p.begin { resp in
@@ -984,7 +984,7 @@ extension AppDelegate {
                     out[type.contains("html") || type.isEmpty ? "html" : "text"] = html
                 } else { out["error"] = "tip nesuportat: \(type)" }
             } else {
-                out["error"] = err?.localizedDescription ?? "pagina nu s-a putut citi"
+                out["error"] = err?.localizedDescription ?? "couldn't read the page"
             }
             DispatchQueue.main.async { done(out) }
         }.resume()
@@ -1088,7 +1088,7 @@ final class Voice: NSObject {
 
     func start(reply: @escaping ([String: Any]) -> Void) {
         guard installed else {
-            reply(["error": "Dictarea nu e instalată. Rulează în Terminal: ./install-quick.sh --voice"]); return
+            reply(["error": "Dictation is not installed. Run in Terminal: ./install-quick.sh --voice"]); return
         }
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized: break
@@ -1096,13 +1096,13 @@ final class Voice: NSObject {
             AVCaptureDevice.requestAccess(for: .audio) { ok in
                 DispatchQueue.main.async {
                     if ok { self.start(reply: reply) }
-                    else { reply(["error": "Fără acces la microfon."]) }
+                    else { reply(["error": "No microphone access."]) }
                 }
             }
             return
         default:
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
-            reply(["error": "Microfonul e blocat pentru Chat Rapid: permite-l în System Settings › Privacy › Microphone."]); return
+            reply(["error": "Microphone is blocked for Chat Rapid: allow it in System Settings › Privacy › Microphone."]); return
         }
         ensureServer()
         let u = URL(fileURLWithPath: NSTemporaryDirectory() + "chatrapid-voice.wav")
@@ -1112,7 +1112,7 @@ final class Voice: NSObject {
                                        AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false]
         do {
             let r = try AVAudioRecorder(url: u, settings: settings)
-            guard r.record() else { reply(["error": "Nu pot porni înregistrarea."]); return }
+            guard r.record() else { reply(["error": "Can't start recording."]); return }
             recorder = r; file = u
             reply(["ok": true])
         } catch { reply(["error": "Microfon: \(error.localizedDescription)"]) }
@@ -1121,19 +1121,19 @@ final class Voice: NSObject {
     func cancel() { recorder?.stop(); recorder = nil }
 
     func stop(reply: @escaping ([String: Any]) -> Void) {
-        guard let r = recorder, let u = file else { reply(["error": "Nu înregistrez."]); return }
+        guard let r = recorder, let u = file else { reply(["error": "Not recording."]); return }
         let secs = r.currentTime
         r.stop(); recorder = nil
         if secs < 0.4 { reply(["text": ""]); return }
-        guard let audio = try? Data(contentsOf: u) else { reply(["error": "Înregistrare goală."]); return }
+        guard let audio = try? Data(contentsOf: u) else { reply(["error": "Empty recording."]); return }
         waitReady(deadline: Date().addingTimeInterval(90)) { ok in
-            guard ok else { reply(["error": "Serverul de dictare nu a pornit (vezi logs/whisper.log)."]); return }
+            guard ok else { reply(["error": "The dictation server didn't start (see logs/whisper.log)."]); return }
             var req = URLRequest(url: URL(string: "http://127.0.0.1:\(self.port)/transcribe")!)
             req.httpMethod = "POST"
             req.httpBody = audio
             req.timeoutInterval = 120
             URLSession.shared.dataTask(with: req) { data, _, err in
-                var out: [String: Any] = ["error": err?.localizedDescription ?? "Transcriere eșuată."]
+                var out: [String: Any] = ["error": err?.localizedDescription ?? "Transcription failed."]
                 if let d = data, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
                     out = j["text"] != nil ? ["text": j["text"]!, "language": j["language"] ?? ""] : ["error": j["error"] ?? "eroare"]
                 }

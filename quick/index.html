@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ro">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Chat Rapid</title>
@@ -186,32 +186,32 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 <div id="app">
   <div class="bar">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
-    <textarea id="q" rows="1" placeholder="Întreabă orice…" spellcheck="false" autofocus></textarea>
+    <textarea id="q" rows="1" placeholder="Ask anything…" spellcheck="false" autofocus></textarea>
     <span class="status"><i class="dot" id="dot"></i><span id="stat">…</span></span>
-    <button class="icon newc" id="newc" title="Conversație nouă (⌘N)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+    <button class="icon newc" id="newc" title="New chat (⌘N)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
   </div>
   <div class="ctx" id="ctx" hidden></div>
   <div class="controls">
     <div class="seg" id="model">
-      <button data-m="qwen-9b" title="Model mic 9B: rapid, ~9 GB (⌘1)">9B</button>
-      <button data-m="qwen-27b" title="Model mare 27B: mai deștept, vede imagini, ~16 GB (⌘2)">27B</button>
+      <button data-m="qwen-9b" title="Small model 9B: fast, ~9 GB (⌘1)">9B</button>
+      <button data-m="qwen-27b" title="Large model 27B: smarter, sees images, ~16 GB (⌘2)">27B</button>
     </div>
     <button class="tog" id="web"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span class="bd" id="webb"></span></button>
-    <button class="tog" id="deep" title="Research (⌘R): cercetare în mai mulți pași, citește ~10 pagini, raport cu surse (1–3 minute)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8M8 8.5h5M8 11h5M8 13.5h3"/></svg></button>
-    <button class="tog" id="pics" title="Doar poze (⌘P): scrii ce vrei să vezi, primești doar imagini, fără text"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></svg></button>
+    <button class="tog" id="deep" title="Research (⌘R): multi-step research, reads ~10 pages, report with sources (1–3 minutes)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8M8 8.5h5M8 11h5M8 13.5h3"/></svg></button>
+    <button class="tog" id="pics" title="Photos only (⌘P): type what you want to see, get just images, no text"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></svg></button>
     <button class="tog" id="think"><span id="thinki"></span></button>
     <span class="spacer"></span>
-    <button class="icon" id="mic" title="Dictează: ține apăsat ⌥Space oriunde (trimite singur), ⌥ în fereastră sau click aici"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-    <button class="icon" id="actb" title="Acțiunile tale (⌘,): butoanele pentru textul selectat"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button>
-    <button class="icon" id="histb" title="Istoric conversații (⌘Y)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button>
-    <button class="icon" id="attach" title="Adaugă imagini sau documente (PDF, Word, text…) · ⌘O; poți și să le tragi în fereastră"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-    <button class="icon" id="keysb" title="Scurtături de tastatură (⌘/)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h1M10.5 10h1M14.5 10h1M18 10h-.5M7 14h10"/></svg></button>
+    <button class="icon" id="mic" title="Dictate: hold ⌥Space anywhere (sends on release), hold ⌥ in the window, or click here"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button class="icon" id="actb" title="Your actions (⌘,): buttons for selected text"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button>
+    <button class="icon" id="histb" title="Chat history (⌘Y)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button>
+    <button class="icon" id="attach" title="Add images or documents (PDF, Word, text…) · ⌘O; you can also drag them into the window"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="icon" id="keysb" title="Keyboard shortcuts (⌘/)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h1M10.5 10h1M14.5 10h1M18 10h-.5M7 14h10"/></svg></button>
   </div>
   <div id="thinkbar" hidden></div>
-  <div id="hist" hidden><input id="hq" placeholder="Caută în conversațiile salvate…" spellcheck="false"><div id="hlist"></div></div>
+  <div id="hist" hidden><input id="hq" placeholder="Search saved chats…" spellcheck="false"><div id="hlist"></div></div>
   <div id="acts" hidden></div>
   <div id="out"></div>
-  <div id="keys" hidden><h4>În fereastră</h4><kbd>↵</kbd><span>trimite</span><kbd>⇧↵</kbd><span>rând nou</span><kbd>⌘1 / ⌘2</kbd><span>model 9B / 27B</span><kbd>⌘I</kbd><span>internet: auto → oprit → rapid → profund</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>doar poze</span><kbd>⌘T</kbd><span>nivel de gândire</span><kbd>⌘Y</kbd><span>istoric</span><kbd>⌘N</kbd><span>conversație nouă</span><kbd>⌘,</kbd><span>acțiunile tale</span><kbd>⌥1–9</kbd><span>acțiune pe textul selectat</span><kbd>⌘↵</kbd><span>pune răspunsul în aplicație</span><kbd>⌘⇧V</kbd><span>lipește din clipboard</span><kbd>⌘⇧S</kbd><span>decupează o zonă de ecran</span><kbd>⌘O</kbd><span>adaugă imagini sau documente</span><kbd>⌥ ținut</kbd><span>dictează</span><kbd>esc</kbd><span>oprește / închide / ascunde</span><kbd>⌘/</kbd><span>scurtăturile astea</span><span></span><span></span><h4>De oriunde</h4><kbd>⌥Space</kbd><span>deschide / ascunde (cu textul selectat)</span><kbd>⌥Space ținut</kbd><span>vorbește și trimite</span><kbd>Tab+⌥+Space</kbd><span>decupează din ecran în chat</span><kbd>⌥⇧Space</kbd><span>decupează din ecran (alternativă)</span></div>
+  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘1 / ⌘2</kbd><span>model 9B / 27B</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide (grabs selected text)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
   <div id="tip" hidden></div>
 </div>
 
@@ -243,16 +243,16 @@ function paint() {
   $("web").classList.toggle("on", w === 1 || w === 2);
   $("web").classList.toggle("off", w === 0 || special);
   $("webb").textContent = special ? "" : { "-1": "A", 0: "", 1: "", 2: "+" }[w];
-  $("web").dataset.tip = special ? `Internet: pauză cât e pornit ${w === 3 ? "Research" : "Doar poze"} · click = Auto (⌘I)`
-    : { "-1": "Internet: Auto · caută doar când întrebarea cere informații actuale", 0: "Internet: oprit · răspunde doar din ce știe modelul",
-        1: "Internet: rapid · folosește fragmentele din rezultate", 2: "Internet: profund · citește paginile întregi (mai lent, mai precis)" }[w] + " · click schimbă (⌘I)";
+  $("web").dataset.tip = special ? `Internet: paused while ${w === 3 ? "Research" : "Photos only"} is on · click = Auto (⌘I)`
+    : { "-1": "Internet: Auto · searches only when the question needs current info", 0: "Internet: off · answers only from what the model knows",
+        1: "Internet: quick · uses result snippets", 2: "Internet: deep · reads full pages (slower, more accurate)" }[w] + " · click to change (⌘I)";
   $("deep").classList.toggle("on", w === 3);
   $("pics").classList.toggle("on", w === 4);
   $("think").classList.toggle("on", state.think > 0);
   // nivelul ca 3 bare (ca semnalul): ține butonul la fel de lat ca înainte
   $("thinki").innerHTML = `<svg width="13" height="13" viewBox="0 0 13 13">${[0, 1, 2].map(i =>
     `<rect x="${i * 4.5}" y="${9 - i * 3.5}" width="3.2" height="${4 + i * 3.5}" rx="1" fill="currentColor" opacity="${i < state.think ? 1 : .3}"/>`).join("")}</svg>`;
-  $("think").dataset.tip = (state.think ? `Gândire ${THINK[state.think].short} (${thinkEta(state.think)})` : "Gândire oprită") + " · click pentru nivel, ⌘T schimbă";
+  $("think").dataset.tip = (state.think ? `Thinking: ${THINK[state.think].short} (${thinkEta(state.think)})` : "Thinking off") + " · click for levels, ⌘T cycles";
   if (!$("thinkbar").hidden) paintThinkbar();
   paintStatus();
 }
@@ -265,18 +265,18 @@ window.setModel = m => { state.model = m; save(); paint(); refresh(); };
 $("web").onclick = () => {
   const order = [-1, 0, 1, 2];
   state.web = order[(order.indexOf(state.web) + 1) % 4]; save(); paint(); q.focus();
-  flash({ "-1": "Internet: Auto (caută doar când e nevoie)", 0: "Internet oprit",
-          1: "Internet rapid: fragmente din rezultate", 2: "Internet profund: citește paginile întregi" }[state.web]);
+  flash({ "-1": "Internet: Auto (searches only when needed)", 0: "Internet off",
+          1: "Internet quick: result snippets", 2: "Internet deep: reads full pages" }[state.web]);
 };
 // Research și Doar poze: comutatoare separate; la oprire revine modul de internet de dinainte
 function special(mode, msg) {
   if (state.web === mode) state.web = state.webPrev ?? -1;
   else { if (state.web < 3) state.webPrev = state.web; state.web = mode; }
   save(); paint(); q.focus();
-  flash(state.web === mode ? msg : msg.split(":")[0] + " oprit");
+  flash(state.web === mode ? msg : msg.split(":")[0] + " off");
 }
-$("deep").onclick = () => special(3, "Research: cercetare în mai mulți pași, raport cu surse (1–3 minute)");
-$("pics").onclick = () => special(4, "Doar poze: scrie ce vrei să vezi, primești doar imagini");
+$("deep").onclick = () => special(3, "Research: multi-step research, report with sources (1–3 minutes)");
+$("pics").onclick = () => special(4, "Photos only: type what you want to see, get just images");
 // descrierea pe hover: instant, deasupra butonului (title-ul nativ apare greu)
 document.querySelectorAll(".controls button, #newc").forEach(b => {
   if (b.title) { b.dataset.tip = b.title; b.removeAttribute("title"); }
@@ -304,19 +304,19 @@ $("keysb").onclick = () => toggleKeys();
 // Nivelurile de gândire: buget de tokeni de raționament per model (după viteza măsurată pe M4 Pro:
 // 9B ≈ 32 tok/s, 27B ≈ 23 tok/s). La buget atins, llama.cpp oprește gândirea și modelul scrie răspunsul.
 const THINK = {
-  1: { name: "Scurtă", short: "scurtă", tip: "verificare rapidă, pentru întrebări simple", budget: { "qwen-9b": 768, "qwen-27b": 512 } },
-  2: { name: "Medie", short: "medie", tip: "bun pentru cele mai multe întrebări", budget: { "qwen-9b": 2560, "qwen-27b": 1536 } },
-  3: { name: "Lungă", short: "lungă", tip: "probleme grele: matematică, cod, logică", budget: { "qwen-9b": 6144, "qwen-27b": 4096 } },
+  1: { name: "Short", short: "short", tip: "quick check, for simple questions", budget: { "qwen-9b": 768, "qwen-27b": 512 } },
+  2: { name: "Medium", short: "medium", tip: "good for most questions", budget: { "qwen-9b": 2560, "qwen-27b": 1536 } },
+  3: { name: "Long", short: "long", tip: "hard problems: math, code, logic", budget: { "qwen-9b": 6144, "qwen-27b": 4096 } },
 };
 const TPS = { "qwen-9b": 32, "qwen-27b": 23 };
 const thinkEta = (lvl, m = state.model) => {
   const s = Math.round(THINK[lvl].budget[m] / TPS[m] / 5) * 5;
-  return s < 60 ? `până la ~${s} s` : `până la ~${Math.round(s / 60 * 2) / 2} min`.replace(".5", ",5");
+  return s < 60 ? `up to ~${s} s` : `up to ~${Math.round(s / 60 * 2) / 2} min`;
 };
 function paintThinkbar() {
-  const opts = [[0, "Oprită", "răspunde direct"], ...[1, 2, 3].map(l => [l, THINK[l].name, thinkEta(l)])];
-  $("thinkbar").innerHTML = `<span class="lbl">Gândire · ${LABEL[state.model]}</span>` + opts.map(([l, n, sub]) =>
-    `<button data-l="${l}" class="${state.think === l ? "on" : ""}" title="${l ? esc(THINK[l].tip) : "fără raționament, cel mai rapid"}">${n}<small>${sub}</small></button>`).join("");
+  const opts = [[0, "Off", "answers directly"], ...[1, 2, 3].map(l => [l, THINK[l].name, thinkEta(l)])];
+  $("thinkbar").innerHTML = `<span class="lbl">Thinking · ${LABEL[state.model]}</span>` + opts.map(([l, n, sub]) =>
+    `<button data-l="${l}" class="${state.think === l ? "on" : ""}" title="${l ? esc(THINK[l].tip) : "no reasoning, fastest"}">${n}<small>${sub}</small></button>`).join("");
   $("thinkbar").querySelectorAll("button").forEach(b => b.onclick = () => {
     state.think = +b.dataset.l; save(); $("thinkbar").hidden = true; paint(); fit(); q.focus();
   });
@@ -336,10 +336,10 @@ $("attach").onclick = async () => {
   for (const f of files) {
     if (f.image) await addImage(f.image);
     else if (f.text && f.text.trim()) texts.push(f);
-    else flash(`${f.name}: nu am putut citi textul (e scanat?)`);
+    else flash(`${f.name}: couldn't read the text (scanned?)`);
   }
   if (texts.length === 1) setContext(texts[0].text, texts[0].name);
-  else if (texts.length) setContext(texts.map(f => `=== ${f.name} ===\n${f.text.slice(0, Math.floor(40000 / texts.length))}`).join("\n\n"), `${texts.length} fișiere`);
+  else if (texts.length) setContext(texts.map(f => `=== ${f.name} ===\n${f.text.slice(0, Math.floor(40000 / texts.length))}`).join("\n\n"), `${texts.length} files`);
   q.focus();
 };
 $("mic").onclick = () => rec ? micStop() : micStart();
@@ -370,17 +370,17 @@ function flash(msg) {
 function paintStatus() {
   const dot = $("dot"), st = $("stat"), s = statuses[state.model];
   dot.className = "dot";
-  if (rec) { dot.classList.add("busy"); st.textContent = pttHold ? "ascult… eliberează ⌥Space ca să trimit" : altHold ? "ascult… eliberează ⌥ când termini" : "ascult… click pe 🎤 când termini"; return; }
-  if (pttHold) { dot.classList.add("busy"); st.textContent = "pornesc microfonul…"; return; }
-  if (transcribing) { dot.classList.add("busy"); st.textContent = "transcriu…"; return; }
+  if (rec) { dot.classList.add("busy"); st.textContent = pttHold ? "listening… release ⌥Space to send" : altHold ? "listening… release ⌥ when done" : "listening… click 🎤 when done"; return; }
+  if (pttHold) { dot.classList.add("busy"); st.textContent = "starting microphone…"; return; }
+  if (transcribing) { dot.classList.add("busy"); st.textContent = "transcribing…"; return; }
   if (flashMsg) { st.textContent = flashMsg; return; }
-  if (serverUp === false) { dot.classList.add("busy"); st.textContent = "pornesc serverul…"; return; }
+  if (serverUp === false) { dot.classList.add("busy"); st.textContent = "starting server…"; return; }
   if (serverUp === null) { st.textContent = "…"; return; }
-  if (!(state.model in statuses)) { st.textContent = `${LABEL[state.model]} nu e instalat`; return; }
-  if (s === "loaded") { dot.classList.add("ok"); st.textContent = `${LABEL[state.model]} gata`; }
-  else if (s === "loading") { dot.classList.add("busy"); st.textContent = `încarc ${LABEL[state.model]}…`; }
-  else if (s === "sleeping") { st.textContent = `${LABEL[state.model]} în repaus · se trezește în ~3 s`; }
-  else { st.textContent = `${LABEL[state.model]} se încarcă la primul mesaj`; }
+  if (!(state.model in statuses)) { st.textContent = `${LABEL[state.model]} is not installed`; return; }
+  if (s === "loaded") { dot.classList.add("ok"); st.textContent = `${LABEL[state.model]} ready`; }
+  else if (s === "loading") { dot.classList.add("busy"); st.textContent = `loading ${LABEL[state.model]}…`; }
+  else if (s === "sleeping") { st.textContent = `${LABEL[state.model]} asleep · wakes in ~3 s`; }
+  else { st.textContent = `${LABEL[state.model]} loads on first message`; }
 }
 // încarcă modelul ales din timp, cât scrii întrebarea
 async function warm() {
@@ -418,21 +418,23 @@ document.addEventListener("visibilitychange", () => {
 
 /* ---------- context: text selectat, clipboard, imagini, fișiere ---------- */
 const DEFAULT_ACTIONS = [
-  ["Explică", "Explică pe scurt și clar textul de mai sus."],
-  ["Tradu", "Tradu textul în română; dacă e deja în română, tradu-l în engleză. Dă doar traducerea."],
-  ["Rezumă", "Rezumă textul în câteva puncte esențiale."],
-  ["Corectează", "Corectează greșelile de gramatică, ortografie și punctuație, păstrând limba, tonul și sensul. Dă doar textul corectat."],
-  ["Răspunde", "Scrie un răspuns potrivit la acest mesaj, în limba lui."],
+  ["Explain", "Explică pe scurt și clar textul de mai sus."],
+  ["Translate", "Tradu textul în română; dacă e deja în română, tradu-l în engleză. Dă doar traducerea."],
+  ["Summarize", "Rezumă textul în câteva puncte esențiale."],
+  ["Fix grammar", "Corectează greșelile de gramatică, ortografie și punctuație, păstrând limba, tonul și sensul. Dă doar textul corectat."],
+  ["Reply", "Scrie un răspuns potrivit la acest mesaj, în limba lui."],
 ];
 const IMG_ACTIONS = [
-  ["Descrie", "Descrie ce se vede în imagine."],
-  ["Extrage textul", "Transcrie exact tot textul din imagine, păstrând structura."],
-  ["Explică", "Explică ce arată imaginea și ce înseamnă."],
+  ["Describe", "Descrie ce se vede în imagine."],
+  ["Extract text", "Transcrie exact tot textul din imagine, păstrând structura."],
+  ["Explain", "Explică ce arată imaginea și ce înseamnă."],
 ];
 // acțiunile pentru text le poate edita utilizatorul (⌘,): {name, prompt, paste}
 // paste = răspunsul se pune singur înapoi în aplicația de unde e textul
 let ACTIONS = (() => {
-  try { const a = JSON.parse(localStorage.getItem("qcActions")); if (Array.isArray(a) && a.length) return a; } catch {}
+  // numele implicite vechi (în română) → engleză; acțiunile tale proprii rămân cum le-ai scris
+  const RO = { "Explică": "Explain", "Tradu": "Translate", "Rezumă": "Summarize", "Corectează": "Fix grammar", "Răspunde": "Reply" };
+  try { const a = JSON.parse(localStorage.getItem("qcActions")); if (Array.isArray(a) && a.length) { a.forEach(x => { if (RO[x.name]) x.name = RO[x.name]; }); return a; } } catch {}
   return DEFAULT_ACTIONS.map(([name, prompt]) => ({ name, prompt, paste: false }));
 })();
 const saveActions = () => localStorage.setItem("qcActions", JSON.stringify(ACTIONS));
@@ -444,14 +446,14 @@ function runAction(k) {
   // text selectat chiar în fereastră (ex. o bucată dintr-un răspuns) → acțiunea lucrează pe el
   const sel = window.getSelection(), st = sel && !sel.isCollapsed ? sel.toString().trim() : "";
   if (st && out.contains(sel.anchorNode)) {
-    ctx.text = st; ctx.from = "răspuns"; ctx.images = []; sel.removeAllRanges();
+    ctx.text = st; ctx.from = "answer"; ctx.images = []; sel.removeAllRanges();
     send(a.prompt, a.name, {});          // fără „↩ auto”: textul nu vine din altă aplicație
     return true;
   }
   if (!ctx.text && !ctx.images.length) {
     // fără context: acțiunea lucrează pe textul scris în câmp
     const t = q.value.trim();
-    if (!t) { flash("Selectează un text (sau scrie-l aici) înainte de acțiune"); return true; }
+    if (!t) { flash("Select some text (or type it here) before running an action"); return true; }
     ctx.text = t; ctx.from = ""; q.value = ""; grow();
   }
   send(a.prompt, a.name, { paste: !!a.paste });
@@ -462,14 +464,14 @@ function paintCtx() {
   const parts = [];
   if (ctx.text) {
     const short = ctx.text.slice(0, 70).replace(/\s+/g, " ");
-    parts.push(`<span class="chip" title="${esc(ctx.text.slice(0, 800))}"><span>📎 ${ctx.from ? esc(ctx.from) + ": " : ""}„${esc(short)}${ctx.text.length > 70 ? "…" : ""}” · ${ctx.text.length.toLocaleString("ro-RO")} caractere</span><button class="x" data-x="text" title="Scoate">×</button></span>`);
+    parts.push(`<span class="chip" title="${esc(ctx.text.slice(0, 800))}"><span>📎 ${ctx.from ? esc(ctx.from) + ": " : ""}“${esc(short)}${ctx.text.length > 70 ? "…" : ""}” · ${ctx.text.length.toLocaleString("en-US")} chars</span><button class="x" data-x="text" title="Remove">×</button></span>`);
   }
-  ctx.images.forEach((u, k) => parts.push(`<span class="chip"><img src="${u}"><button class="x" data-x="img" data-k="${k}" title="Scoate">×</button></span>`));
-  if (parts.length) parts.push(actions().map((a, k) => `<button class="act" data-a="${k}" title="${k < 9 ? "⌥" + (k + 1) : ""}${a.paste ? " · pune răspunsul înapoi singur" : ""}">` +
+  ctx.images.forEach((u, k) => parts.push(`<span class="chip"><img src="${u}"><button class="x" data-x="img" data-k="${k}" title="Remove">×</button></span>`));
+  if (parts.length) parts.push(actions().map((a, k) => `<button class="act" data-a="${k}" title="${k < 9 ? "⌥" + (k + 1) : ""}${a.paste ? " · puts the answer back automatically" : ""}">` +
     `${k < 9 ? `<span class="n">${k + 1}</span>` : ""}${esc(a.name)}${a.paste ? " ↩" : ""}</button>`).join(""));
   $("ctx").innerHTML = parts.join("");
   $("ctx").hidden = !parts.length;
-  q.placeholder = parts.length ? "Întreabă ceva despre asta sau alege o acțiune…" : "Întreabă orice…";
+  q.placeholder = parts.length ? "Ask about this or pick an action…" : "Ask anything…";
   fit();
 }
 $("ctx").onclick = e => {
@@ -501,11 +503,11 @@ function shrink(url) {
 }
 async function addImage(url) {
   const s = url && await shrink(url);
-  if (!s) { flash("Imaginea nu s-a putut citi"); return; }
+  if (!s) { flash("Couldn't read the image"); return; }
   ctx.images.push(s);
   if (ctx.images.length > 4) ctx.images.shift();
   paintCtx(); q.focus();
-  if (state.model !== "qwen-27b") flash("Imaginile le vede doar 27B: comut automat la trimitere");
+  if (state.model !== "qwen-27b") flash("Only 27B sees images: switching automatically on send");
 }
 const readFile = f => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(null); fr.readAsDataURL(f); });
 async function addFile(f) {
@@ -513,16 +515,16 @@ async function addFile(f) {
   if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
     const data = ((await readFile(f)) || "").split(",")[1] || "";
     const t = await native("pdfText", { data });
-    return t ? setContext(t, f.name) : flash("PDF-ul nu are text (e scanat?)");
+    return t ? setContext(t, f.name) : flash("The PDF has no text (scanned?)");
   }
-  if (f.size > 3e6) return flash("Fișier prea mare");
+  if (f.size > 3e6) return flash("File too large");
   setContext(await f.text(), f.name);
 }
 async function fromClipboard() {
   const r = await native("clipboard");
   if (r?.image) addImage(r.image);
   else if (r?.text) setContext(r.text, r.name || "clipboard");
-  else flash("Clipboardul e gol");
+  else flash("Clipboard is empty");
 }
 async function screenshot() {
   const d = await native("screenshot");
@@ -568,7 +570,7 @@ function paintMic() {
 async function micStart() {
   if (rec || transcribing) return false;
   const r = await native("micStart");
-  if (!r || r.error) { flash(r?.error || "Dictarea nu e disponibilă"); return false; }
+  if (!r || r.error) { flash(r?.error || "Dictation unavailable"); return false; }
   rec = true; paintMic(); return true;
 }
 async function micStop(autoSend = false) {
@@ -578,7 +580,7 @@ async function micStop(autoSend = false) {
   transcribing = false; paintMic();
   if (r?.error) flash(r.error);
   else if (r?.text) { insertText(r.text); if (autoSend) send(); }
-  else if (autoSend) flash("N-am auzit nimic");
+  else if (autoSend) flash("Didn't hear anything");
 }
 function micCancel() { pttHold = false; if (rec) { rec = false; altHold = false; native("micCancel"); paintMic(); } }
 function insertText(t) {
@@ -632,7 +634,7 @@ document.addEventListener("keydown", e => {
   else if (e.metaKey && k === "i") { e.preventDefault(); $("web").click(); }
   else if (e.metaKey && k === "t") {
     e.preventDefault(); state.think = (state.think + 1) % 4; save(); paint();
-    flash(state.think ? `Gândire ${THINK[state.think].short} (${thinkEta(state.think)})` : "Gândire oprită");
+    flash(state.think ? `Thinking: ${THINK[state.think].short} (${thinkEta(state.think)})` : "Thinking off");
   }
   else if (e.metaKey && k === "r") { e.preventDefault(); $("deep").click(); }
   else if (e.metaKey && k === "p") { e.preventDefault(); $("pics").click(); }
@@ -679,21 +681,21 @@ async function openHist() {
 function closeHist() { histOpen = false; $("hist").hidden = true; out.hidden = false; q.focus(); fit(); }
 function ago(ms) {
   const d = (Date.now() - ms) / 1000;
-  if (d < 60) return "acum";
+  if (d < 60) return "now";
   if (d < 3600) return Math.floor(d / 60) + " min";
   if (d < 86400) return Math.floor(d / 3600) + " h";
-  if (d < 86400 * 7) return Math.floor(d / 86400) + (d < 172800 ? " zi" : " zile");
-  return new Date(ms).toLocaleDateString("ro-RO", { day: "numeric", month: "short" });
+  if (d < 86400 * 7) return Math.floor(d / 86400) + (d < 172800 ? " day" : " days");
+  return new Date(ms).toLocaleDateString("en-US", { day: "numeric", month: "short" });
 }
 function renderHist(keepScroll) {
   const f = $("hq").value.trim().toLowerCase();
   shown = histItems.filter(h => !f || (h.title || "").toLowerCase().includes(f) || (h.text || "").toLowerCase().includes(f));
   histSel = Math.max(0, Math.min(histSel, shown.length - 1));
   $("hlist").innerHTML = shown.length ? shown.map((h, k) =>
-    `<div class="hrow${k === histSel ? " sel" : ""}" data-id="${esc(h.id)}"><span class="t">${esc(h.title || "(fără titlu)")}</span>` +
+    `<div class="hrow${k === histSel ? " sel" : ""}" data-id="${esc(h.id)}"><span class="t">${esc(h.title || "(untitled)")}</span>` +
     `<span class="d">${LABEL[h.model] || ""} · ${h.n || 1} ${h.n === 1 ? "mesaj" : "mesaje"} · ${ago(h.updated || 0)}</span>` +
-    `<button class="x" data-del title="Șterge">×</button></div>`).join("")
-    : `<div class="empty">${histItems.length ? "Nimic găsit." : "Încă nu ai conversații salvate. Se salvează singure după fiecare răspuns."}</div>`;
+    `<button class="x" data-del title="Delete">×</button></div>`).join("")
+    : `<div class="empty">${histItems.length ? "Nothing found." : "No saved chats yet. They save automatically after each answer."}</div>`;
   if (keepScroll) $("hlist").querySelector(".sel")?.scrollIntoView({ block: "nearest" });
   fit();
 }
@@ -710,7 +712,7 @@ $("hlist").addEventListener("click", async e => {
 });
 async function loadConv(id) {
   const s = await native("histLoad", { id });
-  if (!s) { flash("Conversația nu mai există"); return; }
+  if (!s) { flash("That chat no longer exists"); return; }
   const c = JSON.parse(s);
   reset();
   convId = c.id; turns = c.turns || [];
@@ -741,13 +743,13 @@ function openActs() {
 }
 function closeActs() { actsOpen = false; $("acts").hidden = true; out.hidden = false; paintCtx(); q.focus(); fit(); }
 function renderActs() {
-  $("acts").innerHTML = `<div class="ahead"><span>Acțiunile tale pentru text selectat · ⌥1–9 le pornește · „↩ auto” = răspunsul înlocuiește singur textul</span>` +
-    `<span><button data-op="add">+ Acțiune nouă</button><button data-op="reset" title="Readu lista inițială">Implicite</button><button data-op="close">Gata</button></span></div><div class="alist">` +
+  $("acts").innerHTML = `<div class="ahead"><span>Your actions for selected text · ⌥1–9 runs them · “↩ auto” = the answer replaces the text automatically</span>` +
+    `<span><button data-op="add">+ New action</button><button data-op="reset" title="Restore the default list">Defaults</button><button data-op="close">Done</button></span></div><div class="alist">` +
     ACTIONS.map((a, k) => `<div class="arow" data-k="${k}"><span class="n">${k < 9 ? "⌥" + (k + 1) : ""}</span>` +
       `<input type="text" data-f="name" value="${esc(a.name)}" placeholder="Nume" spellcheck="false">` +
-      `<textarea rows="1" data-f="prompt" placeholder="Ce să facă modelul cu textul (ex: Rescrie textul într-un ton formal.)" spellcheck="false">${esc(a.prompt)}</textarea>` +
-      `<span class="ops"><label title="Răspunsul înlocuiește singur textul selectat în aplicație"><input type="checkbox" data-f="paste"${a.paste ? " checked" : ""}>↩ auto</label>` +
-      `<button data-op="up" title="Mută sus">↑</button><button data-op="down" title="Mută jos">↓</button><button data-op="del" title="Șterge">×</button></span></div>`).join("") + `</div>`;
+      `<textarea rows="1" data-f="prompt" placeholder="What the model should do with the text (e.g. Rewrite this in a formal tone.)" spellcheck="false">${esc(a.prompt)}</textarea>` +
+      `<span class="ops"><label title="The answer replaces the selected text in the app automatically"><input type="checkbox" data-f="paste"${a.paste ? " checked" : ""}>↩ auto</label>` +
+      `<button data-op="up" title="Move up">↑</button><button data-op="down" title="Move down">↓</button><button data-op="del" title="Delete">×</button></span></div>`).join("") + `</div>`;
   const sizeAll = () => $("acts").querySelectorAll("textarea").forEach(t => { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 120) + "px"; });
   sizeAll(); requestAnimationFrame(() => { sizeAll(); fit(); });
   fit();
@@ -787,7 +789,7 @@ function plain(t) {
     .replace(/[ \t]+([.,;:!?])/g, "$1")
     .replace(/\n{3,}/g, "\n\n").trim();
 }
-const insLabel = t => target ? `${t.sel ? "Înlocuiește" : "Lipește"} în ${target}` : "";
+const insLabel = t => target ? `${t.sel ? "Replace" : "Paste"} in ${target}` : "";
 function paintInsertLabels() {
   out.querySelectorAll("[data-ins]").forEach(b => {
     const t = turns[+b.dataset.ins]; if (!t) return;
@@ -797,8 +799,8 @@ function paintInsertLabels() {
 async function insertAnswer(t) {
   if (!t?.answer) return;
   const r = await native("insert", { text: plain(t.answer) });
-  if (r === "noaccess") flash("Copiat · lipește cu ⌘V. Pentru lipire automată: Settings › Accessibility › Chat Rapid (dacă e deja bifat, scoate-l cu − și adaugă-l din nou)");
-  else if (r !== "pasted") flash("Copiat · lipește cu ⌘V");
+  if (r === "noaccess") flash("Copied · paste with ⌘V. For auto-paste: Settings › Accessibility › Chat Rapid (if already on, remove it with − and add it again)");
+  else if (r !== "pasted") flash("Copied · paste with ⌘V");
 }
 // butoanele de sub răspuns: copiază, pune în aplicație, refă cu 27B
 function paintMeta(turn, t) {
@@ -806,11 +808,11 @@ function paintMeta(turn, t) {
   const m = turn.querySelector(".meta");
   m.hidden = false;
   m.innerHTML = `<span>${esc(t.meta || "")}</span><span class="sep"></span>` +
-    (k >= 0 && !t.photos ? `<button data-ins="${k}"${t.sel && t.action ? ' class="primary"' : ""} title="⌘↵ pentru ultimul răspuns"${target ? "" : " hidden"}>${esc(insLabel(t))}</button>` : "") +
-    (t.photos ? "" : `<button data-c>Copiază</button>`) +
-    (last && t.model === "qwen-9b" && !t.photos ? `<button data-redo title="Pune aceeași întrebare (cu aceleași surse) modelului mare">Refă cu 27B</button>` : "");
+    (k >= 0 && !t.photos ? `<button data-ins="${k}"${t.sel && t.action ? ' class="primary"' : ""} title="⌘↵ for the last answer"${target ? "" : " hidden"}>${esc(insLabel(t))}</button>` : "") +
+    (t.photos ? "" : `<button data-c>Copy</button>`) +
+    (last && t.model === "qwen-9b" && !t.photos ? `<button data-redo title="Ask the large model the same question (same sources)">Redo with 27B</button>` : "");
   if (t.photos) return;
-  m.querySelector("[data-c]").onclick = e => { copy(t.answer); e.target.textContent = "Copiat ✓"; };
+  m.querySelector("[data-c]").onclick = e => { copy(t.answer); e.target.textContent = "Copied ✓"; };
   m.querySelector("[data-ins]")?.addEventListener("click", () => insertAnswer(t));
   m.querySelector("[data-redo]")?.addEventListener("click", () => redo(t));
 }
@@ -856,7 +858,7 @@ function md(text, src) {
       const b = []; i++;
       while (i < L.length && !new RegExp("^\\s*" + m[1][0] + "{3,}\\s*$").test(L[i])) b.push(L[i++]);
       i++;
-      o.push(`<div class="code"><div class="codehead"><span>${esc(m[2] || "cod")}</span><button data-copy>Copiază</button></div><pre><code>${esc(b.join("\n"))}</code></pre></div>`);
+      o.push(`<div class="code"><div class="codehead"><span>${esc(m[2] || "code")}</span><button data-copy>Copy</button></div><pre><code>${esc(b.join("\n"))}</code></pre></div>`);
       continue;
     }
     if ((m = l.match(RE.head))) { const n = m[1].length; o.push(`<h${n}>${inline(m[2], src)}</h${n}>`); i++; continue; }
@@ -910,7 +912,7 @@ out.addEventListener("click", e => {
   const b = e.target.closest("[data-copy]");
   if (b) {
     copy(b.closest(".code").querySelector("code").innerText);
-    b.textContent = "Copiat ✓"; setTimeout(() => b.textContent = "Copiază", 1200);
+    b.textContent = "Copied ✓"; setTimeout(() => b.textContent = "Copy", 1200);
   }
 });
 
@@ -1019,7 +1021,7 @@ async function research(question, model, signal, setStep, show) {
   const year = new Date().getFullYear();
   const prev = hist().slice(-2).map(m => `${m.role === "user" ? "Utilizator" : "Asistent"}: ${textOf(m.content).slice(-400)}`).join("\n");
   // 1. plan: interogări pentru aspecte diferite ale întrebării
-  setStep("plan", "Research · plănuiesc cercetarea…", "plan");
+  setStep("plan", "Research · planning…", "plan");
   let queries = qlines(await ask(model,
     "Ești un cercetător. Pentru întrebarea utilizatorului scrie 3-4 interogări de căutare web DIFERITE, care acoperă aspecte diferite " +
     "(fapte de bază, cifre/date, opinii sau comparații, noutăți). Câte una pe linie, 2-8 cuvinte, fără numerotare, fără explicații. " +
@@ -1032,7 +1034,7 @@ async function research(question, model, signal, setStep, show) {
     const picked = [];
     for (const [k, sq] of qs.entries()) {
       if (signal.aborted) return;
-      setStep("search" + qs.length, `Research · caut ${k + 1}/${qs.length}: „${sq}”…`, `caut (${qs.length})`);
+      setStep("search" + qs.length, `Research · searching ${k + 1}/${qs.length}: “${sq}”…`, `caut (${qs.length})`);
       const rs = (await native("search", { q: sq }).catch(() => null)) || [];
       let n = 0;
       for (const r of rs) {
@@ -1043,18 +1045,18 @@ async function research(question, model, signal, setStep, show) {
     }
     if (!picked.length || signal.aborted) return;
     let done = 0;
-    setStep("fetch" + qs.length, `Research · descarc ${picked.length} pagini…`, `descarc ${picked.length}`);
+    setStep("fetch" + qs.length, `Research · downloading ${picked.length} pages…`, `descarc ${picked.length}`);
     const pages = await Promise.all(picked.map(async r => {
       const p = await native("fetchPage", { url: r.url }).catch(() => null);
       const t = p?.text ? p.text.replace(/\s+/g, " ").trim() : p?.html ? extract(p.html) : "";
-      if (!signal.aborted) setStep("fetch" + qs.length, `Research · descarc paginile: ${++done} din ${picked.length}…`);
+      if (!signal.aborted) setStep("fetch" + qs.length, `Research · downloading pages: ${++done} of ${picked.length}…`);
       return { ...r, text: t.length > 300 ? t.slice(0, 7000) : (r.content || "") };
     }));
     // 2. notițe: din fiecare pagină doar ce e relevant pentru întrebare
     for (const [k, pg] of pages.entries()) {
       if (signal.aborted) return;
       if (pg.text.length < 120) continue;
-      setStep("read" + qs.length, `Research · citesc ${k + 1}/${pages.length}: ${host(pg.url)}…`, `citit ${pages.length}`);
+      setStep("read" + qs.length, `Research · reading ${k + 1}/${pages.length}: ${host(pg.url)}…`, `citit ${pages.length}`);
       const notes = await ask(model,
         "Extragi dintr-o pagină web DOAR informațiile relevante pentru întrebare: fapte, cifre, date, nume, citate scurte. " +
         "Maxim 7 puncte scurte, în română, fără introducere. Nu adăuga nimic ce nu scrie în pagină. " +
@@ -1068,7 +1070,7 @@ async function research(question, model, signal, setStep, show) {
   await runRound(queries, 3, 9);
   // 3. ce lipsește? încă o rundă scurtă
   if (!signal.aborted && sources.length) {
-    setStep("gap", "Research · verific ce mai lipsește…", "verific");
+    setStep("gap", "Research · checking what's missing…", "verific");
     const summary = sources.map((r, k) => `[${k + 1}] ${r.notes.slice(0, 350)}`).join("\n");
     const more = qlines(await ask(model,
       "Ești un cercetător. Ai notițele de mai jos pentru întrebare. Dacă lipsesc informații importante ca să răspunzi complet, " +
@@ -1139,7 +1141,7 @@ function makeTurn(t) {
   turn.className = "turn";
   turn.innerHTML = `<div class="ask"></div><div class="att" hidden></div><div class="sources" hidden></div>` +
     `<div class="state" hidden><i class="spin"></i><span></span></div>` +
-    `<details class="think" hidden><summary>Gândire</summary><div class="tbody"></div></details><div class="gal" hidden></div><div class="ans"></div><div class="meta" hidden></div>`;
+    `<details class="think" hidden><summary>Thinking</summary><div class="tbody"></div></details><div class="gal" hidden></div><div class="ans"></div><div class="meta" hidden></div>`;
   turn.querySelector(".ask").textContent = t.ask;
   const imgs = Array.isArray(t.content) ? t.content.filter(p => p.type === "image_url").map(p => p.image_url.url) : [];
   if (t.ctxLabel || imgs.length) {
@@ -1153,8 +1155,8 @@ function makeTurn(t) {
 function paintSources(turn, src, notes = []) {
   const box = turn.querySelector(".sources");
   const chips = src.map((r, k) => r.kind === "doc"
-    ? `<a class="src doc" href="${esc(r.url)}" title="${esc(r.title)}"><b>${k + 1}. ${esc(r.title)}</b><span>${esc(r.dir || "documentul tău")}</span></a>`
-    : `<a class="src" href="${esc(r.url)}" title="${esc(r.title)}"><b>${k + 1}. ${esc(r.title)}</b><span>${esc(host(r.url))}${r.full || r.read ? " · citită" : ""}</span></a>`);
+    ? `<a class="src doc" href="${esc(r.url)}" title="${esc(r.title)}"><b>${k + 1}. ${esc(r.title)}</b><span>${esc(r.dir || "your document")}</span></a>`
+    : `<a class="src" href="${esc(r.url)}" title="${esc(r.title)}"><b>${k + 1}. ${esc(r.title)}</b><span>${esc(host(r.url))}${r.full || r.read ? " · read" : ""}</span></a>`);
   for (const [title, sub, open] of notes)
     chips.push(`<span class="src note"${open ? ' data-docs' : ""}><b>${esc(title)}</b><span>${esc(sub)}</span></span>`);
   box.innerHTML = chips.join("");
@@ -1216,7 +1218,7 @@ function paintDone(turn, t) {
   paintGallery(turn, t.imgs || [], !!t.photos);
   if (t.reasoning) {
     el(".think").hidden = false; el(".tbody").textContent = t.reasoning;
-    if (t.thinkSecs) el(".think summary").textContent = `Gândire · ${t.thinkSecs} s`;
+    if (t.thinkSecs) el(".think summary").textContent = `Thought for ${t.thinkSecs} s`;
   }
   el(".ans").innerHTML = md(t.answer, t.src || []);
   paintMeta(turn, t);
@@ -1253,7 +1255,7 @@ async function sendInner(action, label, opts) {
 
   let model = state.model, switched = false;
   if (cImgs.length && model !== "qwen-27b") { state.model = model = "qwen-27b"; save(); paint(); switched = true; }
-  const ctxLabel = redoOf ? redoOf.ctxLabel : cText ? `${cFrom ? cFrom + " · " : ""}${cText.length.toLocaleString("ro-RO")} caractere` : "";
+  const ctxLabel = redoOf ? redoOf.ctxLabel : cText ? `${cFrom ? cFrom + " · " : ""}${cText.length.toLocaleString("en-US")} chars` : "";
   const userText = cText ? `Text${cFrom ? " (din " + cFrom + ")" : ""}:\n"""\n${cText}\n"""\n\n${question}` : question;
   const imgParts = redoOf ? (Array.isArray(redoOf.content) ? redoOf.content.filter(p => p.type === "image_url") : [])
     : cImgs.map(u => ({ type: "image_url", image_url: { url: u } }));
@@ -1291,13 +1293,13 @@ async function sendInner(action, label, opts) {
   // doar poze: modul „Doar poze” sau o cerere scurtă de tipul „poze cu …” → galerie, fără model
   if (!action && !redoOf && !cText && !imgParts.length && question && (webMode === 4 || picsOnly(question))) {
     const pq = imgQuery(question) || question, tp0 = performance.now();
-    setStep("img", `Caut poze: „${pq}”…`);
+    setStep("img", `Searching photos: “${pq}”…`);
     const list = (await native("search", { q: pq, cat: "images", n: 16 }).catch(() => null)) || [];
     if (signal.aborted || myConv !== conv) return bail();
     setState(null);
     const t = { ask, title: "🖼 " + ask, ctxLabel: "", content: question, photos: pq, model, src: [], imgs: list, action: false, sel: false,
-                answer: list.length ? "" : `_Nu am găsit poze pentru „${pq}”._`,
-                meta: `doar poze · ${list.length} imagini · ${((performance.now() - tp0) / 1000).toFixed(1)} s · click pe o poză s-o mărești` };
+                answer: list.length ? "" : `_No photos found for “${pq}”._`,
+                meta: `photos only · ${list.length} images · ${((performance.now() - tp0) / 1000).toFixed(1)} s · click a photo to enlarge` };
     turns.push(t); persist();
     paintDone(turn, t); fit();
     busy = false; ctrl = null; q.focus();
@@ -1308,12 +1310,12 @@ async function sendInner(action, label, opts) {
     : native("search", { q: imgQuery(question) || question, cat: "images" }).catch(() => [])
         .then(list => { list = (list || []).slice(0, 8); if (!signal.aborted && myConv === conv) paintGallery(turn, list); return list; });
   if (webMode === -1) {
-    setStep("auto", "Verific dacă e nevoie de internet…", "auto");
+    setStep("auto", "Checking if the internet is needed…", "auto");
     webMode = await autoWeb(question, !!cText || imgParts.length > 0, model, signal);
     if (!webMode && wantImg) webMode = 1;   // „cum arată…” → și descrierea din surse, nu din memorie
     if (signal.aborted) return bail();
-    autoNote = webMode ? " · internet auto" : "";
-    setStep("auto", "", webMode ? "internet: da" : "fără internet");
+    autoNote = webMode ? " · auto web" : "";
+    setStep("auto", "", webMode ? "internet: yes" : "no internet");
   }
   if (webMode === 3) {
     const t0r = performance.now();
@@ -1321,12 +1323,12 @@ async function sendInner(action, label, opts) {
     if (signal.aborted) return bail();
     src.push(...rs);
     researchSecs = ((performance.now() - t0r) / 1000).toFixed(0);
-    if (!rs.length) notes.push(["Research nu a găsit pagini utile", "răspund din ce știe modelul", false]);
+    if (!rs.length) notes.push(["Research found no useful pages", "answering from what the model knows", false]);
   } else if (webMode) {
-    setStep("query", "Pregătesc căutarea…", "interogare");
+    setStep("query", "Preparing search…", "query");
     const sq = await searchQuery(qbase, model, signal, "web");
     if (signal.aborted) return bail();
-    setStep("search", `Caut pe internet: „${sq}”…`);
+    setStep("search", `Searching the web: “${sq}”…`);
     const ws = ((await native("search", { q: sq }).catch(() => null)) || []).map(r => ({ ...r, kind: "web" }));
     if (signal.aborted) return bail();
     setStep("search", "", `caut (${ws.length})`);
@@ -1334,18 +1336,18 @@ async function sendInner(action, label, opts) {
       const social = /(^|\.)(youtube|youtu|facebook|instagram|tiktok|x|twitter|reddit|linkedin|pinterest)\.[a-z]+$/;
       const top = ws.filter(r => !social.test(host(r.url))).slice(0, 4);
       let n = 0;
-      setStep("read", `Citesc paginile: 0 din ${top.length}…`, `citit ${top.length}`);
+      setStep("read", `Reading pages: 0 of ${top.length}…`, `citit ${top.length}`);
       await Promise.all(top.map(async r => {
         const p = await native("fetchPage", { url: r.url }).catch(() => null);
         const t = p?.text ? p.text.replace(/\s+/g, " ").trim() : p?.html ? extract(p.html) : "";
         if (t.length > 300) r.full = t.slice(0, 6000);
         n++;
-        if (!signal.aborted && myConv === conv) setStep("read", `Citesc paginile: ${n} din ${top.length}…`);
+        if (!signal.aborted && myConv === conv) setStep("read", `Reading pages: ${n} of ${top.length}…`);
       }));
       if (signal.aborted) return bail();
     }
     src.push(...ws);
-    if (!ws.length) notes.push(["Căutarea nu a găsit nimic", "răspund din ce știe modelul", false]);
+    if (!ws.length) notes.push(["The search found nothing", "answering from what the model knows", false]);
   }
   paintSources(turn, src, notes);
   const imgNote = wantImg && !redoOf ? "\n\n(Notă: interfața afișează deja, deasupra răspunsului tău, câteva imagini reale găsite pe internet. Nu spune că nu poți arăta imagini, nu scrie linkuri de imagini și nu inventa descrierea unei imagini anume; răspunde scurt, cu 2–4 informații utile și reale despre subiect.)" : "";
@@ -1354,8 +1356,8 @@ async function sendInner(action, label, opts) {
 
   await refresh();
   const s = statuses[model];
-  if (s === "loaded") setStep("write", imgParts.length ? "Mă uit la imagine…" : think ? "Gândește…" : "Scrie…");
-  else setStep("load", s === "sleeping" ? `Trezesc ${LABEL[model]}…` : `Încarc ${LABEL[model]} (câteva secunde)…`, LABEL[model] + " gata");
+  if (s === "loaded") setStep("write", imgParts.length ? "Looking at the image…" : think ? "Thinking…" : "Writing…");
+  else setStep("load", s === "sleeping" ? `Waking ${LABEL[model]}…` : `Loading ${LABEL[model]} (a few seconds)…`, LABEL[model] + " ready");
 
   let text = "", reasoning = "", timings = null, t0 = performance.now(), queued = false, folded = false, finished = false;
   let thinkT0 = 0, thinkSecs = 0;
@@ -1363,7 +1365,7 @@ async function sendInner(action, label, opts) {
     if (reasoning) {
       el(".think").hidden = false;
       const secs = thinkSecs || Math.round((performance.now() - thinkT0) / 1000);
-      el(".think summary").textContent = text || final ? `Gândire · ${secs} s` : `Gândește… ${secs} s`;
+      el(".think summary").textContent = text || final ? `Thought for ${secs} s` : `Thinking… ${secs} s`;
       el(".tbody").textContent = reasoning;
       if (!text && !final) { el(".think").open = true; el(".tbody").scrollTop = 1e9; }
     }
@@ -1431,10 +1433,10 @@ async function sendInner(action, label, opts) {
     if (e.name !== "AbortError") {
       setState(null);
       let msg = String(e.message || e);
-      if (/image|mmproj|multimodal/i.test(msg) && imgParts.length) msg = "Modelul nu a putut citi imaginea. " + msg;
-      el(".ans").insertAdjacentHTML("beforeend", `<p class="err">Eroare: ${esc(msg)}</p>`);
+      if (/image|mmproj|multimodal/i.test(msg) && imgParts.length) msg = "The model couldn't read the image. " + msg;
+      el(".ans").insertAdjacentHTML("beforeend", `<p class="err">Error: ${esc(msg)}</p>`);
       if (serverUp === false || /fetch|load failed|connect/i.test(msg)) native("startBackend");
-    } else if (!text) text = "_(oprit)_";
+    } else if (!text) text = "_(stopped)_";
   }
   streamDone = true;
   if (pumping) await new Promise(r => { drained = r; });
@@ -1442,12 +1444,12 @@ async function sendInner(action, label, opts) {
   setState(null);
   finished = true;
   render(true);
-  if (text && !(signal.aborted && text === "_(oprit)_")) {
+  if (text && !(signal.aborted && text === "_(stopped)_")) {
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
     const tps = timings?.predicted_per_second ? ` · ${timings.predicted_per_second.toFixed(0)} tok/s` : "";
     if (reasoning && !thinkSecs) thinkSecs = Math.max(1, Math.round((performance.now() - thinkT0) / 1000));
-    const meta = `${LABEL[model]}${switched ? " (ales automat pentru imagine)" : ""}${think ? " · gândire " + THINK[thinkLvl].short : ""}${autoNote}` +
-      `${src.length ? " · " + src.length + " surse" : ""}${webMode === 2 ? " · profund" : ""}${webMode === 3 ? " · research " + researchSecs + " s" : ""} · ${secs} s${tps}`;
+    const meta = `${LABEL[model]}${switched ? " (auto-picked for image)" : ""}${think ? " · thinking " + THINK[thinkLvl].short : ""}${autoNote}` +
+      `${src.length ? " · " + src.length + " sources" : ""}${webMode === 2 ? " · deep" : ""}${webMode === 3 ? " · research " + researchSecs + " s" : ""} · ${secs} s${tps}`;
     const title = redoOf ? redoOf.title : cText && action ? `${label}: „${cText.slice(0, 60).replace(/\s+/g, " ")}…”`
       : imgParts.length && action ? `${label} (imagine)` : ask;
     const t = { ask, title, ctxLabel, content: redoOf ? redoOf.content : content, answer: text, reasoning, thinkSecs, model, meta,
@@ -1462,7 +1464,7 @@ async function sendInner(action, label, opts) {
     fit();
     const done = !signal.aborted;
     if (done && opts.paste) insertAnswer(t);
-    else if (done) native("notify", { title: "Chat Rapid · răspuns gata", body: plain(text).slice(0, 140) || ask });
+    else if (done) native("notify", { title: "Chat Rapid · answer ready", body: plain(text).slice(0, 140) || ask });
   }
   busy = false; ctrl = null;
   refresh();
