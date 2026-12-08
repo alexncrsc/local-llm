@@ -14,7 +14,8 @@ if [[ "${1:-}" == "--restore" ]]; then
   echo "Fac întâi un backup al stării actuale, ca să poți reveni..."
   "$0"
   docker compose stop open-webui >/dev/null
-  docker run --rm --volumes-from open-webui -v "$ROOT/$(dirname "$FILE")":/b --entrypoint sh \
+  DIR="$(cd "$(dirname "$FILE")" && pwd)"   # merge și cu cale absolută, și relativă
+  docker run --rm --volumes-from open-webui -v "$DIR":/b --entrypoint sh \
     ghcr.io/open-webui/open-webui:main -c "cd /app/backend/data && find . -mindepth 1 -maxdepth 1 ! -name cache -exec rm -rf {} + && tar xzf /b/$(basename "$FILE")"
   docker compose up -d open-webui >/dev/null
   echo "Restaurat din $FILE."

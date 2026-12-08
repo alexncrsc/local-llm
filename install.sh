@@ -20,4 +20,5 @@ python3 -m venv "$ROOT/.venv"
 if [[ ! -f "$ROOT/searxng/settings.yml" ]]; then
   sed "s/CHANGE_ME/$(openssl rand -hex 32)/" "$ROOT/searxng/settings.example.yml" > "$ROOT/searxng/settings.yml"
 fi
-echo "Installed local llama.cpp with Metal support and Python dependencies. Add a search provider to $ROOT/.env, put the GGUF in $ROOT/models, then run ./start-server.sh."
+echo "Instalat llama.cpp (Metal) și dependențele Python."
+echo "Urmează: ./download-model.sh all   apoi   ./start-chat.sh   (opțional: ./install-quick.sh)"

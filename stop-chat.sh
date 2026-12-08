@@ -4,7 +4,9 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
 if [[ -f logs/llama-server.pid ]]; then
-  kill "$(cat logs/llama-server.pid)" 2>/dev/null
+  PID="$(cat logs/llama-server.pid)"
+  # PID-ul poate fi refolosit de alt program după repornire: verifică întâi că e llama-server
+  [[ "$(ps -p "$PID" -o comm= 2>/dev/null)" == *llama-server ]] && kill "$PID" 2>/dev/null
   rm -f logs/llama-server.pid
 fi
 # procesele-copil ale routerului (câte unul per model încărcat)

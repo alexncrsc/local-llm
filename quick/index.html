@@ -142,7 +142,7 @@ const native = (cmd, data = {}) => window.webkit?.messageHandlers?.app
 
 const state = Object.assign({ model: "qwen-9b", web: false, think: false },
   JSON.parse(localStorage.getItem("qc") || "{}"));
-let history = [], busy = false, ctrl = null, pinned = false, statuses = {};
+let history = [], busy = false, ctrl = null, pinned = false, statuses = {}, conv = 0;
 
 /* ---------- preferințe ---------- */
 function save() { localStorage.setItem("qc", JSON.stringify(state)); }
@@ -167,13 +167,18 @@ $("pin").onclick = async () => { pinned = !pinned; await native("pin", { on: pin
 
 /* ---------- starea modelelor ---------- */
 const LABEL = { "qwen-9b": "9B", "qwen-27b": "27B" };
-let serverUp = null;
+let serverUp = null, ports = {};
 async function refresh() {
   try {
     const r = await fetch(API + "/v1/models", { signal: AbortSignal.timeout(2500) });
     const j = await r.json();
     statuses = {};
-    for (const m of j.data) statuses[m.id] = m.status?.value || "loaded";
+    ports = {};
+    for (const m of j.data) {
+      statuses[m.id] = m.status?.value || "loaded";
+      const a = m.status?.args || [], k = a.indexOf("--port");
+      if (k >= 0) ports[m.id] = a[k + 1];
+    }
     serverUp = true;
   } catch { serverUp = false; statuses = {}; }
   paintStatus();
@@ -225,7 +230,7 @@ q.addEventListener("input", grow);
 function grow() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 160) + "px"; fit(); }
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") { e.preventDefault(); if (busy && ctrl) ctrl.abort(); else native("hide"); }
-  else if (e.key === "Enter" && !e.shiftKey && document.activeElement === q) { e.preventDefault(); send(); }
+  else if (e.key === "Enter" && !e.shiftKey && !e.isComposing && document.activeElement === q) { e.preventDefault(); send(); }
   else if (e.metaKey && e.key.toLowerCase() === "n") { e.preventDefault(); reset(); }
   else if (e.metaKey && e.key.toLowerCase() === "i") { e.preventDefault(); $("web").click(); }
   else if (e.metaKey && e.key.toLowerCase() === "t") { e.preventDefault(); $("think").click(); }
@@ -245,6 +250,7 @@ function fit() {
 }
 function reset() {
   if (ctrl) ctrl.abort();
+  conv++; busy = false; ctrl = null;
   history = []; out.innerHTML = ""; out.classList.remove("has"); q.value = ""; grow(); fit();
 }
 
@@ -334,7 +340,7 @@ function md(text, src) {
 out.addEventListener("click", e => {
   const b = e.target.closest("[data-copy]");
   if (b) {
-    navigator.clipboard.writeText(b.closest(".code").querySelector("code").innerText);
+    copy(b.closest(".code").querySelector("code").innerText);
     b.textContent = "Copiat ✓"; setTimeout(() => b.textContent = "Copiază", 1200);
   }
 });
@@ -354,24 +360,70 @@ function withSources(question, src) {
     `Dacă rezultatele nu conțin răspunsul, spune asta și răspunde din ce știi.\n\nÎntrebarea: ${question}`;
 }
 // modelul transformă întrebarea (și contextul conversației) într-o interogare scurtă de căutare
-async function searchQuery(question, model) {
+async function searchQuery(question, model, signal) {
   const prev = history.slice(-2).map(m => `${m.role === "user" ? "Utilizator" : "Asistent"}: ${m.content.slice(-400)}`).join("\n");
   try {
     const r = await fetch(API + "/v1/chat/completions", {
-      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(60000),
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
       body: JSON.stringify({
         model, max_tokens: 32, temperature: 0, chat_template_kwargs: { enable_thinking: false },
         messages: [{ role: "system", content:
           "Transformi întrebarea utilizatorului într-o interogare pentru un motor de căutare: 2-8 cuvinte cheie, fără ghilimele, fără explicații. " +
           "Dacă subiectul e internațional sau tehnic, scrie interogarea în engleză; dacă e despre România, în română. " +
-          "Dacă e despre noutăți sau „ultima versiune”, adaugă anul " + new Date().getFullYear() + ". Răspunde DOAR cu interogarea." },
+          "Păstrează exact numele, numerele și anii din întrebare. Doar dacă întrebarea NU conține un an și cere ceva recent (noutăți, ultima versiune), " +
+          "adaugă anul " + new Date().getFullYear() + ". Răspunde DOAR cu interogarea." },
           { role: "user", content: (prev ? "Conversația de până acum:\n" + prev + "\n\n" : "") + "Întrebare: " + question }],
       }),
     });
     const j = await r.json();
     const t = (j.choices?.[0]?.message?.content || "").split("\n")[0].replace(/^["'„“]|["'”“]$/g, "").trim();
-    return t && t.length < 120 ? t : question;
+    if (!t || t.length > 120) return question;
+    // anii din întrebare au prioritate (modelul mic tinde să pună anul curent peste ei)
+    const years = question.match(/\b(19|20)\d{2}\b/g);
+    if (!years) return t;
+    let fixed = t.replace(/\b(19|20)\d{2}\b/g, y => years.includes(y) ? y : "").replace(/\s+/g, " ").trim();
+    for (const y of new Set(years)) if (!fixed.includes(y)) fixed += " " + y;
+    return fixed;
   } catch { return question; }
+}
+function trimmed(h) {
+  let total = 0, k = h.length;
+  while (k >= 2 && total + h[k - 1].content.length + h[k - 2].content.length < 60000) {
+    total += h[k - 1].content.length + h[k - 2].content.length; k -= 2;
+  }
+  return h.slice(k);
+}
+const copy = t => native("copy", { text: t });
+// cerere cu streaming prin partea nativă a aplicației (vezi Streamer în QuickChat.swift)
+let sid = 0;
+const streams = {};
+window.streamStart = (id, status) => streams[id]?.start(status);
+window.streamChunk = (id, b64) => streams[id]?.chunk(Uint8Array.from(atob(b64), c => c.charCodeAt(0)));
+window.streamEnd = (id, err) => streams[id]?.end(err);
+function streamFetch(url, body, signal) {
+  return new Promise((resolve, reject) => {
+    const id = "s" + (++sid);
+    let ctl;
+    const rs = new ReadableStream({ start(c) { ctl = c; } });
+    const abortErr = () => new DOMException("Oprit", "AbortError");
+    streams[id] = {
+      start: status => resolve({ ok: status >= 200 && status < 300, status, body: rs,
+        text: async () => { let t = "", r = rs.getReader(), d = new TextDecoder();
+          for (;;) { const { done, value } = await r.read(); if (done) return t; t += d.decode(value); } } }),
+      chunk: bytes => ctl.enqueue(bytes),
+      end: err => { delete streams[id];
+        if (err) { const e = new Error(err); try { ctl.error(e); } catch {} reject(e); } else ctl.close(); },
+    };
+    if (signal.aborted) { delete streams[id]; return reject(abortErr()); }
+    signal.addEventListener("abort", () => {
+      if (!streams[id]) return;
+      delete streams[id];
+      native("streamCancel", { id });
+      try { ctl.error(abortErr()); } catch {}
+      reject(abortErr());
+    }, { once: true });
+    native("stream", { id, url, body: JSON.stringify(body) });
+  });
 }
 const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
@@ -379,6 +431,9 @@ async function send() {
   const question = q.value.trim();
   if (!question || busy) return;
   busy = true; q.value = ""; grow();
+  const myConv = conv;
+  ctrl = new AbortController();
+  const signal = ctrl.signal;
   out.classList.add("has");
   const turn = document.createElement("div");
   turn.className = "turn";
@@ -393,9 +448,14 @@ async function send() {
   let src = [], content = question;
   if (state.web) {
     setState("Pregătesc căutarea…");
-    const sq = await searchQuery(question, model);
+    const sq = await searchQuery(question, model, signal);
     setState(`Caut pe internet: „${sq}”…`);
     src = (await native("search", { q: sq }).catch(() => null)) || [];
+    if (signal.aborted) { if (myConv === conv) { busy = false; ctrl = null; setState(null); } return; }
+    if (!src.length) {
+      el(".sources").hidden = false;
+      el(".sources").innerHTML = `<span class="src"><b>Căutarea nu a găsit nimic</b><span>răspund din ce știe modelul</span></span>`;
+    }
     if (src.length) {
       el(".sources").hidden = false;
       el(".sources").innerHTML = src.map((r, k) =>
@@ -406,8 +466,9 @@ async function send() {
   const s = statuses[model];
   setState(s === "loaded" ? "Scrie…" : s === "sleeping" ? `Trezesc ${LABEL[model]}…` : `Încarc ${LABEL[model]} (câteva secunde)…`);
 
-  let text = "", reasoning = "", timings = null, t0 = performance.now(), queued = false;
+  let text = "", reasoning = "", timings = null, t0 = performance.now(), queued = false, folded = false, finished = false;
   const render = (final) => {
+    const atBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 40;
     if (reasoning) {
       el(".think").hidden = false;
       el(".think summary").textContent = text || final ? "Gândire" : "Gândește…";
@@ -415,28 +476,28 @@ async function send() {
       if (!text && !final) { el(".think").open = true; el(".tbody").scrollTop = 1e9; }
     }
     if (text) {
-      if (el(".think").open && !final && reasoning) el(".think").open = false;
+      if (!folded && reasoning) { el(".think").open = false; folded = true; }
       el(".ans").innerHTML = md(text, src);
       el(".ans").classList.toggle("caret", !final);
     }
-    const atBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 80;
     fit();
-    if (atBottom || !final) out.scrollTop = out.scrollHeight;
+    if (atBottom) requestAnimationFrame(() => out.scrollTop = out.scrollHeight);
   };
-  const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; render(false); }); } };
+  const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; if (!finished) render(false); }); } };
 
-  ctrl = new AbortController();
+  // Routerul llama.cpp nu oprește generarea când anulezi (Esc / ⌘N), așa că întrebarea următoare
+  // ar aștepta până termină. Când modelul e deja în memorie, vorbim direct cu procesul lui,
+  // care se oprește imediat. Altfel trecem prin router, care îl încarcă.
+  await refresh();
+  const direct = statuses[model] === "loaded" && ports[model] ? `http://127.0.0.1:${ports[model]}` : API;
   try {
-    const res = await fetch(API + "/v1/chat/completions", {
-      method: "POST", signal: ctrl.signal, headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const res = await streamFetch(direct + "/v1/chat/completions", {
         model, stream: true,
-        messages: [{ role: "system", content: sys() }, ...history, { role: "user", content }],
+        messages: [{ role: "system", content: sys() }, ...trimmed(history), { role: "user", content }],
         chat_template_kwargs: { enable_thinking: think },
         temperature: think ? 0.6 : 0.7, top_p: think ? 0.95 : 0.8,
-      }),
-    });
-    if (!res.ok) throw new Error((await res.text()).slice(0, 300) || res.statusText);
+    }, signal);
+    if (!res.ok) throw new Error((await res.text()).slice(0, 300) || "HTTP " + res.status);
     const reader = res.body.getReader(), dec = new TextDecoder();
     let buf = "";
     while (true) {
@@ -462,18 +523,20 @@ async function send() {
     if (e.name !== "AbortError") {
       setState(null);
       el(".ans").insertAdjacentHTML("beforeend", `<p class="err">Eroare: ${esc(String(e.message || e))}</p>`);
-      if (serverUp === false || /fetch|load failed/i.test(String(e.message))) native("startBackend");
+      if (serverUp === false || /fetch|load failed|connect/i.test(String(e.message))) native("startBackend");
     } else if (!text) text = "_(oprit)_";
   }
+  if (myConv !== conv) return;   // între timp s-a început o conversație nouă
   setState(null);
+  finished = true;
   render(true);
-  if (text) {
+  if (text && !(signal.aborted && text === "_(oprit)_")) {
     history.push({ role: "user", content }, { role: "assistant", content: text });
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
     const tps = timings?.predicted_per_second ? ` · ${timings.predicted_per_second.toFixed(0)} tok/s` : "";
     el(".meta").hidden = false;
     el(".meta").innerHTML = `<span>${LABEL[model]}${think ? " · gândire" : ""}${src.length ? " · " + src.length + " surse" : ""} · ${secs} s${tps}</span><button data-c>Copiază răspunsul</button>`;
-    el(".meta [data-c]").onclick = e => { navigator.clipboard.writeText(text); e.target.textContent = "Copiat ✓"; };
+    el(".meta [data-c]").onclick = e => { copy(text); e.target.textContent = "Copiat ✓"; };
     fit();
   }
   busy = false; ctrl = null;

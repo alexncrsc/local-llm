@@ -94,12 +94,13 @@ def read_url(url: str) -> dict:
         content_type = response.headers.get("content-type", "")
         if "text/html" not in content_type and "text/plain" not in content_type:
             return {"error": f"Unsupported content type: {content_type}"}
-        raw = response.raw.read(2_000_000)
+        raw = response.raw.read(2_000_000, decode_content=True)  # pagini comprimate gzip/br
         html = raw.decode(response.encoding or "utf-8", errors="replace")
         extracted = trafilatura.extract(html, include_links=True, include_comments=False) if trafilatura else None
         text = extracted or re.sub(r"<[^>]+>", " ", html)
         text = re.sub(r"\s+", " ", text).strip()
-        return {"url": response.url, "title": re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S).group(1).strip() if re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S) else "", "text": text[:MAX_PAGE_CHARS], "truncated": len(text) > MAX_PAGE_CHARS}
+        title = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
+        return {"url": response.url, "title": title.group(1).strip() if title else "", "text": text[:MAX_PAGE_CHARS], "truncated": len(text) > MAX_PAGE_CHARS}
     except requests.RequestException as exc:
         return {"error": f"Fetch failed: {exc}"}
 
@@ -107,10 +108,22 @@ def read_url(url: str) -> dict:
 TOOLS = {"search_web": search_web, "read_url": read_url}
 
 
-def ask_model(server: str, messages: list[dict], temperature: float, max_tokens: int) -> str:
+def pick_model(server: str) -> str:
+    """Serverul router cere numele modelului: folosește-l pe cel încărcat, altfel 27B, altfel primul."""
+    try:
+        data = requests.get(f"{server.rstrip('/')}/v1/models", timeout=10).json()["data"]
+    except (requests.RequestException, ValueError, KeyError):
+        return "qwen-27b"
+    ids = [m["id"] for m in data]
+    loaded = [m["id"] for m in data if m.get("status", {}).get("value", "loaded") == "loaded"]
+    return (loaded or [i for i in ids if i == "qwen-27b"] or ids or ["qwen-27b"])[0]
+
+
+def ask_model(server: str, model: str, messages: list[dict], temperature: float, max_tokens: int) -> str:
     response = requests.post(
         f"{server.rstrip('/')}/v1/chat/completions",
-        json={"messages": messages, "temperature": temperature, "max_tokens": max_tokens, "stream": False},
+        json={"model": model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens, "stream": False,
+              "chat_template_kwargs": {"enable_thinking": False}},
         timeout=900,
     )
     if not response.ok:
@@ -152,17 +165,20 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run cited web research using your local model.")
     parser.add_argument("question", help="Research question")
     parser.add_argument("--server", default=os.getenv("LLAMA_SERVER_URL", DEFAULT_SERVER))
+    parser.add_argument("--model", default=os.getenv("LLAMA_MODEL"), help="qwen-27b sau qwen-9b (implicit: cel încărcat)")
     parser.add_argument("--max-steps", type=int, default=10)
     parser.add_argument("--max-tokens", type=int, default=4096, help="Generation budget per research step.")
     parser.add_argument("--temperature", type=float, default=0.2)
     parser.add_argument("--output", type=Path, help="Optional Markdown output path")
     args = parser.parse_args()
+    model = args.model or pick_model(args.server)
+    print(f"Model: {model}", file=sys.stderr)
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": args.question}]
     for step in range(args.max_steps):
         try:
             print(f"[{step + 1}/{args.max_steps}] Asking the local model...", file=sys.stderr, flush=True)
             messages = compact_history(messages)
-            answer = ask_model(args.server, messages, args.temperature, args.max_tokens)
+            answer = ask_model(args.server, model, messages, args.temperature, args.max_tokens)
         except KeyboardInterrupt:
             print("\nCancelled. The local model server is still running.", file=sys.stderr)
             return 130
@@ -175,14 +191,17 @@ def main() -> int:
             target = save_report(answer, args.output)
             print(f"\nSaved: {target}", file=sys.stderr)
             return 0
-        result = TOOLS[call["tool"]](**call["arguments"])
+        try:
+            result = TOOLS[call["tool"]](**call["arguments"])
+        except TypeError as exc:  # argumente greșite inventate de model
+            result = {"error": f"Bad arguments: {exc}"}
         messages.extend([
             {"role": "assistant", "content": answer},
             {"role": "user", "content": "TOOL_RESULT " + json.dumps({"tool": call["tool"], "result": result}, ensure_ascii=False)},
         ])
         print(f"[{step + 1}/{args.max_steps}] {call['tool']}", file=sys.stderr)
     messages.append({"role": "user", "content": "Tool budget is exhausted. Produce the best evidence-grounded final answer now, with citations only for sources actually returned."})
-    answer = ask_model(args.server, compact_history(messages), args.temperature, args.max_tokens)
+    answer = ask_model(args.server, model, compact_history(messages), args.temperature, args.max_tokens)
     print(answer)
     target = save_report(answer, args.output)
     print(f"\nSaved: {target}", file=sys.stderr)

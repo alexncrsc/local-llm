@@ -68,19 +68,32 @@ EOF
   fi
 } > "$PRESETS"
 
-# 3) Serverul de modele (router), dacă nu rulează deja
+# 3) Serverul de modele (router), dacă nu rulează deja.
+# Blocare: dacă scriptul e pornit de două ori deodată (login + Chat Rapid), doar unul pornește serverul.
+LOCK="$ROOT/logs/.server-start.lock"
 if ! curl -sf "http://127.0.0.1:$PORT/health" >/dev/null; then
-  echo "Pornesc serverul de modele..."
-  nohup "$SERVER_BIN" \
-    --models-preset "$PRESETS" --models-max 1 \
-    --sleep-idle-seconds $((IDLE_MIN * 60)) \
-    --host 127.0.0.1 --port "$PORT" \
-    > "$ROOT/logs/llama-server.log" 2>&1 &
-  echo $! > "$ROOT/logs/llama-server.pid"
-  until curl -sf "http://127.0.0.1:$PORT/health" >/dev/null; do
-    kill -0 "$(cat "$ROOT/logs/llama-server.pid")" 2>/dev/null || { echo "Serverul a căzut, vezi logs/llama-server.log" >&2; exit 1; }
-    sleep 1
-  done
+  if mkdir "$LOCK" 2>/dev/null; then
+    trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
+    echo "Pornesc serverul de modele..."
+    nohup "$SERVER_BIN" \
+      --models-preset "$PRESETS" --models-max 1 \
+      --sleep-idle-seconds $((IDLE_MIN * 60)) \
+      --host 127.0.0.1 --port "$PORT" \
+      > "$ROOT/logs/llama-server.log" 2>&1 &
+    echo $! > "$ROOT/logs/llama-server.pid"
+    until curl -sf "http://127.0.0.1:$PORT/health" >/dev/null; do
+      kill -0 "$(cat "$ROOT/logs/llama-server.pid")" 2>/dev/null || { echo "Serverul a căzut, vezi logs/llama-server.log" >&2; exit 1; }
+      sleep 1
+    done
+    rmdir "$LOCK" 2>/dev/null || true
+  else
+    echo "Serverul e deja în curs de pornire; aștept..."
+    for _ in $(seq 1 120); do curl -sf "http://127.0.0.1:$PORT/health" >/dev/null && break; sleep 1; done
+    if ! curl -sf "http://127.0.0.1:$PORT/health" >/dev/null; then
+      rmdir "$LOCK" 2>/dev/null || true   # blocare rămasă de la o pornire întreruptă
+      echo "Serverul nu a pornit; rulează din nou ./start-chat.sh" >&2; exit 1
+    fi
+  fi
 fi
 
 # 4) Pre-încarcă modelul implicit, ca primul mesaj să fie rapid
@@ -101,7 +114,8 @@ fi
 
 # 5) Așteaptă interfața, aplică personajele și deschide browserul
 echo "Aștept interfața..."
-until curl -sf http://127.0.0.1:3000/health >/dev/null; do sleep 2; done
+for _ in $(seq 1 180); do curl -sf http://127.0.0.1:3000/health >/dev/null && break; sleep 2; done
+curl -sf http://127.0.0.1:3000/health >/dev/null || { echo "Interfața nu a pornit în 6 minute: docker logs open-webui" >&2; exit 1; }
 python3 "$ROOT/src/setup_webui.py" >/dev/null || echo "Avertisment: nu am putut configura personajele."
 # Dictare: modelul Whisper se descarcă o singură dată (~0.5 GB) în volumul interfeței
 if ! docker exec open-webui test -d /app/backend/data/cache/whisper/models/models--Systran--faster-whisper-small/snapshots; then

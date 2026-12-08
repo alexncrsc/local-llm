@@ -15,10 +15,14 @@ import json, sys
 for r in json.load(sys.stdin):
     if r["tag_name"].startswith("b") and any(a["name"].endswith("bin-macos-arm64.tar.gz") for a in r["assets"]):
         print(r["tag_name"]); break')"
-echo "llama.cpp: instalat ${CURRENT#llama-}, ultimul ${LATEST}"
+if [[ -z "$LATEST" ]]; then
+  echo "Nu pot afla ultima versiune llama.cpp (GitHub indisponibil sau limită de cereri)." >&2
+  [[ "${1:-}" == "--check" ]] && exit 1
+fi
+echo "llama.cpp: instalat ${CURRENT#llama-}, ultimul ${LATEST:-necunoscut}"
 [[ "${1:-}" == "--check" ]] && exit 0
 
-if [[ "llama-$LATEST" != "$CURRENT" ]]; then
+if [[ -n "$LATEST" && "llama-$LATEST" != "$CURRENT" ]]; then
   TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
   curl -fL --retry 3 -o "$TMP/l.tar.gz" \
     "https://github.com/ggml-org/llama.cpp/releases/download/$LATEST/llama-$LATEST-bin-macos-arm64.tar.gz"

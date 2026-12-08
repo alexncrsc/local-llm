@@ -15,7 +15,7 @@ if [[ "${1:-}" == "--remove" ]]; then
   exit 0
 fi
 
-command -v swiftc >/dev/null ||{ echo "Lipsește swiftc. Rulează: xcode-select --install"; exit 1; }
+command -v swiftc >/dev/null || { echo "Lipsește swiftc. Rulează: xcode-select --install"; exit 1; }
 
 osascript -e "tell application \"$NAME\" to quit" >/dev/null 2>&1 || true
 pkill -x ChatRapid 2>/dev/null || true

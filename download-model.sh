@@ -11,6 +11,8 @@ fetch() { # url target expected_size
   local url="$1" target="$2" size="$3"
   [[ -f "$target" ]] && return 0
   for i in $(seq 1 200); do
+    # parțial corupt (mai mare decât fișierul complet): începe de la zero
+    [[ -f "$target.part" ]] && (( $(stat -f %z "$target.part") > size )) && rm -f "$target.part"
     curl --fail -L -sS -C - --speed-limit 50000 --speed-time 60 -o "$target.part" "$url"
     [[ -f "$target.part" && "$(stat -f %z "$target.part")" == "$size" ]] && { mv "$target.part" "$target"; echo "OK: $target"; return 0; }
     echo "reîncerc ($i)..."; sleep 10

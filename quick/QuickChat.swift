@@ -17,6 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var statusItem: NSStatusItem!
     var hotKeyRef: EventHotKeyRef?
     var pinned = false
+    var streamer: Streamer!
+    var hotKeyOK = true
+    var askItem = NSMenuItem()
 
     func menuWillOpen(_ menu: NSMenu) {
         memLine.title = String(format: "   Memorie rezervată (model + sistem): %.1f GB", wiredGB())
@@ -86,6 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         web.navigationDelegate = self
         web.uiDelegate = self
         blur.addSubview(web)
+        streamer = Streamer(web: web)
 
         if let url = Bundle.main.url(forResource: "index", withExtension: "html") {
             web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
@@ -117,7 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             m.addItem(it)
             return it
         }
-        _ = add("Întreabă rapid  (⌥Space)", #selector(showPanel))
+        askItem = add("Întreabă rapid  (⌥Space)", #selector(showPanel))
         _ = add("Deschide chatul complet", #selector(openFullChat))
         m.addItem(.separator())
         item9 = add("Pornește modelul rapid (9B)", #selector(load9))
@@ -242,7 +246,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func load(_ model: String) {
         setBusy("load:" + model)
-        paintMenu()
         if serverUp {
             post("/models/load", model)   // celălalt model iese singur din memorie
         } else {
@@ -256,7 +259,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     @objc func unloadAll() {
         setBusy("unload")
-        paintMenu()
         for (id, st) in models where st == "loaded" || st == "loading" { post("/models/unload", id) }
     }
 
@@ -290,7 +292,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let id = EventHotKeyID(signature: OSType(0x51434854), id: 1)  // 'QCHT'
         let status = RegisterEventHotKey(UInt32(kVK_Space), UInt32(optionKey), id,
                                          GetApplicationEventTarget(), 0, &hotKeyRef)
-        if status != noErr { NSLog("Chat Rapid: nu pot înregistra ⌥Space (\(status))") }
+        if status != noErr {
+            hotKeyOK = false
+            askItem.title = "Întreabă rapid  (⌥Space e folosit de altă aplicație)"
+            NSLog("Chat Rapid: nu pot înregistra ⌥Space (\(status))")
+        }
     }
 
     // MARK: fereastra
@@ -358,6 +364,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             replyHandler(true, nil)
         case "search":
             search(body["q"] as? String ?? "") { replyHandler($0, nil) }
+        case "stream":
+            streamer.start(id: body["id"] as? String ?? "", url: body["url"] as? String ?? "",
+                           body: body["body"] as? String ?? "")
+            replyHandler(true, nil)
+        case "streamCancel":
+            streamer.cancel(id: body["id"] as? String ?? ""); replyHandler(true, nil)
+        case "copy":
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(body["text"] as? String ?? "", forType: .string)
+            replyHandler(true, nil)
         case "startBackend":
             startBackend(); replyHandler(true, nil)
         default:
@@ -392,7 +408,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func startBackend() {
         if busyAction != nil || serverUp { return }
         setBusy("start")
-        paintMenu()
         runScript("start-chat.sh --no-open", env: "NO_PRELOAD=1")
     }
 
@@ -411,6 +426,66 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         return nil
     }
 }
+
+// BEGIN STREAM
+// Cereri de chat cu streaming făcute din Swift (nu din pagină): procesele modelelor refuză cererile
+// venite din browser, iar anularea aici închide conexiunea direct, deci generarea se oprește imediat.
+final class Streamer: NSObject, URLSessionDataDelegate {
+    weak var web: WKWebView?
+    var session: URLSession!
+    var tasks: [Int: String] = [:]          // taskIdentifier → id din JS
+    var byId: [String: URLSessionDataTask] = [:]
+
+    init(web: WKWebView) {
+        super.init()
+        self.web = web
+        let cfg = URLSessionConfiguration.default
+        cfg.timeoutIntervalForRequest = 600
+        session = URLSession(configuration: cfg, delegate: self, delegateQueue: .main)
+    }
+
+    func start(id: String, url: String, body: String) {
+        guard let u = URL(string: url) else { js("streamEnd", id, "URL invalid"); return }
+        var req = URLRequest(url: u)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = body.data(using: .utf8)
+        let t = session.dataTask(with: req)
+        tasks[t.taskIdentifier] = id
+        byId[id] = t
+        t.resume()
+    }
+
+    func cancel(id: String) {
+        byId[id]?.cancel()
+    }
+
+    func js(_ fn: String, _ args: Any...) {
+        guard let data = try? JSONSerialization.data(withJSONObject: args),
+              let a = String(data: data, encoding: .utf8) else { return }
+        web?.evaluateJavaScript("window.\(fn) && \(fn)(...\(a))")
+    }
+
+    func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        if let id = tasks[dataTask.taskIdentifier] {
+            js("streamStart", id, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        }
+        completionHandler(.allow)
+    }
+
+    func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        if let id = tasks[dataTask.taskIdentifier] { js("streamChunk", id, data.base64EncodedString()) }
+    }
+
+    func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard let id = tasks.removeValue(forKey: task.taskIdentifier) else { return }
+        byId[id] = nil
+        if (error as NSError?)?.code == NSURLErrorCancelled { return }
+        js("streamEnd", id, error?.localizedDescription ?? "")
+    }
+}
+// END STREAM
 
 let app = NSApplication.shared
 let delegate = AppDelegate()
