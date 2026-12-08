@@ -39,7 +39,9 @@ Instalare (o singură dată, pornește apoi singur la login):
 - **Fereastra** se mută trăgând de marginea de sus și se micșorează din colțul dreapta-jos.
 - **Internet** (⌘I): **Auto** (implicit: caută doar când întrebarea cere informații actuale) → oprit →
   rapid (fragmente) → profund (pagini întregi). **Research** (⌘R) și **Doar poze** (⌘P) au butoane separate.
-- **Documente** (⌘D): pune PDF-uri, Word, text în `~/Documents/Chat Rapid Docs` și întreabă despre ele.
+- **Documente** (⌘D): caută în tot Mac-ul (prin Spotlight) PDF-uri, Word, text și răspunde din ele, cu fișierul și pagina.
+  Se poate limita doar la `~/Documents/Chat Rapid Docs` din meniul ✨ (debifezi „caută și în tot Mac-ul”).
+- **Agrafa** (📎): adaugă imagini sau documente în conversație. **Creionul** din dreapta sus (⌘N): conversație nouă.
 - **Text selectat**: selectezi text oriunde, apeși ⌥Space → Explică / Tradu / Rezumă / Corectează (⌥1…⌥9).
   Prima dată: meniul ✨ → „Preia textul selectat” și permiți Chat Rapid la Privacy › Accessibility.
 - **Răspunsul înapoi**: butonul „Înlocuiește în …” sau **⌘↵** pune răspunsul direct în aplicația de unde
@@ -141,7 +143,7 @@ tail -f logs/llama-server.log     # ce face modelul
 
 - **Gândire**: din meniul de lângă numele modelului alegi *Rapid* sau *Gândește* (mai lent, mai atent la probleme grele).
 - **Căutare pe internet**: butonul de căutare de sub caseta de mesaj.
-- **Documente și imagini**: butonul **+** sau trage fișierul în chat (imaginile doar cu 27B).
+- **Documente și imagini**: agrafa 📎 sau trage fișierul în chat (imaginile doar cu 27B).
 - **Voce**: 🎤 dictezi mesajul, 🔊 asculți răspunsul, 📞 conversație vocală.
   Voce românească: Settings → Audio → TTS Voice → **Ioana**.
 

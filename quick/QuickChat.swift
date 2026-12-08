@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var askItem = NSMenuItem()
     var selItem = NSMenuItem()
     var docsItem = NSMenuItem()
+    var wholeMacItem = NSMenuItem()
     var docs: DocIndex!
     var voice: Voice!
     var targetApp: NSRunningApplication?   // aplicația din față la ⌥Space: aici se pune răspunsul
@@ -190,6 +191,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         selItem = add("Preia textul selectat la ⌥Space", #selector(toggleGrab))
         docsItem = add("Documente…", #selector(openDocsFolder))
         _ = add("Alege folderul cu documente…", #selector(chooseDocsFolder))
+        wholeMacItem = add("Documente: caută și în tot Mac-ul", #selector(toggleWholeMac))
         _ = add("Readu fereastra la mijloc (mărime inițială)", #selector(resetPlacement))
         m.addItem(.separator())
         let quit = NSMenuItem(title: "Ieșire din Chat Rapid", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -299,6 +301,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         selItem.title = grabSelection && !trusted ? "Preia textul selectat la ⌥Space (cere permisiune…)"
                                                   : "Preia textul selectat la ⌥Space"
         let st = docs.status()
+        wholeMacItem.state = DocIndex.wholeMac ? .on : .off
         docsItem.title = "Deschide folderul cu documente (\(st["files"] as? Int ?? 0) fișiere)"
     }
 
@@ -316,6 +319,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(opts)
     }
+
+    @objc func toggleWholeMac() { DocIndex.wholeMac.toggle(); paintMenu() }
 
     @objc func openDocsFolder() {
         NSWorkspace.shared.open(docs.folder)
@@ -648,6 +653,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         docs.scan(force: false)
     }
 
+    // butonul „adaugă”: alegi imagini sau documente; imaginile vin ca data URL, documentele ca text
+    func pickFiles(done: @escaping ([[String: String]]) -> Void) {
+        let p = NSOpenPanel()
+        p.allowsMultipleSelection = true; p.canChooseDirectories = false; p.canChooseFiles = true
+        p.message = "Alege imagini sau documente (PDF, Word, text…) pentru conversație"
+        p.prompt = "Adaugă"
+        picking = true
+        NSApp.activate(ignoringOtherApps: true)
+        p.begin { resp in
+            self.picking = false
+            self.panel.makeKeyAndOrderFront(nil)
+            guard resp == .OK else { done([]); return }
+            let urls = p.urls
+            DispatchQueue.global(qos: .userInitiated).async {
+                let imgExt: Set<String> = ["png", "jpg", "jpeg", "gif", "heic", "heif", "webp", "tiff", "tif", "bmp"]
+                var out: [[String: String]] = []
+                for u in urls.prefix(8) {
+                    let name = u.lastPathComponent
+                    if imgExt.contains(u.pathExtension.lowercased()) {
+                        // re-encodăm ca JPEG (HEIC/TIFF nu se văd în WebView), max 1600 px
+                        guard let img = NSImage(contentsOf: u), let tiff = img.tiffRepresentation,
+                              let rep = NSBitmapImageRep(data: tiff) else { out.append(["name": name]); continue }
+                        let sc = min(1, 1600 / CGFloat(max(rep.pixelsWide, rep.pixelsHigh, 1)))
+                        var r = rep
+                        if sc < 1, let small = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(CGFloat(rep.pixelsWide) * sc),
+                            pixelsHigh: Int(CGFloat(rep.pixelsHigh) * sc), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                            isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) {
+                            NSGraphicsContext.saveGraphicsState()
+                            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: small)
+                            img.draw(in: NSRect(x: 0, y: 0, width: small.pixelsWide, height: small.pixelsHigh))
+                            NSGraphicsContext.restoreGraphicsState()
+                            r = small
+                        }
+                        if let jpg = r.representation(using: .jpeg, properties: [.compressionFactor: 0.85]) {
+                            out.append(["name": name, "image": "data:image/jpeg;base64," + jpg.base64EncodedString()])
+                        } else { out.append(["name": name]) }
+                    } else {
+                        let t = DocIndex.extract(u, maxPages: 300).map(\.text).joined(separator: "\n\n")
+                        out.append(["name": name, "text": String(t.prefix(400_000))])
+                    }
+                }
+                DispatchQueue.main.async { done(out) }
+            }
+        }
+    }
+
     @objc func hidePanel() {
         panel.orderOut(nil)
         NSApp.hide(nil)  // întoarce focusul la aplicația de dinainte
@@ -657,8 +708,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         NSWorkspace.shared.open(URL(string: "http://localhost:3000")!)
     }
 
+    var picking = false
     func windowDidResignKey(_ notification: Notification) {
-        if pinned { return }
+        if pinned || picking { return }
         // Dacă focusul s-a pierdut printr-un swipe pe alt desktop, panoul rămâne pe desktopul lui
         // (îl găsești acolo când revii). Dacă ai dat click în altă aplicație pe același desktop, se ascunde.
         // Click în afara panoului (buton de mouse apăsat acum) → dispare instant; swipe-ul nu apasă butoane.
@@ -785,6 +837,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             replyHandler(readClipboard(), nil)
         case "screenshot":
             screenshot { replyHandler($0, nil) }
+        case "pickFiles":
+            pickFiles { replyHandler($0, nil) }
         case "pdfText":
             let d = Data(base64Encoded: body["data"] as? String ?? "") ?? Data()
             replyHandler(PDFDocument(data: d)?.string ?? "", nil)
@@ -1060,7 +1114,7 @@ final class DocIndex {
         q.sync {
             let home = FileManager.default.homeDirectoryForCurrentUser.path
             return ["folder": folder.path.replacingOccurrences(of: home, with: "~"),
-                    "files": counts.files, "chunks": counts.chunks, "indexing": scanning]
+                    "files": counts.files, "chunks": counts.chunks, "indexing": scanning, "mac": DocIndex.wholeMac]
         }
     }
 
@@ -1145,12 +1199,12 @@ final class DocIndex {
     }
 
     // textul unui fișier, pe pagini (PDF) sau dintr-o bucată
-    static func extract(_ u: URL) -> [(page: Int, text: String)] {
+    static func extract(_ u: URL, maxPages: Int = 2000) -> [(page: Int, text: String)] {
         let ext = u.pathExtension.lowercased()
         switch ext {
         case "pdf":
             guard let pdf = PDFDocument(url: u) else { return [] }
-            return (0..<min(pdf.pageCount, 2000)).compactMap { i in
+            return (0..<min(pdf.pageCount, maxPages)).compactMap { i in
                 guard let s = pdf.page(at: i)?.string, !s.isEmpty else { return nil }
                 return (i + 1, s)
             }
@@ -1224,8 +1278,106 @@ final class DocIndex {
                 }
                 sqlite3_finalize(st)
             }
+            if DocIndex.wholeMac {
+                let mac = self.searchMac(query.isEmpty ? fallback : query)
+                out = Array(out.prefix(mac.isEmpty ? 6 : 3)) + mac
+            }
             DispatchQueue.main.async { done(out) }
         }
+    }
+
+    // MARK: tot Mac-ul, prin indexul Spotlight (mdfind); citim doar fișierele găsite
+    static var wholeMac: Bool {
+        get { UserDefaults.standard.object(forKey: "docsWholeMac") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "docsWholeMac") }
+    }
+    static func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
+
+    static func terms(_ s: String) -> [String] {
+        let stop: Set<String> = ["care", "este", "sunt", "pentru", "despre", "and", "what", "with", "din", "the", "unde", "cand",
+                                 "cum", "mai", "sau", "documente", "documentele", "fisier", "fisierul", "fisierele", "mele", "meu", "mea",
+                                 "spune", "gaseste", "cauta", "vreau", "ceva", "toate", "unei", "unui", "lui", "fost", "avea", "are"]
+        var seen = Set<String>(), out: [String] = []
+        for w in fold(s).split(whereSeparator: { !($0.isLetter || $0.isNumber) }).map(String.init)
+        where (w.count >= 3 || (w.count >= 2 && w.allSatisfy(\.isNumber))) && !stop.contains(w) && !seen.contains(w) {
+            seen.insert(w); out.append(w)
+            if out.count >= 6 { break }
+        }
+        return out
+    }
+
+    private func mdfind(_ query: String) -> [String] {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/mdfind")
+        p.arguments = ["-onlyin", FileManager.default.homeDirectoryForCurrentUser.path, query]
+        let pipe = Pipe(); p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return [] }
+        let killer = DispatchWorkItem { if p.isRunning { p.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 4, execute: killer)
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit(); killer.cancel()
+        return String(decoding: data, as: UTF8.self).split(separator: "\n").prefix(3000).map(String.init)
+    }
+
+    func searchMac(_ text: String) -> [[String: Any]] {
+        let ts = DocIndex.terms(text)
+        guard !ts.isEmpty else { return [] }
+        let stem = { (w: String) in w.count >= 8 ? String(w.prefix(w.count - 2)) : w.count >= 6 ? String(w.dropLast()) : w }
+        let clause = { (w: String) in "(kMDItemTextContent == \"\(stem(w))*\"cdw || kMDItemFSName == \"*\(stem(w))*\"cd)" }
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let skip = ["/Library/", "/.Trash/", "/node_modules/", "/.git/", "/site-packages/", "/.venv/", "/venv/", "/Pods/",
+                    "/DerivedData/", "/.cache/", "/build/", "/dist/", "/contrib/", "/vendor/", "/third_party/",
+                    "/libs/", "/lib/", "/include/", "/deps/", "/external/", "/.app/", ".app/", "/target/", "/out/", folder.path + "/", home + "/Documents/local-llm/"]
+        let ok = { (path: String) -> Bool in
+            DocIndex.exts.contains((path as NSString).pathExtension.lowercased())
+                && !skip.contains { path.contains($0) } && !path.split(separator: "/").contains { $0.hasPrefix(".") }
+                && !["license", "licence", "readme", "changelog", "copying", "notice", "authors", "contributing", "patents"]
+                    .contains { DocIndex.fold((path as NSString).lastPathComponent).hasPrefix($0) }
+        }
+        // întâi toate cuvintele (AND); dacă iese prea puțin, cele mai lungi 3 (OR)
+        var paths = mdfind(ts.map(clause).joined(separator: " && ")).filter(ok)
+        if paths.count < 3 {
+            let longest = ts.sorted { $0.count > $1.count }.prefix(3)
+            paths += mdfind(longest.map(clause).joined(separator: " || ")).filter { ok($0) && !paths.contains($0) }
+        }
+        guard !paths.isEmpty else { return [] }
+        // ordinea: câte cuvinte apar în nume, apoi cele modificate recent
+        let fm = FileManager.default
+        func mtime(_ p: String) -> Double { ((try? fm.attributesOfItem(atPath: p))?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0 }
+        func size(_ p: String) -> Int { ((try? fm.attributesOfItem(atPath: p))?[.size] as? Int) ?? 0 }
+        let ranked = paths.prefix(300).map { p -> (String, Int, Double) in
+            let n = DocIndex.fold((p as NSString).lastPathComponent)
+            // documentele „adevărate” (PDF, Word…) înaintea fișierelor text/cod
+            let real = ["pdf", "docx", "doc", "rtf", "odt"].contains((p as NSString).pathExtension.lowercased()) ? 1 : 0
+            return (p, ts.filter { n.contains(stem($0)) }.count * 2 + real, mtime(p))
+        }.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.2 > $1.2 }
+        // citim maximum 10 fișiere, ~5 secunde; păstrăm cea mai bună bucată din fiecare
+        let t0 = Date()
+        var hits: [(score: Int, item: [String: Any])] = []
+        for (path, nameHits, _) in ranked.prefix(10) where size(path) < 40_000_000 {
+            if Date().timeIntervalSince(t0) > 5 { break }
+            let u = URL(fileURLWithPath: path)
+            var best: (Int, Int, String) = (0, 0, "")
+            for part in DocIndex.extract(u, maxPages: 150) {
+                for chunk in DocIndex.chunks(part.text) {
+                    let f = DocIndex.fold(chunk)
+                    var distinct = 0, total = 0
+                    for t in ts {
+                        let n = f.components(separatedBy: stem(t)).count - 1
+                        if n > 0 { distinct += 1; total += min(n, 5) }
+                    }
+                    let sc = distinct * 10 + total
+                    if sc > best.0 { best = (sc, part.page, chunk) }
+                }
+            }
+            guard best.0 > 0 || nameHits > 0 else { continue }
+            let name = u.lastPathComponent
+            let dir = (u.deletingLastPathComponent().path).replacingOccurrences(of: home, with: "~")
+            hits.append((best.0 + nameHits * 8, ["title": best.1 > 0 ? "\(name) · pag. \(best.1)" : name, "url": u.absoluteString,
+                                                   "content": best.2.isEmpty ? "(fișier găsit după nume: \(name))" : best.2,
+                                                   "kind": "doc", "dir": dir]))
+        }
+        return hits.sorted { $0.score > $1.score }.prefix(4).map(\.item)
     }
 }
 
