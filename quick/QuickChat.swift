@@ -109,7 +109,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         panel.hasShadow = true
         panel.isMovableByWindowBackground = true
         panel.hidesOnDeactivate = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        // rămâne pe desktopul (Space) unde a fost deschis; la swipe nu te urmează și nu dispare
+        panel.collectionBehavior = [.fullScreenAuxiliary]
         panel.delegate = self
 
         let blur = NSVisualEffectView()
@@ -561,6 +562,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc func showPanel() {
+        // deschis pe alt desktop → îl aducem pe cel curent (altfel macOS ar sări înapoi acolo)
+        if panel.isVisible && !panel.isOnActiveSpace { panel.orderOut(nil) }
         if !panel.isVisible {
             let h = panel.frame.height
             var origin: NSPoint
@@ -596,7 +599,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        if !pinned { panel.orderOut(nil) }
+        if pinned { return }
+        // Dacă focusul s-a pierdut printr-un swipe pe alt desktop, panoul rămâne pe desktopul lui
+        // (îl găsești acolo când revii). Dacă ai dat click în altă aplicație pe același desktop, se ascunde.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            guard self.panel.isVisible, !self.panel.isKeyWindow, self.panel.isOnActiveSpace else { return }
+            self.panel.orderOut(nil)
+        }
     }
 
     var lastWanted: CGFloat = 120
@@ -638,6 +647,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc func spaceChanged() {
+        if !panel.isOnActiveSpace { return }
         restoreAnchor()
         // după animația de swipe sistemul mai poate muta fereastra o dată
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { self.restoreAnchor() }
