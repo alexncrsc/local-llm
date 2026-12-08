@@ -26,9 +26,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var hotKeyOK = true
     var askItem = NSMenuItem()
     var selItem = NSMenuItem()
-    var docsItem = NSMenuItem()
-    var wholeMacItem = NSMenuItem()
-    var docs: DocIndex!
     var voice: Voice!
     var targetApp: NSRunningApplication?   // aplicația din față la ⌥Space: aici se pune răspunsul
     var working = false                    // un răspuns e în lucru (iconiță diferită)
@@ -64,7 +61,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         ?? ProcessInfo.processInfo.environment["LLMROOT"] ?? ""
 
     func applicationDidFinishLaunching(_ note: Notification) {
-        docs = DocIndex(db: support.appendingPathComponent("docs.sqlite"))
         voice = Voice(root: root)
         _ = notes
         buildMenu()
@@ -73,7 +69,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         buildStatusItem()
         registerHotKey()
-        docs.scan(force: true)
         // pune aplicația (cu semnătura curentă) în lista Accessibility și cere aprobarea
         if grabSelection && !AXIsProcessTrusted() { askAccessibility() }
     }
@@ -189,9 +184,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         itemServer = add("Oprește tot (server + interfață)", #selector(toggleServer))
         m.addItem(.separator())
         selItem = add("Preia textul selectat la ⌥Space", #selector(toggleGrab))
-        docsItem = add("Documente…", #selector(openDocsFolder))
-        _ = add("Alege folderul cu documente…", #selector(chooseDocsFolder))
-        wholeMacItem = add("Documente: caută și în tot Mac-ul", #selector(toggleWholeMac))
         _ = add("Readu fereastra la mijloc (mărime inițială)", #selector(resetPlacement))
         m.addItem(.separator())
         let quit = NSMenuItem(title: "Ieșire din Chat Rapid", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -300,9 +292,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         selItem.state = grabSelection && trusted ? .on : .off
         selItem.title = grabSelection && !trusted ? "Preia textul selectat la ⌥Space (cere permisiune…)"
                                                   : "Preia textul selectat la ⌥Space"
-        let st = docs.status()
-        wholeMacItem.state = DocIndex.wholeMac ? .on : .off
-        docsItem.title = "Deschide folderul cu documente (\(st["files"] as? Int ?? 0) fișiere)"
     }
 
     @objc func toggleGrab() {
@@ -318,24 +307,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func askAccessibility() {
         let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(opts)
-    }
-
-    @objc func toggleWholeMac() { DocIndex.wholeMac.toggle(); paintMenu() }
-
-    @objc func openDocsFolder() {
-        NSWorkspace.shared.open(docs.folder)
-    }
-
-    @objc func chooseDocsFolder() {
-        let p = NSOpenPanel()
-        p.canChooseDirectories = true
-        p.canChooseFiles = false
-        p.canCreateDirectories = true
-        p.prompt = "Folosește folderul"
-        p.message = "Alege folderul cu documentele despre care vrei să întrebi (PDF, Word, text, Markdown)"
-        p.directoryURL = docs.folder
-        NSApp.activate(ignoringOtherApps: true)
-        if p.runModal() == .OK, let u = p.url { docs.setFolder(u); paintMenu() }
     }
 
     func post(_ path: String, _ model: String) {
@@ -650,7 +621,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(web)
         web.evaluateJavaScript("window.onShow && onShow()")
-        docs.scan(force: false)
     }
 
     // butonul „adaugă”: alegi imagini sau documente; imaginile vin ca data URL, documentele ca text
@@ -690,7 +660,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                             out.append(["name": name, "image": "data:image/jpeg;base64," + jpg.base64EncodedString()])
                         } else { out.append(["name": name]) }
                     } else {
-                        let t = DocIndex.extract(u, maxPages: 300).map(\.text).joined(separator: "\n\n")
+                        let t = DocText.extract(u, maxPages: 300).map(\.text).joined(separator: "\n\n")
                         out.append(["name": name, "text": String(t.prefix(400_000))])
                     }
                 }
@@ -854,12 +824,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             replyHandler(true, nil)
         case "histDelete":
             History.delete(body["id"] as? String ?? "", in: support); replyHandler(true, nil)
-        case "docsSearch":
-            docs.search(body["q"] as? String ?? "", fallback: body["raw"] as? String ?? "") { replyHandler($0, nil) }
-        case "docsStatus":
-            replyHandler(docs.status(), nil)
-        case "docsOpen":
-            openDocsFolder(); replyHandler(true, nil)
         case "micStart":
             voice.start { replyHandler($0, nil) }
         case "micStop":
@@ -958,7 +922,7 @@ extension AppDelegate {
                let img = NSImage(contentsOf: u), let png = pngData(img) {
                 return ["image": "data:image/png;base64," + png.base64EncodedString()]
             }
-            if let t = DocIndex.extract(u).map({ $0.text }).joined(separator: "\n\n") as String?, !t.isEmpty {
+            if let t = DocText.extract(u).map({ $0.text }).joined(separator: "\n\n") as String?, !t.isEmpty {
                 return ["text": String(t.prefix(40000)), "name": u.lastPathComponent]
             }
         }
@@ -1074,130 +1038,9 @@ enum History {
     }
 }
 
-// MARK: documentele tale: index full-text local (SQLite FTS5), fără model de embedding
+// MARK: textul din fișierele adăugate cu „+” (PDF pe pagini, Word/RTF/ODT, HTML, text)
 
-final class DocIndex {
-    private var db: OpaquePointer?
-    private let q = DispatchQueue(label: "chatrapid.docs")
-    private(set) var folder: URL
-    private var scanning = false
-    private var lastScan = Date.distantPast
-    private var counts = (files: 0, chunks: 0)
-    static let exts: Set<String> = ["pdf", "txt", "md", "markdown", "rtf", "docx", "doc", "odt", "html", "htm", "csv", "tex", "org"]
-    private let TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-
-    init(db path: URL) {
-        let saved = UserDefaults.standard.string(forKey: "docsFolder")
-        folder = saved.map { URL(fileURLWithPath: $0, isDirectory: true) }
-            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents/Chat Rapid Docs", isDirectory: true)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        q.sync {
-            if sqlite3_open(path.path, &db) != SQLITE_OK { db = nil; return }
-            exec("PRAGMA journal_mode=WAL")
-            exec("CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, mtime REAL, size INTEGER)")
-            exec("CREATE VIRTUAL TABLE IF NOT EXISTS chunks USING fts5(path UNINDEXED, page UNINDEXED, text, tokenize='unicode61 remove_diacritics 2')")
-            countRows()
-        }
-    }
-
-    func setFolder(_ u: URL) {
-        UserDefaults.standard.set(u.path, forKey: "docsFolder")
-        q.async {
-            self.folder = u
-            self.exec("DELETE FROM chunks"); self.exec("DELETE FROM files")
-            self.countRows()
-        }
-        scan(force: true)
-    }
-
-    func status() -> [String: Any] {
-        q.sync {
-            let home = FileManager.default.homeDirectoryForCurrentUser.path
-            return ["folder": folder.path.replacingOccurrences(of: home, with: "~"),
-                    "files": counts.files, "chunks": counts.chunks, "indexing": scanning, "mac": DocIndex.wholeMac]
-        }
-    }
-
-    @discardableResult private func exec(_ sql: String) -> Bool {
-        sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK
-    }
-
-    private func countRows() {
-        func one(_ sql: String) -> Int {
-            var st: OpaquePointer?; defer { sqlite3_finalize(st) }
-            guard sqlite3_prepare_v2(db, sql, -1, &st, nil) == SQLITE_OK, sqlite3_step(st) == SQLITE_ROW else { return 0 }
-            return Int(sqlite3_column_int64(st, 0))
-        }
-        counts = (one("SELECT count(*) FROM files"), one("SELECT count(*) FROM chunks"))
-    }
-
-    // reindexează doar ce s-a schimbat (după data modificării și mărime)
-    func scan(force: Bool) {
-        q.async {
-            guard self.db != nil, !self.scanning, force || Date().timeIntervalSince(self.lastScan) > 30 else { return }
-            self.scanning = true
-            defer { self.scanning = false; self.lastScan = Date(); self.countRows() }
-            let fm = FileManager.default
-            var present: [String: (Double, Int)] = [:]
-            let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey]
-            if let en = fm.enumerator(at: self.folder, includingPropertiesForKeys: keys,
-                                      options: [.skipsHiddenFiles, .skipsPackageDescendants]) {
-                for case let u as URL in en {
-                    guard DocIndex.exts.contains(u.pathExtension.lowercased()),
-                          let v = try? u.resourceValues(forKeys: Set(keys)), v.isRegularFile == true,
-                          let size = v.fileSize, size < 80_000_000 else { continue }
-                    present[u.path] = (v.contentModificationDate?.timeIntervalSince1970 ?? 0, size)
-                    if present.count >= 5000 { break }
-                }
-            }
-            var known: [String: (Double, Int)] = [:]
-            var st: OpaquePointer?
-            if sqlite3_prepare_v2(self.db, "SELECT path, mtime, size FROM files", -1, &st, nil) == SQLITE_OK {
-                while sqlite3_step(st) == SQLITE_ROW {
-                    known[String(cString: sqlite3_column_text(st, 0))] = (sqlite3_column_double(st, 1), Int(sqlite3_column_int64(st, 2)))
-                }
-            }
-            sqlite3_finalize(st)
-            for path in known.keys where present[path] == nil { self.remove(path) }
-            for (path, meta) in present {
-                if let k = known[path], k.0 == meta.0, k.1 == meta.1 { continue }
-                let parts = DocIndex.extract(URL(fileURLWithPath: path))
-                self.exec("BEGIN")
-                self.remove(path)
-                var ins: OpaquePointer?
-                sqlite3_prepare_v2(self.db, "INSERT INTO chunks(path, page, text) VALUES(?,?,?)", -1, &ins, nil)
-                var n = 0
-                for part in parts {
-                    for chunk in DocIndex.chunks(part.text) {
-                        sqlite3_bind_text(ins, 1, path, -1, self.TRANSIENT)
-                        sqlite3_bind_int(ins, 2, Int32(part.page))
-                        sqlite3_bind_text(ins, 3, chunk, -1, self.TRANSIENT)
-                        sqlite3_step(ins); sqlite3_reset(ins)
-                        n += 1
-                        if n >= 4000 { break }
-                    }
-                }
-                sqlite3_finalize(ins)
-                var up: OpaquePointer?
-                sqlite3_prepare_v2(self.db, "INSERT OR REPLACE INTO files(path, mtime, size) VALUES(?,?,?)", -1, &up, nil)
-                sqlite3_bind_text(up, 1, path, -1, self.TRANSIENT)
-                sqlite3_bind_double(up, 2, meta.0)
-                sqlite3_bind_int64(up, 3, Int64(meta.1))
-                sqlite3_step(up); sqlite3_finalize(up)
-                self.exec("COMMIT")
-            }
-        }
-    }
-
-    private func remove(_ path: String) {
-        for sql in ["DELETE FROM chunks WHERE path = ?", "DELETE FROM files WHERE path = ?"] {
-            var st: OpaquePointer?
-            sqlite3_prepare_v2(db, sql, -1, &st, nil)
-            sqlite3_bind_text(st, 1, path, -1, TRANSIENT)
-            sqlite3_step(st); sqlite3_finalize(st)
-        }
-    }
-
+enum DocText {
     // textul unui fișier, pe pagini (PDF) sau dintr-o bucată
     static func extract(_ u: URL, maxPages: Int = 2000) -> [(page: Int, text: String)] {
         let ext = u.pathExtension.lowercased()
@@ -1224,160 +1067,6 @@ final class DocIndex {
             guard let d = try? Data(contentsOf: u) else { return [] }
             return [(0, String(data: d, encoding: .utf8) ?? String(data: d, encoding: .isoLatin1) ?? "")]
         }
-    }
-
-    // bucăți de ~1500 de caractere, tăiate la paragrafe
-    static func chunks(_ text: String) -> [String] {
-        var out: [String] = [], cur = ""
-        let paras = text.replacingOccurrences(of: "\r", with: "")
-            .components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        for p in paras {
-            var p = Substring(p)
-            while p.count > 1500 {
-                if !cur.isEmpty { out.append(cur); cur = "" }
-                out.append(String(p.prefix(1500))); p = p.dropFirst(1500)
-            }
-            if cur.count + p.count > 1500 { out.append(cur); cur = "" }
-            cur += (cur.isEmpty ? "" : "\n") + p
-        }
-        if cur.trimmingCharacters(in: .whitespacesAndNewlines).count > 20 { out.append(cur) }
-        return out
-    }
-
-    // cuvinte cheie → interogare FTS5: fiecare cuvânt OR, cu prefix pentru flexiuni (casa/casei/caselor)
-    static func ftsQuery(_ s: String) -> String {
-        let stop: Set<String> = ["care", "este", "sunt", "pentru", "despre", "the", "and", "what", "with", "din", "the", "unde", "cand", "când", "cum", "ce", "mai", "sau"]
-        var seen = Set<String>(), terms: [String] = []
-        let words = s.lowercased().split { !($0.isLetter || $0.isNumber) }.map(String.init)
-        for w in words where (w.count >= 3 || w.allSatisfy(\.isNumber)) && !stop.contains(w) && !seen.contains(w) {
-            seen.insert(w)
-            terms.append(w.count >= 6 ? "\"\(w.prefix(max(4, w.count - 2)))\"*" : "\"\(w)\"")
-            if terms.count >= 12 { break }
-        }
-        return terms.joined(separator: " OR ")
-    }
-
-    func search(_ query: String, fallback: String, done: @escaping ([[String: Any]]) -> Void) {
-        q.async {
-            var out: [[String: Any]] = []
-            for text in [query, fallback] where out.isEmpty {
-                let fts = DocIndex.ftsQuery(text)
-                guard !fts.isEmpty, self.db != nil else { continue }
-                var st: OpaquePointer?
-                let sql = "SELECT path, page, text FROM chunks WHERE chunks MATCH ? ORDER BY bm25(chunks) LIMIT 6"
-                guard sqlite3_prepare_v2(self.db, sql, -1, &st, nil) == SQLITE_OK else { continue }
-                sqlite3_bind_text(st, 1, fts, -1, self.TRANSIENT)
-                while sqlite3_step(st) == SQLITE_ROW {
-                    let path = String(cString: sqlite3_column_text(st, 0))
-                    let page = Int(sqlite3_column_int(st, 1))
-                    let name = (path as NSString).lastPathComponent
-                    out.append(["title": page > 0 ? "\(name) · pag. \(page)" : name,
-                                "url": URL(fileURLWithPath: path).absoluteString,
-                                "content": String(cString: sqlite3_column_text(st, 2)),
-                                "kind": "doc"])
-                }
-                sqlite3_finalize(st)
-            }
-            if DocIndex.wholeMac {
-                let mac = self.searchMac(query.isEmpty ? fallback : query)
-                out = Array(out.prefix(mac.isEmpty ? 6 : 3)) + mac
-            }
-            DispatchQueue.main.async { done(out) }
-        }
-    }
-
-    // MARK: tot Mac-ul, prin indexul Spotlight (mdfind); citim doar fișierele găsite
-    static var wholeMac: Bool {
-        get { UserDefaults.standard.object(forKey: "docsWholeMac") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "docsWholeMac") }
-    }
-    static func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
-
-    static func terms(_ s: String) -> [String] {
-        let stop: Set<String> = ["care", "este", "sunt", "pentru", "despre", "and", "what", "with", "din", "the", "unde", "cand",
-                                 "cum", "mai", "sau", "documente", "documentele", "fisier", "fisierul", "fisierele", "mele", "meu", "mea",
-                                 "spune", "gaseste", "cauta", "vreau", "ceva", "toate", "unei", "unui", "lui", "fost", "avea", "are"]
-        var seen = Set<String>(), out: [String] = []
-        for w in fold(s).split(whereSeparator: { !($0.isLetter || $0.isNumber) }).map(String.init)
-        where (w.count >= 3 || (w.count >= 2 && w.allSatisfy(\.isNumber))) && !stop.contains(w) && !seen.contains(w) {
-            seen.insert(w); out.append(w)
-            if out.count >= 6 { break }
-        }
-        return out
-    }
-
-    private func mdfind(_ query: String) -> [String] {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/mdfind")
-        p.arguments = ["-onlyin", FileManager.default.homeDirectoryForCurrentUser.path, query]
-        let pipe = Pipe(); p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
-        guard (try? p.run()) != nil else { return [] }
-        let killer = DispatchWorkItem { if p.isRunning { p.terminate() } }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 4, execute: killer)
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit(); killer.cancel()
-        return String(decoding: data, as: UTF8.self).split(separator: "\n").prefix(3000).map(String.init)
-    }
-
-    func searchMac(_ text: String) -> [[String: Any]] {
-        let ts = DocIndex.terms(text)
-        guard !ts.isEmpty else { return [] }
-        let stem = { (w: String) in w.count >= 8 ? String(w.prefix(w.count - 2)) : w.count >= 6 ? String(w.dropLast()) : w }
-        let clause = { (w: String) in "(kMDItemTextContent == \"\(stem(w))*\"cdw || kMDItemFSName == \"*\(stem(w))*\"cd)" }
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let skip = ["/Library/", "/.Trash/", "/node_modules/", "/.git/", "/site-packages/", "/.venv/", "/venv/", "/Pods/",
-                    "/DerivedData/", "/.cache/", "/build/", "/dist/", "/contrib/", "/vendor/", "/third_party/",
-                    "/libs/", "/lib/", "/include/", "/deps/", "/external/", "/.app/", ".app/", "/target/", "/out/", folder.path + "/", home + "/Documents/local-llm/"]
-        let ok = { (path: String) -> Bool in
-            DocIndex.exts.contains((path as NSString).pathExtension.lowercased())
-                && !skip.contains { path.contains($0) } && !path.split(separator: "/").contains { $0.hasPrefix(".") }
-                && !["license", "licence", "readme", "changelog", "copying", "notice", "authors", "contributing", "patents"]
-                    .contains { DocIndex.fold((path as NSString).lastPathComponent).hasPrefix($0) }
-        }
-        // întâi toate cuvintele (AND); dacă iese prea puțin, cele mai lungi 3 (OR)
-        var paths = mdfind(ts.map(clause).joined(separator: " && ")).filter(ok)
-        if paths.count < 3 {
-            let longest = ts.sorted { $0.count > $1.count }.prefix(3)
-            paths += mdfind(longest.map(clause).joined(separator: " || ")).filter { ok($0) && !paths.contains($0) }
-        }
-        guard !paths.isEmpty else { return [] }
-        // ordinea: câte cuvinte apar în nume, apoi cele modificate recent
-        let fm = FileManager.default
-        func mtime(_ p: String) -> Double { ((try? fm.attributesOfItem(atPath: p))?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0 }
-        func size(_ p: String) -> Int { ((try? fm.attributesOfItem(atPath: p))?[.size] as? Int) ?? 0 }
-        let ranked = paths.prefix(300).map { p -> (String, Int, Double) in
-            let n = DocIndex.fold((p as NSString).lastPathComponent)
-            // documentele „adevărate” (PDF, Word…) înaintea fișierelor text/cod
-            let real = ["pdf", "docx", "doc", "rtf", "odt"].contains((p as NSString).pathExtension.lowercased()) ? 1 : 0
-            return (p, ts.filter { n.contains(stem($0)) }.count * 2 + real, mtime(p))
-        }.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.2 > $1.2 }
-        // citim maximum 10 fișiere, ~5 secunde; păstrăm cea mai bună bucată din fiecare
-        let t0 = Date()
-        var hits: [(score: Int, item: [String: Any])] = []
-        for (path, nameHits, _) in ranked.prefix(10) where size(path) < 40_000_000 {
-            if Date().timeIntervalSince(t0) > 5 { break }
-            let u = URL(fileURLWithPath: path)
-            var best: (Int, Int, String) = (0, 0, "")
-            for part in DocIndex.extract(u, maxPages: 150) {
-                for chunk in DocIndex.chunks(part.text) {
-                    let f = DocIndex.fold(chunk)
-                    var distinct = 0, total = 0
-                    for t in ts {
-                        let n = f.components(separatedBy: stem(t)).count - 1
-                        if n > 0 { distinct += 1; total += min(n, 5) }
-                    }
-                    let sc = distinct * 10 + total
-                    if sc > best.0 { best = (sc, part.page, chunk) }
-                }
-            }
-            guard best.0 > 0 || nameHits > 0 else { continue }
-            let name = u.lastPathComponent
-            let dir = (u.deletingLastPathComponent().path).replacingOccurrences(of: home, with: "~")
-            hits.append((best.0 + nameHits * 8, ["title": best.1 > 0 ? "\(name) · pag. \(best.1)" : name, "url": u.absoluteString,
-                                                   "content": best.2.isEmpty ? "(fișier găsit după nume: \(name))" : best.2,
-                                                   "kind": "doc", "dir": dir]))
-        }
-        return hits.sorted { $0.score > $1.score }.prefix(4).map(\.item)
     }
 }
 

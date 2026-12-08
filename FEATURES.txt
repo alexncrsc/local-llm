@@ -30,10 +30,7 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   își ia notițe din fiecare, caută din nou ce lipsește, apoi scrie un raport (Pe scurt, secțiuni, tabel,
   contradicții între surse, concluzie) cu citări [n]. Vezi progresul live; Esc oprește. Merge și cu ⌥Space ținut.
   Modelul scrie singur interogarea și răspunde cu surse [1] pe care dai click
-- Documente (⌘D): întrebi despre fișierele tale (PDF, Word, text, Markdown, RTF, HTML)
-  - caută în TOT Mac-ul prin Spotlight (PDF, Word, text… din ~; sare peste Library, cod, biblioteci), citește cele mai
-    potrivite ~10 fișiere și răspunde cu fișierul + pagina; comutator în meniul ✨ „Documente: caută și în tot Mac-ul”
-  - plus folderul ~/Documents/Chat Rapid Docs (sau alt folder din meniul ✨), indexat local
+- Documente: doar manual, cu butonul + (⌘O) sau tras în fereastră; nu mai caută singur prin fișiere
   - indexare locală, automată, doar ce s-a schimbat; răspunsul arată fișierul și pagina
 - Text selectat: selectezi text în orice aplicație, apeși ⌥Space și apare atașat, cu butoane
   Explică · Tradu · Rezumă · Corectează · Răspunde, numerotate: ⌥1…⌥9 le pornește direct
@@ -50,13 +47,15 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
 - Doar poze: modul „Doar poze” din butonul Internet sau o cerere scurtă ca „poze cu tigri” / „arată-mi imagini cu Parisul”
   → doar o galerie de 16 imagini, fără text de la model (~1 s). „poze cu X și spune-mi…” sau o întrebare cu „?” primește și text.
 - Click în afara panoului îl ascunde instant (swipe-ul între desktopuri îl lasă pe desktopul lui).
-- Agrafa (📎): adaugi imagini sau documente (PDF, Word, text) în conversație; conversație nouă = creionul din dreapta sus (⌘N).
+- Butonul + (⌘O): adaugi imagini sau documente (PDF, Word, text) în conversație; conversație nouă = creionul din dreapta sus (⌘N).
+- Răspunsul curge lin; întrebarea nouă urcă sus, răspunsul sub ea; poți derula liber în timp ce scrie.
+- Pașii de lucru: doar pasul curent, discret.
 - Status: punctul portocaliu = modelul e încărcat și gata.
-- Imagini: lipești (⌘V), tragi în fereastră, agrafa, sau ⌘⇧S / Tab+⌥+Space pentru o zonă de ecran;
+- Imagini: lipești (⌘V), tragi în fereastră, butonul +, sau ⌘⇧S / Tab+⌥+Space pentru o zonă de ecran;
   merg automat pe 27B (singurul care vede imagini): Descrie · Extrage textul · Explică
 - Fișiere trase în fereastră: PDF / text / Markdown devin context pentru întrebare
 - Dictare: ȚINE APĂSAT ⌥Space oriunde în macOS, vorbește, eliberează → se transcrie și se trimite singur
-  (cu Internet/Documente pornite, caută automat). În fereastră: ține ⌥ sau 🎤 ca doar să scrii textul.
+  (cu Internet pornit, caută automat). În fereastră: ține ⌥ sau 🎤 ca doar să scrii textul.
   Whisper local, română și engleză, ~1 s pe frază
   - instalare o singură dată: ./install-quick.sh --voice (~1.6 GB); memoria se eliberează după 5 min
 - Istoric (⌘Y): conversațiile se salvează singure (ultimele 150), cu căutare; click = continui
@@ -77,7 +76,7 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   - Pornește modelul rapid (9B) / deștept (27B)
   - Oprește modelul (eliberează memoria imediat)
   - Oprește tot / Pornește serverul
-  - Folderul cu documente, preluarea textului selectat, readucerea ferestrei la mijloc
+  - Preluarea textului selectat, readucerea ferestrei la mijloc
   - ✨ = model în memorie, 🌙 = memorie liberă, ⏳ = se încarcă
 - Dacă serverul e oprit, ⌥Space îl pornește singur
 - Semnată cu un certificat local stabil: permisiunile (Accessibility, microfon) nu se mai cer
