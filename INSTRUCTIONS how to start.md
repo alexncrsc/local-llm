@@ -37,11 +37,14 @@ Instalare (o singură dată, pornește apoi singur la login):
 - **Iconița ✨ din dreapta-sus** (lângă Docker): pornești modelul 9B sau 27B, îl oprești ca să
   eliberezi memoria, sau oprești/pornești tot serverul.
 - **Fereastra** se mută trăgând de marginea de sus și se micșorează din colțul dreapta-jos.
-- **Internet** (⌘I) are 4 trepte: oprit → rapid (fragmente) → profund (pagini întregi) → **Research**
-  (cercetare în mai mulți pași, ~10 pagini citite, raport structurat cu surse, 1–3 minute).
+- **Internet** (⌘I): **Auto** (implicit: caută doar când întrebarea cere informații actuale) → oprit →
+  rapid (fragmente) → profund (pagini întregi) → **Research** (cercetare în mai mulți pași, raport cu surse, 1–3 minute).
 - **Documente** (⌘D): pune PDF-uri, Word, text în `~/Documents/Chat Rapid Docs` și întreabă despre ele.
-- **Text selectat**: selectezi text oriunde, apeși ⌥Space → Explică / Tradu / Rezumă / Corectează.
+- **Text selectat**: selectezi text oriunde, apeși ⌥Space → Explică / Tradu / Rezumă / Corectează (⌥1…⌥9).
   Prima dată: meniul ✨ → „Preia textul selectat” și permiți Chat Rapid la Privacy › Accessibility.
+- **Răspunsul înapoi**: butonul „Înlocuiește în …” sau **⌘↵** pune răspunsul direct în aplicația de unde
+  a venit textul. **⌘,** (sau ⚡) = acțiunile tale; bifa „↩ auto” le face să înlocuiască singure textul.
+- **Lucru în fundal**: poți ascunde fereastra; primești notificare când răspunsul e gata.
 - **Imagini**: ⌘V, trage în fereastră sau ⌘⇧S (captură de ecran); le citește modelul 27B.
 - **Dictare**: ține apăsat **⌥Space**, vorbește, eliberează: întrebarea se trimite singură.
   (Ține ⌥ în fereastră sau 🎤 ca doar să scrii textul. Instalare pe Mac nou: `./install-quick.sh --voice`.)

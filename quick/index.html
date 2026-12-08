@@ -31,14 +31,14 @@ html, body { margin: 0; background: transparent; color: var(--fg); overflow: hid
 #q::placeholder { color: var(--muted); opacity: .7; }
 
 /* controale */
-.controls { display: flex; align-items: center; gap: 6px; padding: 0 14px 12px; flex-wrap: wrap; }
+.controls { display: flex; align-items: center; gap: 5px; padding: 0 12px 12px; flex-wrap: wrap; }
 .seg { display: inline-flex; background: var(--chip); border-radius: 9px; padding: 2px; }
 .seg button, .tog, .icon { border: 0; background: transparent; color: var(--muted); font: 500 12px -apple-system, sans-serif;
-  padding: 5px 10px; border-radius: 7px; cursor: default; display: inline-flex; align-items: center; gap: 6px; }
+  padding: 5px 9px; border-radius: 7px; cursor: default; display: inline-flex; align-items: center; gap: 5px; }
 .seg button.on { background: var(--accent); color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
-.tog { background: var(--chip); border-radius: 9px; padding: 6px 10px; }
+.tog { background: var(--chip); border-radius: 9px; padding: 6px 9px; }
 .tog.on { background: var(--accent-soft); color: var(--accent); }
-.icon { padding: 6px 6px; border-radius: 8px; }
+.icon { padding: 6px 5px; border-radius: 8px; }
 .icon:hover, .tog:hover { filter: brightness(1.1); }
 .icon.on { color: var(--accent); }
 .status { flex: none; max-width: 300px; font-size: 11.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; }
@@ -101,6 +101,25 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 .meta { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 11px; color: var(--muted); }
 .meta button { border: 0; background: transparent; color: var(--muted); font: 500 11px -apple-system, sans-serif; padding: 0; }
 .meta button:hover { color: var(--accent); }
+.meta button.primary { color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 2px 8px; }
+.meta .sep { flex: 1; }
+.state .done { opacity: .6; }
+.state b { font-weight: 500; color: var(--fg); }
+.act .n { font-size: 10px; color: var(--muted); margin-right: 4px; }
+/* editorul de acțiuni */
+#acts { border-top: 1px solid var(--line); padding: 10px 14px 14px; }
+#acts .alist { max-height: 400px; overflow-y: auto; }
+#acts .ahead { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); margin: 0 4px 8px; }
+#acts .ahead > span:last-child { white-space: nowrap; flex: none; }
+#acts .arow { display: grid; grid-template-columns: 22px 150px 1fr auto; gap: 8px; align-items: start; padding: 6px 4px; border-radius: 8px; }
+#acts .arow:hover { background: var(--faint); }
+#acts .arow .n { font-size: 11px; color: var(--muted); padding-top: 6px; text-align: right; }
+#acts input[type=text], #acts textarea { border: 0; outline: 0; background: var(--chip); color: var(--fg); border-radius: 7px; padding: 5px 8px; font: 12.5px -apple-system, sans-serif; width: 100%; }
+#acts textarea { resize: none; min-height: 28px; line-height: 1.4; display: block; }
+#acts .ops { display: flex; gap: 2px; align-items: center; padding-top: 3px; }
+#acts .ops button, #acts .ahead button { border: 0; background: transparent; color: var(--muted); font: 500 12px -apple-system, sans-serif; padding: 2px 5px; border-radius: 5px; }
+#acts .ops button:hover, #acts .ahead button:hover { color: var(--accent); }
+#acts label { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 3px; white-space: nowrap; margin-right: 4px; }
 .err { color: #ff453a; font-size: 13px; }
 .hint { padding: 0 18px 12px; font-size: 11px; color: var(--muted); display: flex; gap: 4px 14px; flex-wrap: wrap; }
 #out.has ~ .hint { display: none; }
@@ -150,7 +169,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
       <button data-m="qwen-9b" title="Model mic: rapid, ~9 GB">Rapid · 9B</button>
       <button data-m="qwen-27b" title="Model mare: mai deștept, vede imagini, ~16 GB">Deștept · 27B</button>
     </div>
-    <button class="tog" id="web" title="Internet (⌘I): click o dată = rapid, de două ori = profund (pagini întregi), de trei ori = Research (cercetare în mai mulți pași, raport)">
+    <button class="tog" id="web" title="Internet (⌘I): Auto (caută doar când e nevoie) → Oprit → Rapid → Profund (pagini întregi) → Research (cercetare în mai mulți pași, raport)">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span id="webl">Internet</span></button>
     <button class="tog" id="docs" title="Caută în documentele tale (⌘D)">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>Documente</button>
@@ -161,6 +180,8 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button class="icon" id="shot" title="Arată-i modelului o zonă de ecran (⌘⇧S)">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button class="icon" id="actb" title="Acțiunile tale (⌘,): butoanele pentru textul selectat">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button>
     <button class="icon" id="histb" title="Istoric conversații (⌘Y)">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button>
     <button class="icon" id="newc" title="Conversație nouă (⌘N)">
@@ -171,8 +192,9 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 16v5"/></svg></button>
   </div>
   <div id="hist" hidden><input id="hq" placeholder="Caută în conversațiile salvate…" spellcheck="false"><div id="hlist"></div></div>
+  <div id="acts" hidden></div>
   <div id="out"></div>
-  <div class="hint"><span><kbd>↵</kbd> trimite</span><span><kbd>⌘I</kbd> internet</span><span><kbd>⌘D</kbd> documente</span><span><kbd>⌘T</kbd> gândire</span><span><kbd>⌘Y</kbd> istoric</span><span><kbd>⌥Space</kbd> ținut = vorbește și trimite</span><span><kbd>⌘⇧V</kbd> clipboard</span><span><kbd>esc</kbd> ascunde</span></div>
+  <div class="hint"><span><kbd>↵</kbd> trimite</span><span><kbd>⌘I</kbd> internet</span><span><kbd>⌘D</kbd> documente</span><span><kbd>⌘T</kbd> gândire</span><span><kbd>⌘Y</kbd> istoric</span><span><kbd>⌥1–9</kbd> acțiuni pe text</span><span><kbd>⌘↵</kbd> pune răspunsul în aplicație</span><span><kbd>⌥Space</kbd> ținut = vorbește și trimite</span><span><kbd>⌘⇧V</kbd> clipboard</span><span><kbd>esc</kbd> ascunde</span></div>
 </div>
 
 <script>
@@ -182,12 +204,14 @@ const q = $("q"), out = $("out");
 const native = (cmd, data = {}) => window.webkit?.messageHandlers?.app
   ? window.webkit.messageHandlers.app.postMessage({ cmd, ...data }) : Promise.resolve(null);
 
-const state = Object.assign({ model: "qwen-9b", web: 0, docs: false, think: false },
+const state = Object.assign({ model: "qwen-9b", web: -1, docs: false, think: false },
   JSON.parse(localStorage.getItem("qc") || "{}"));
 state.web = state.web === true ? 1 : +state.web || 0;   // versiunea veche ținea true/false
+if (!state.v3) { state.web = -1; state.v3 = true; }      // v3: internetul pornește pe Auto
 let turns = [], convId = null, busy = false, ctrl = null, pinned = false, statuses = {}, conv = 0;
+let target = "";                                          // aplicația din față la ⌥Space (acolo se pune răspunsul)
 const ctx = { text: "", from: "", images: [] };          // context atașat următoarei întrebări
-const hist = () => turns.flatMap(t => [{ role: "user", content: t.content }, { role: "assistant", content: t.answer }]);
+const hist = (ts = turns) => ts.flatMap(t => [{ role: "user", content: t.content }, { role: "assistant", content: t.answer }]);
 const textOf = c => typeof c === "string" ? c : c.filter(p => p.type === "text").map(p => p.text).join("\n");
 const sizeOf = c => typeof c === "string" ? c.length : c.reduce((n, p) => n + (p.type === "text" ? p.text.length : 3000), 0);
 
@@ -195,8 +219,8 @@ const sizeOf = c => typeof c === "string" ? c.length : c.reduce((n, p) => n + (p
 function save() { localStorage.setItem("qc", JSON.stringify(state)); }
 function paint() {
   document.querySelectorAll("#model button").forEach(b => b.classList.toggle("on", b.dataset.m === state.model));
-  $("web").classList.toggle("on", state.web > 0);
-  $("webl").textContent = ["Internet", "Internet", "Internet · profund", "Research"][state.web] || "Internet";
+  $("web").classList.toggle("on", state.web !== 0);
+  $("webl").textContent = { "-1": "Internet · auto", 0: "Internet", 1: "Internet · rapid", 2: "Internet · profund", 3: "Research" }[state.web] || "Internet";
   $("docs").classList.toggle("on", state.docs);
   $("think").classList.toggle("on", state.think);
   $("pin").classList.toggle("on", pinned);
@@ -209,9 +233,10 @@ document.querySelectorAll("#model button").forEach(b => b.onclick = () => {
 // apelat din meniul de sus când alegi un model acolo
 window.setModel = m => { state.model = m; save(); paint(); refresh(); };
 $("web").onclick = () => {
-  state.web = (state.web + 1) % 4; save(); paint(); q.focus();
-  if (state.web) flash(["", "Internet rapid: fragmente din rezultate", "Internet profund: citește paginile întregi (mai lent, mai precis)",
-                        "Research: cercetare în mai mulți pași, raport cu surse (1–3 minute)"][state.web]);
+  state.web = state.web >= 3 ? -1 : state.web + 1; save(); paint(); q.focus();
+  flash({ "-1": "Auto: caută pe internet doar când întrebarea cere informații actuale", 0: "Internet oprit",
+          1: "Internet rapid: fragmente din rezultate", 2: "Internet profund: citește paginile întregi (mai lent, mai precis)",
+          3: "Research: cercetare în mai mulți pași, raport cu surse (1–3 minute)" }[state.web]);
 };
 $("docs").onclick = async () => {
   state.docs = !state.docs; save(); paint(); q.focus();
@@ -225,6 +250,7 @@ $("newc").onclick = () => { reset(); q.focus(); };
 $("full").onclick = () => native("open", { url: "http://localhost:3000" });
 $("pin").onclick = async () => { pinned = !pinned; await native("pin", { on: pinned }); paint(); q.focus(); };
 $("histb").onclick = () => histOpen ? closeHist() : openHist();
+$("actb").onclick = () => actsOpen ? closeActs() : openActs();
 $("shot").onclick = () => screenshot();
 $("mic").onclick = () => rec ? micStop() : micStart();
 
@@ -301,7 +327,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 /* ---------- context: text selectat, clipboard, imagini, fișiere ---------- */
-const TEXT_ACTIONS = [
+const DEFAULT_ACTIONS = [
   ["Explică", "Explică pe scurt și clar textul de mai sus."],
   ["Tradu", "Tradu textul în română; dacă e deja în română, tradu-l în engleză. Dă doar traducerea."],
   ["Rezumă", "Rezumă textul în câteva puncte esențiale."],
@@ -313,7 +339,27 @@ const IMG_ACTIONS = [
   ["Extrage textul", "Transcrie exact tot textul din imagine, păstrând structura."],
   ["Explică", "Explică ce arată imaginea și ce înseamnă."],
 ];
-const actions = () => ctx.images.length && !ctx.text ? IMG_ACTIONS : TEXT_ACTIONS;
+// acțiunile pentru text le poate edita utilizatorul (⌘,): {name, prompt, paste}
+// paste = răspunsul se pune singur înapoi în aplicația de unde e textul
+let ACTIONS = (() => {
+  try { const a = JSON.parse(localStorage.getItem("qcActions")); if (Array.isArray(a) && a.length) return a; } catch {}
+  return DEFAULT_ACTIONS.map(([name, prompt]) => ({ name, prompt, paste: false }));
+})();
+const saveActions = () => localStorage.setItem("qcActions", JSON.stringify(ACTIONS));
+const actions = () => ctx.images.length && !ctx.text ? IMG_ACTIONS.map(([name, prompt]) => ({ name, prompt }))
+  : ACTIONS.filter(a => a.name.trim() && a.prompt.trim());
+function runAction(k) {
+  const a = actions()[k];
+  if (!a) return false;
+  if (!ctx.text && !ctx.images.length) {
+    // fără context: acțiunea lucrează pe textul scris în câmp
+    const t = q.value.trim();
+    if (!t) { flash("Selectează un text (sau scrie-l aici) înainte de acțiune"); return true; }
+    ctx.text = t; ctx.from = ""; q.value = ""; grow();
+  }
+  send(a.prompt, a.name, { paste: !!a.paste });
+  return true;
+}
 function paintCtx() {
   const parts = [];
   if (ctx.text) {
@@ -321,7 +367,8 @@ function paintCtx() {
     parts.push(`<span class="chip" title="${esc(ctx.text.slice(0, 800))}"><span>📎 ${ctx.from ? esc(ctx.from) + ": " : ""}„${esc(short)}${ctx.text.length > 70 ? "…" : ""}” · ${ctx.text.length.toLocaleString("ro-RO")} caractere</span><button class="x" data-x="text" title="Scoate">×</button></span>`);
   }
   ctx.images.forEach((u, k) => parts.push(`<span class="chip"><img src="${u}"><button class="x" data-x="img" data-k="${k}" title="Scoate">×</button></span>`));
-  if (parts.length) parts.push(actions().map(([l], k) => `<button class="act" data-a="${k}">${l}</button>`).join(""));
+  if (parts.length) parts.push(actions().map((a, k) => `<button class="act" data-a="${k}" title="${k < 9 ? "⌥" + (k + 1) : ""}${a.paste ? " · pune răspunsul înapoi singur" : ""}">` +
+    `${k < 9 ? `<span class="n">${k + 1}</span>` : ""}${esc(a.name)}${a.paste ? " ↩" : ""}</button>`).join(""));
   $("ctx").innerHTML = parts.join("");
   $("ctx").hidden = !parts.length;
   q.placeholder = parts.length ? "Întreabă ceva despre asta sau alege o acțiune…" : "Întreabă orice…";
@@ -334,8 +381,9 @@ $("ctx").onclick = e => {
     paintCtx(); q.focus(); return;
   }
   const a = e.target.closest("[data-a]");
-  if (a) { const [label, prompt] = actions()[+a.dataset.a]; send(prompt, label); }
+  if (a) runAction(+a.dataset.a);
 };
+window.setTarget = name => { target = name || ""; paintInsertLabels(); };
 window.setContext = (text, from) => { ctx.text = String(text).slice(0, 40000); ctx.from = from || ""; paintCtx(); };
 // imaginile se micșorează (max 1280 px) ca să încapă în context și să meargă repede
 function shrink(url) {
@@ -464,6 +512,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape") {
     e.preventDefault();
     if (rec) micCancel();
+    else if (actsOpen) closeActs();
     else if (histOpen) closeHist();
     else if (busy && ctrl) ctrl.abort();
     else native("hide");
@@ -472,6 +521,9 @@ document.addEventListener("keydown", e => {
     e.preventDefault(); histSel = Math.max(0, Math.min(shown.length - 1, histSel + (e.key === "ArrowDown" ? 1 : -1))); renderHist(true);
   }
   else if (e.key === "Enter" && histOpen && document.activeElement === $("hq")) { e.preventDefault(); if (shown[histSel]) loadConv(shown[histSel].id); }
+  else if (e.key === "Enter" && e.metaKey) { e.preventDefault(); if (!busy) insertAnswer(turns[turns.length - 1]); }
+  else if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code) && !actsOpen && !histOpen) { e.preventDefault(); if (!busy) runAction(+e.code.slice(5) - 1); }
+  else if (e.metaKey && e.key === ",") { e.preventDefault(); $("actb").click(); }
   else if (e.key === "Enter" && !e.shiftKey && !e.isComposing && document.activeElement === q) { e.preventDefault(); send(); }
   else if (e.metaKey && e.shiftKey && k === "v") { e.preventDefault(); fromClipboard(); }
   else if (e.metaKey && e.shiftKey && k === "s") { e.preventDefault(); screenshot(); }
@@ -510,6 +562,7 @@ function reset() {
 /* ---------- istoric ---------- */
 let histOpen = false, histItems = [], histSel = 0, shown = [];
 async function openHist() {
+  if (actsOpen) closeActs();
   histOpen = true; histSel = 0;
   $("hist").hidden = false; out.hidden = true; $("hq").value = "";
   histItems = (await native("histList")) || [];
@@ -568,6 +621,93 @@ function persist() {
     meta: { title: (turns[0].title || turns[0].ask).slice(0, 100), updated: Date.now(), model: turns[turns.length - 1].model,
             n: turns.length, text: turns.map(t => t.ask).join(" · ").slice(0, 2000) },
   });
+}
+
+/* ---------- editorul de acțiuni (⌘,) ---------- */
+let actsOpen = false;
+function openActs() {
+  if (histOpen) closeHist();
+  actsOpen = true; $("acts").hidden = false; out.hidden = true;
+  renderActs(); $("acts").querySelector("input")?.focus();
+}
+function closeActs() { actsOpen = false; $("acts").hidden = true; out.hidden = false; paintCtx(); q.focus(); fit(); }
+function renderActs() {
+  $("acts").innerHTML = `<div class="ahead"><span>Acțiunile tale pentru text selectat · ⌥1–9 le pornește · „↩ auto” = răspunsul înlocuiește singur textul</span>` +
+    `<span><button data-op="add">+ Acțiune nouă</button><button data-op="reset" title="Readu lista inițială">Implicite</button><button data-op="close">Gata</button></span></div><div class="alist">` +
+    ACTIONS.map((a, k) => `<div class="arow" data-k="${k}"><span class="n">${k < 9 ? "⌥" + (k + 1) : ""}</span>` +
+      `<input type="text" data-f="name" value="${esc(a.name)}" placeholder="Nume" spellcheck="false">` +
+      `<textarea rows="1" data-f="prompt" placeholder="Ce să facă modelul cu textul (ex: Rescrie textul într-un ton formal.)" spellcheck="false">${esc(a.prompt)}</textarea>` +
+      `<span class="ops"><label title="Răspunsul înlocuiește singur textul selectat în aplicație"><input type="checkbox" data-f="paste"${a.paste ? " checked" : ""}>↩ auto</label>` +
+      `<button data-op="up" title="Mută sus">↑</button><button data-op="down" title="Mută jos">↓</button><button data-op="del" title="Șterge">×</button></span></div>`).join("") + `</div>`;
+  const sizeAll = () => $("acts").querySelectorAll("textarea").forEach(t => { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 120) + "px"; });
+  sizeAll(); requestAnimationFrame(() => { sizeAll(); fit(); });
+  fit();
+}
+$("acts").addEventListener("input", e => {
+  const row = e.target.closest(".arow"), f = e.target.dataset.f;
+  if (!row || !f) return;
+  const a = ACTIONS[+row.dataset.k];
+  a[f] = f === "paste" ? e.target.checked : e.target.value;
+  if (e.target.tagName === "TEXTAREA") { e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px"; fit(); }
+  saveActions();
+});
+$("acts").addEventListener("click", e => {
+  const b = e.target.closest("[data-op]"); if (!b) return;
+  const op = b.dataset.op, k = +b.closest(".arow")?.dataset.k;
+  if (op === "close") return closeActs();
+  if (op === "add") ACTIONS.push({ name: "", prompt: "", paste: false });
+  if (op === "reset") ACTIONS = DEFAULT_ACTIONS.map(([name, prompt]) => ({ name, prompt, paste: false }));
+  if (op === "del") ACTIONS.splice(k, 1);
+  if (op === "up" && k > 0) ACTIONS.splice(k - 1, 0, ...ACTIONS.splice(k, 1));
+  if (op === "down" && k < ACTIONS.length - 1) ACTIONS.splice(k + 1, 0, ...ACTIONS.splice(k, 1));
+  saveActions(); renderActs();
+  if (op === "add") { const i = [...$("acts").querySelectorAll("input[type=text]")].pop(); i?.focus(); i?.scrollIntoView({ block: "nearest" }); }
+});
+
+/* ---------- răspunsul pus înapoi în aplicație ---------- */
+// text simplu pentru lipit: fără markdown, fără citări [n]
+function plain(t) {
+  return t.replace(/\r/g, "")
+    .replace(/^\s*(`{3,}|~{3,}).*$/gm, "")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/[ \t]*\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/g, "")
+    .replace(/\[([^\]\n]+)\]\((https?:[^\s)]+)\)/g, "$1")
+    .replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1")
+    .replace(/(^|[^*\w])\*(?=\S)([^*\n]+?)\*(?!\*)/g, "$1$2")
+    .replace(/`([^`\n]+)`/g, "$1")
+    .replace(/[ \t]+([.,;:!?])/g, "$1")
+    .replace(/\n{3,}/g, "\n\n").trim();
+}
+const insLabel = t => target ? `${t.sel ? "Înlocuiește" : "Lipește"} în ${target}` : "";
+function paintInsertLabels() {
+  out.querySelectorAll("[data-ins]").forEach(b => {
+    const t = turns[+b.dataset.ins]; if (!t) return;
+    b.textContent = insLabel(t); b.hidden = !target;
+  });
+}
+async function insertAnswer(t) {
+  if (!t?.answer) return;
+  const r = await native("insert", { text: plain(t.answer) });
+  if (r === "noaccess") flash("Copiat · dă voie la Accessibility ca să-l pun singur; acum lipește cu ⌘V");
+  else if (r !== "pasted") flash("Copiat · lipește cu ⌘V");
+}
+// butoanele de sub răspuns: copiază, pune în aplicație, refă cu 27B
+function paintMeta(turn, t) {
+  const k = turns.indexOf(t), last = k === turns.length - 1;
+  const m = turn.querySelector(".meta");
+  m.hidden = false;
+  m.innerHTML = `<span>${esc(t.meta || "")}</span><span class="sep"></span>` +
+    (k >= 0 ? `<button data-ins="${k}"${t.sel && t.action ? ' class="primary"' : ""} title="⌘↵ pentru ultimul răspuns"${target ? "" : " hidden"}>${esc(insLabel(t))}</button>` : "") +
+    `<button data-c>Copiază</button>` +
+    (last && t.model === "qwen-9b" ? `<button data-redo title="Pune aceeași întrebare (cu aceleași surse) modelului mare">Refă cu 27B</button>` : "");
+  m.querySelector("[data-c]").onclick = e => { copy(t.answer); e.target.textContent = "Copiat ✓"; };
+  m.querySelector("[data-ins]")?.addEventListener("click", () => insertAnswer(t));
+  m.querySelector("[data-redo]")?.addEventListener("click", () => redo(t));
+}
+function redo(t) {
+  if (busy) return;
+  state.model = "qwen-27b"; save(); paint(); warm();
+  send(null, null, { redo: t });
 }
 
 /* ---------- markdown (fără dependențe, totul escapat) ---------- */
@@ -722,6 +862,36 @@ function fixYears(question, t) {
   return fixed;
 }
 
+/* ---------- Auto: e nevoie de internet? ---------- */
+// întâi reguli rapide (fără model); doar întrebările neclare ajung la un apel scurt DA/NU
+const W = "(?<![\\p{L}\\d])", E = "(?![\\p{L}])";
+const reW = (words, flags = "iu") => new RegExp(W + "(" + words + ")" + E, flags);
+const RE_RECENT = reW("acum|azi|astăzi|ieri|mâine|recent[ea]?|ultim(a|ul|ele|ii)?|cel mai nou|cea mai nouă|noutăți(le)?|știri(le)?|" +
+  "preț(ul|uri(le)?)?|costă|curs(ul)? (valutar|euro|dolar)|vreme(a)?|meteo|prognoz[aă]|scor(ul)?|clasament(ul)?|lansa(t|tă|re)|" +
+  "versiun(e|ea)|actual(ă|ul|a|e)?|în prezent|anul acesta|luna asta|săptămâna asta|" +
+  "latest|current(ly)?|today|news|price|release[sd]?|this (year|week|month)|weather|score|stock|cine a câștigat|" +
+  "președinte(le)?|premier(ul)?|ministr(ul|u)|ceo|campion(ul|ii)?|transfer(ul|at)?");
+const RE_YEAR = /\b20(2[4-9]|3\d)\b/;
+const RE_DEEP = reW("compar[aă]|comparație|diferen[țt]a dintre|vs\\.?|versus|surse|detaliat|în detaliu|recenzi(e|i)|review|pro și contra|care e mai bun");
+const RE_LOCAL = /^\s*(scrie|compune|inventează|imaginează|tradu|traduce|rescrie|corectează|rezumă|reformulează|calculează|rezolvă|salut|bună|buna|mersi|mulțumesc|hello|hi|hey|ce faci|spune-mi o glumă|explică(-mi)? (ce|cum)|ce (e|este|înseamnă) (un|o) )/iu;
+async function autoWeb(question, hasCtx, model, signal) {
+  const t = question.trim();
+  if (RE_LOCAL.test(t) && !RE_YEAR.test(t)) return 0;
+  if (RE_RECENT.test(t) || RE_YEAR.test(t)) return RE_DEEP.test(t) ? 2 : 1;
+  if (hasCtx || t.length < 12) return 0;
+  const prev = hist().slice(-2).map(m => `${m.role === "user" ? "Utilizator" : "Asistent"}: ${textOf(m.content).slice(-300)}`).join("\n");
+  try {
+    const r = await ask(model,
+      "Decizi dacă pentru a răspunde corect la întrebare e nevoie de o căutare pe internet. Răspunde DOAR cu DA sau NU. " +
+      "DA: evenimente, persoane și funcții actuale, prețuri, produse, versiuni, sport, statistici precise, fapte specifice sau " +
+      "obscure (adrese, programe, cifre exacte) pe care un model le poate ști greșit, orice după 2024. " +
+      "NU: cunoștințe generale stabile (geografie, istorie, știință), explicații de concepte, sfaturi, opinii, scriere creativă, cod, matematică, conversație. " +
+      "Exemple: „Care e capitala Franței?” NU · „Cum funcționează un motor diesel?” NU · „Cine e CEO la OpenAI?” DA · „Ce telefon să-mi iau?” DA",
+      (prev ? "Conversația de până acum:\n" + prev + "\n\n" : "") + "Întrebare: " + t, 3, signal);
+    return /^\W*da/i.test(r) ? (RE_DEEP.test(t) ? 2 : 1) : 0;
+  } catch { return 0; }
+}
+
 /* ---------- Research: cercetare în mai mulți pași ---------- */
 // cerere scurtă, fără streaming și fără gândire (planificare, notițe, verificare)
 async function ask(model, system, user, maxTokens, signal) {
@@ -736,11 +906,11 @@ async function ask(model, system, user, maxTokens, signal) {
 const qlines = t => t.split("\n").map(l => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").replace(/[*#`_]/g, "").replace(/^["'„“]|["'”“]$/g, "").trim())
   .filter(l => l.length >= 3 && l.length <= 110 && !/:$/.test(l) && !/^(nimic|interog|queries|search)/i.test(l));
 const SOCIAL = /(^|\.)(youtube|youtu|facebook|instagram|tiktok|x|twitter|linkedin|pinterest)\.[a-z]+$/;
-async function research(question, model, signal, setState, show) {
+async function research(question, model, signal, setStep, show) {
   const year = new Date().getFullYear();
   const prev = hist().slice(-2).map(m => `${m.role === "user" ? "Utilizator" : "Asistent"}: ${textOf(m.content).slice(-400)}`).join("\n");
   // 1. plan: interogări pentru aspecte diferite ale întrebării
-  setState("Research · plănuiesc cercetarea…");
+  setStep("plan", "Research · plănuiesc cercetarea…", "plan");
   let queries = qlines(await ask(model,
     "Ești un cercetător. Pentru întrebarea utilizatorului scrie 3-4 interogări de căutare web DIFERITE, care acoperă aspecte diferite " +
     "(fapte de bază, cifre/date, opinii sau comparații, noutăți). Câte una pe linie, 2-8 cuvinte, fără numerotare, fără explicații. " +
@@ -753,7 +923,7 @@ async function research(question, model, signal, setState, show) {
     const picked = [];
     for (const [k, sq] of qs.entries()) {
       if (signal.aborted) return;
-      setState(`Research · caut ${k + 1}/${qs.length}: „${sq}”…`);
+      setStep("search" + qs.length, `Research · caut ${k + 1}/${qs.length}: „${sq}”…`, `caut (${qs.length})`);
       const rs = (await native("search", { q: sq }).catch(() => null)) || [];
       let n = 0;
       for (const r of rs) {
@@ -764,18 +934,18 @@ async function research(question, model, signal, setState, show) {
     }
     if (!picked.length || signal.aborted) return;
     let done = 0;
-    setState(`Research · descarc ${picked.length} pagini…`);
+    setStep("fetch" + qs.length, `Research · descarc ${picked.length} pagini…`, `descarc ${picked.length}`);
     const pages = await Promise.all(picked.map(async r => {
       const p = await native("fetchPage", { url: r.url }).catch(() => null);
       const t = p?.text ? p.text.replace(/\s+/g, " ").trim() : p?.html ? extract(p.html) : "";
-      if (!signal.aborted) setState(`Research · descarc paginile: ${++done} din ${picked.length}…`);
+      if (!signal.aborted) setStep("fetch" + qs.length, `Research · descarc paginile: ${++done} din ${picked.length}…`);
       return { ...r, text: t.length > 300 ? t.slice(0, 7000) : (r.content || "") };
     }));
     // 2. notițe: din fiecare pagină doar ce e relevant pentru întrebare
     for (const [k, pg] of pages.entries()) {
       if (signal.aborted) return;
       if (pg.text.length < 120) continue;
-      setState(`Research · citesc ${k + 1}/${pages.length}: ${host(pg.url)}…`);
+      setStep("read" + qs.length, `Research · citesc ${k + 1}/${pages.length}: ${host(pg.url)}…`, `citit ${pages.length}`);
       const notes = await ask(model,
         "Extragi dintr-o pagină web DOAR informațiile relevante pentru întrebare: fapte, cifre, date, nume, citate scurte. " +
         "Maxim 7 puncte scurte, în română, fără introducere. Nu adăuga nimic ce nu scrie în pagină. " +
@@ -789,7 +959,7 @@ async function research(question, model, signal, setState, show) {
   await runRound(queries, 3, 9);
   // 3. ce lipsește? încă o rundă scurtă
   if (!signal.aborted && sources.length) {
-    setState("Research · verific ce mai lipsește…");
+    setStep("gap", "Research · verific ce mai lipsește…", "verific");
     const summary = sources.map((r, k) => `[${k + 1}] ${r.notes.slice(0, 350)}`).join("\n");
     const more = qlines(await ask(model,
       "Ești un cercetător. Ai notițele de mai jos pentru întrebare. Dacă lipsesc informații importante ca să răspunzi complet, " +
@@ -885,26 +1055,36 @@ function paintSources(turn, src, notes = []) {
 function paintDone(turn, t) {
   const el = n => turn.querySelector(n);
   paintSources(turn, t.src || []);
-  if (t.reasoning) { el(".think").hidden = false; el(".tbody").textContent = t.reasoning; }
+  if (t.reasoning) {
+    el(".think").hidden = false; el(".tbody").textContent = t.reasoning;
+    if (t.thinkSecs) el(".think summary").textContent = `Gândire · ${t.thinkSecs} s`;
+  }
   el(".ans").innerHTML = md(t.answer, t.src || []);
-  el(".meta").hidden = false;
-  el(".meta").innerHTML = `<span>${esc(t.meta || "")}</span><button data-c>Copiază răspunsul</button>`;
-  el(".meta [data-c]").onclick = e => { copy(t.answer); e.target.textContent = "Copiat ✓"; };
+  paintMeta(turn, t);
 }
 
-async function send(action, label) {
+// pornește/oprește iconița „lucrez” din bara de sus; la final, notificare dacă fereastra e ascunsă
+async function send(action, label, opts = {}) {
   if (busy) return;
-  const typed = q.value.trim(), hasCtx = !!(ctx.text || ctx.images.length);
+  native("busy", { on: true });
+  try { await sendInner(action, label, opts); }
+  finally { native("busy", { on: false }); }
+}
+async function sendInner(action, label, opts) {
+  const redoOf = opts.redo;
+  const typed = redoOf ? "" : q.value.trim(), hasCtx = !redoOf && !!(ctx.text || ctx.images.length);
   let question, ask;
-  if (action) { question = action + (typed ? "\nIndicații suplimentare: " + typed : ""); ask = label + (typed ? " · " + typed : ""); }
+  if (redoOf) { question = textOf(redoOf.content); ask = "↻ 27B · " + redoOf.ask; }
+  else if (action) { question = action + (typed ? "\nIndicații suplimentare: " + typed : ""); ask = label + (typed ? " · " + typed : ""); }
   else if (typed) { question = typed; ask = typed; }
-  else if (hasCtx) { [ask, question] = actions()[0]; }
+  else if (hasCtx) { const a = actions()[0] || { name: "Explică", prompt: "Explică pe scurt și clar textul de mai sus." }; ask = a.name; question = a.prompt; }
   else return;
   if (histOpen) closeHist();
 
+  if (actsOpen) closeActs();
   // contextul atașat pleacă cu această întrebare
-  const cText = ctx.text, cFrom = ctx.from, cImgs = ctx.images.slice();
-  ctx.text = ""; ctx.from = ""; ctx.images = []; paintCtx();
+  const cText = redoOf ? "" : ctx.text, cFrom = redoOf ? "" : ctx.from, cImgs = redoOf ? [] : ctx.images.slice();
+  if (!redoOf) { ctx.text = ""; ctx.from = ""; ctx.images = []; paintCtx(); }
   busy = true; q.value = ""; grow();
   const myConv = conv;
   ctrl = new AbortController();
@@ -913,25 +1093,48 @@ async function send(action, label) {
 
   let model = state.model, switched = false;
   if (cImgs.length && model !== "qwen-27b") { state.model = model = "qwen-27b"; save(); paint(); switched = true; }
-  const ctxLabel = cText ? `${cFrom ? cFrom + " · " : ""}${cText.length.toLocaleString("ro-RO")} caractere` : "";
+  const ctxLabel = redoOf ? redoOf.ctxLabel : cText ? `${cFrom ? cFrom + " · " : ""}${cText.length.toLocaleString("ro-RO")} caractere` : "";
   const userText = cText ? `Text${cFrom ? " (din " + cFrom + ")" : ""}:\n"""\n${cText}\n"""\n\n${question}` : question;
-  const imgParts = cImgs.map(u => ({ type: "image_url", image_url: { url: u } }));
+  const imgParts = redoOf ? (Array.isArray(redoOf.content) ? redoOf.content.filter(p => p.type === "image_url") : [])
+    : cImgs.map(u => ({ type: "image_url", image_url: { url: u } }));
   const turn = makeTurn({ ask, ctxLabel, content: imgParts.length ? imgParts : "" });
   const el = n => turn.querySelector(n);
-  const setState = t => { el(".state").hidden = !t; if (t) el(".state span").textContent = t; fit(); out.scrollTop = out.scrollHeight; };
+  // linia de progres: pașii terminați (estompați, cu ✓) + pasul curent
+  const steps = [];
+  const showSteps = () => {
+    el(".state").hidden = !steps.length;
+    el(".state span").innerHTML = steps.map((p, k) => k < steps.length - 1 ? `<span class="done">${esc(p.done)} ✓</span>` : `<b>${esc(p.live)}</b>`).join(" · ");
+    fit(); out.scrollTop = out.scrollHeight;
+  };
+  const setStep = (key, live, done) => {
+    const cur = steps[steps.length - 1];
+    if (cur && cur.key === key) { cur.live = live; if (done) cur.done = done; }
+    else steps.push({ key, live, done: done || live.replace(/…$/, "") });
+    showSteps();
+  };
+  const setState = t => { if (!t) { steps.length = 0; showSteps(); } else setStep("msg", t); };
   const bail = () => { if (myConv === conv) { busy = false; ctrl = null; setState(null); } };
 
   // acțiunile rapide (Tradu, Rezumă…) lucrează doar pe textul atașat, fără căutări
-  const think = state.think, webMode = action ? 0 : state.web, useDocs = action ? false : state.docs;
+  const think = state.think, useDocs = action || redoOf ? false : state.docs;
+  let webMode = action || redoOf ? 0 : state.web, autoNote = "";
   const qbase = question + (cText ? "\n" + cText.slice(0, 400) : "");
-  const src = [], notes = [];
+  const src = redoOf ? (redoOf.src || []).map(r => ({ ...r })) : [], notes = [];
   let researchSecs = 0;
+  if (webMode === -1) {
+    setStep("auto", "Verific dacă e nevoie de internet…", "auto");
+    webMode = await autoWeb(question, !!cText || imgParts.length > 0, model, signal);
+    if (signal.aborted) return bail();
+    autoNote = webMode ? " · internet auto" : "";
+    setStep("auto", "", webMode ? "internet: da" : "fără internet");
+  }
   if (useDocs) {
-    setState("Caut în documentele tale…");
+    setStep("docs", "Caut în documentele tale…", "documente");
     const kq = await searchQuery(qbase, model, signal, "docs");
     if (signal.aborted) return bail();
     const ds = (await native("docsSearch", { q: kq, raw: qbase }).catch(() => null)) || [];
     src.push(...ds);
+    setStep("docs", "", `documente (${ds.length})`);
     if (!ds.length) {
       const s = await native("docsStatus");
       notes.push(s && !s.files ? ["Nu ai documente încă", `pune fișiere în ${s.folder} (click)`, true]
@@ -940,29 +1143,30 @@ async function send(action, label) {
   }
   if (webMode === 3) {
     const t0r = performance.now();
-    const rs = await research(qbase, model, signal, setState, list => paintSources(turn, [...src, ...list]));
+    const rs = await research(qbase, model, signal, setStep, list => paintSources(turn, [...src, ...list]));
     if (signal.aborted) return bail();
     src.push(...rs);
     researchSecs = ((performance.now() - t0r) / 1000).toFixed(0);
     if (!rs.length) notes.push(["Research nu a găsit pagini utile", "răspund din ce știe modelul", false]);
   } else if (webMode) {
-    setState("Pregătesc căutarea…");
+    setStep("query", "Pregătesc căutarea…", "interogare");
     const sq = await searchQuery(qbase, model, signal, "web");
     if (signal.aborted) return bail();
-    setState(`Caut pe internet: „${sq}”…`);
+    setStep("search", `Caut pe internet: „${sq}”…`);
     const ws = ((await native("search", { q: sq }).catch(() => null)) || []).map(r => ({ ...r, kind: "web" }));
     if (signal.aborted) return bail();
+    setStep("search", "", `caut (${ws.length})`);
     if (webMode === 2 && ws.length) {
       const social = /(^|\.)(youtube|youtu|facebook|instagram|tiktok|x|twitter|reddit|linkedin|pinterest)\.[a-z]+$/;
       const top = ws.filter(r => !social.test(host(r.url))).slice(0, 4);
       let n = 0;
-      setState(`Citesc paginile: 0 din ${top.length}…`);
+      setStep("read", `Citesc paginile: 0 din ${top.length}…`, `citit ${top.length}`);
       await Promise.all(top.map(async r => {
         const p = await native("fetchPage", { url: r.url }).catch(() => null);
         const t = p?.text ? p.text.replace(/\s+/g, " ").trim() : p?.html ? extract(p.html) : "";
         if (t.length > 300) r.full = t.slice(0, 6000);
         n++;
-        if (!signal.aborted && myConv === conv) setState(`Citesc paginile: ${n} din ${top.length}…`);
+        if (!signal.aborted && myConv === conv) setStep("read", `Citesc paginile: ${n} din ${top.length}…`);
       }));
       if (signal.aborted) return bail();
     }
@@ -970,19 +1174,22 @@ async function send(action, label) {
     if (!ws.length) notes.push(["Căutarea nu a găsit nimic", "răspund din ce știe modelul", false]);
   }
   paintSources(turn, src, notes);
-  const text0 = src.length ? withSources(userText, src, webMode === 3) : userText;
+  const text0 = redoOf ? question : src.length ? withSources(userText, src, webMode === 3) : userText;
   const content = imgParts.length ? [{ type: "text", text: text0 }, ...imgParts] : text0;
 
-  if (webMode || useDocs) await refresh();
+  await refresh();
   const s = statuses[model];
-  setState(s === "loaded" ? (imgParts.length ? "Mă uit la imagine…" : "Scrie…") : s === "sleeping" ? `Trezesc ${LABEL[model]}…` : `Încarc ${LABEL[model]} (câteva secunde)…`);
+  if (s === "loaded") setStep("write", imgParts.length ? "Mă uit la imagine…" : think ? "Gândește…" : "Scrie…");
+  else setStep("load", s === "sleeping" ? `Trezesc ${LABEL[model]}…` : `Încarc ${LABEL[model]} (câteva secunde)…`, LABEL[model] + " gata");
 
   let text = "", reasoning = "", timings = null, t0 = performance.now(), queued = false, folded = false, finished = false;
+  let thinkT0 = 0, thinkSecs = 0;
   const render = (final) => {
     const atBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 40;
     if (reasoning) {
       el(".think").hidden = false;
-      el(".think summary").textContent = text || final ? "Gândire" : "Gândește…";
+      const secs = thinkSecs || Math.round((performance.now() - thinkT0) / 1000);
+      el(".think summary").textContent = text || final ? `Gândire · ${secs} s` : `Gândește… ${secs} s`;
       el(".tbody").textContent = reasoning;
       if (!text && !final) { el(".think").open = true; el(".tbody").scrollTop = 1e9; }
     }
@@ -1004,8 +1211,11 @@ async function send(action, label) {
   try {
     const res = await streamFetch(direct + "/v1/chat/completions", {
         model, stream: true,
-        messages: [{ role: "system", content: sys() }, ...trimmed(hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content }],
+        messages: [{ role: "system", content: sys() }, ...trimmed(redoOf ? hist(turns.filter(x => x !== redoOf)) : hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content }],
         chat_template_kwargs: { enable_thinking: think },
+        // fără limită, 27B poate gândi 10+ minute (testat): oprim gândirea și cerem răspunsul
+        ...(think ? { thinking_budget_tokens: model === "qwen-27b" ? 1536 : 3072,
+                      reasoning_budget_message: "\n\nTimpul de gândire s-a terminat; acum scriu răspunsul final, în limba întrebării.\n" } : {}),
         temperature: think ? 0.6 : 0.7, top_p: think ? 0.95 : 0.8,
     }, signal);
     if (!res.ok) throw new Error((await res.text()).slice(0, 300) || "HTTP " + res.status);
@@ -1025,8 +1235,8 @@ async function send(action, label) {
         if (j.timings) timings = j.timings;
         const d = j.choices?.[0]?.delta || {};
         if (d.reasoning_content || d.content) setState(null);
-        if (d.reasoning_content) reasoning += d.reasoning_content;
-        if (d.content) text += d.content;
+        if (d.reasoning_content) { if (!thinkT0) thinkT0 = performance.now(); reasoning += d.reasoning_content; }
+        if (d.content) { if (thinkT0 && !thinkSecs) thinkSecs = Math.max(1, Math.round((performance.now() - thinkT0) / 1000)); text += d.content; }
         schedule();
       }
     }
@@ -1046,18 +1256,23 @@ async function send(action, label) {
   if (text && !(signal.aborted && text === "_(oprit)_")) {
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
     const tps = timings?.predicted_per_second ? ` · ${timings.predicted_per_second.toFixed(0)} tok/s` : "";
-    const meta = `${LABEL[model]}${switched ? " (ales automat pentru imagine)" : ""}${think ? " · gândire" : ""}` +
+    if (reasoning && !thinkSecs) thinkSecs = Math.max(1, Math.round((performance.now() - thinkT0) / 1000));
+    const meta = `${LABEL[model]}${switched ? " (ales automat pentru imagine)" : ""}${think ? " · gândire" : ""}${autoNote}` +
       `${src.length ? " · " + src.length + " surse" : ""}${webMode === 2 ? " · profund" : ""}${webMode === 3 ? " · research " + researchSecs + " s" : ""} · ${secs} s${tps}`;
-    const title = cText && action ? `${label}: „${cText.slice(0, 60).replace(/\s+/g, " ")}…”`
+    const title = redoOf ? redoOf.title : cText && action ? `${label}: „${cText.slice(0, 60).replace(/\s+/g, " ")}…”`
       : imgParts.length && action ? `${label} (imagine)` : ask;
-    const t = { ask, title, ctxLabel, content, answer: text, reasoning, model, meta,
+    const t = { ask, title, ctxLabel, content: redoOf ? redoOf.content : content, answer: text, reasoning, thinkSecs, model, meta,
+                action: redoOf ? redoOf.action : !!action, sel: redoOf ? redoOf.sel : !!cText && !!cFrom && cFrom === target,
                 src: src.map(({ title, url, kind, read }) => ({ title, url, kind, read })) };
     turns.push(t);
     persist();
-    el(".meta").hidden = false;
-    el(".meta").innerHTML = `<span>${esc(meta)}</span><button data-c>Copiază răspunsul</button>`;
-    el(".meta [data-c]").onclick = e => { copy(text); e.target.textContent = "Copiat ✓"; };
+    out.querySelectorAll("[data-redo]").forEach(b => b.remove());
+    render(true);
+    paintMeta(turn, t);
     fit();
+    const done = !signal.aborted;
+    if (done && opts.paste) insertAnswer(t);
+    else if (done) native("notify", { title: "Chat Rapid · răspuns gata", body: plain(text).slice(0, 140) || ask });
   }
   busy = false; ctrl = null;
   refresh();

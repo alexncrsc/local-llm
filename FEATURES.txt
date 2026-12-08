@@ -21,7 +21,9 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
 - Alegi din fereastră: Rapid · 9B sau Deștept · 27B (⌘1 / ⌘2)
 - Fereastra se mută trăgând de marginea de sus; se micșorează/mărește din colțul dreapta-jos
   (își ține minte poziția și mărimea; dublu-click sus sau meniul ✨ o readuc la mijloc)
-- Internet (⌘I), 4 trepte: oprit → rapid (fragmente) → profund (citește paginile întregi) → Research
+- Internet (⌘I): Auto → oprit → rapid (fragmente) → profund (citește paginile întregi) → Research
+  Auto (implicit) = caută singur doar când întrebarea cere informații actuale (știri, prețuri, persoane
+  în funcții, versiuni, ani recenți); la poezii, cod, explicații răspunde direct, fără căutare
   Research = cercetare în mai mulți pași (1–3 minute): împarte întrebarea în 3-4 căutări, citește ~10 pagini,
   își ia notițe din fiecare, caută din nou ce lipsește, apoi scrie un raport (Pe scurt, secțiuni, tabel,
   contradicții între surse, concluzie) cu citări [n]. Vezi progresul live; Esc oprește. Merge și cu ⌥Space ținut.
@@ -30,8 +32,13 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   - pune-le în ~/Documents/Chat Rapid Docs (sau alege alt folder din meniul ✨)
   - indexare locală, automată, doar ce s-a schimbat; răspunsul arată fișierul și pagina
 - Text selectat: selectezi text în orice aplicație, apeși ⌥Space și apare atașat, cu butoane
-  Explică · Tradu · Rezumă · Corectează · Răspunde (prima dată: meniul ✨ → „Preia textul selectat”,
-  apoi permiți Chat Rapid în System Settings › Privacy › Accessibility)
+  Explică · Tradu · Rezumă · Corectează · Răspunde, numerotate: ⌥1…⌥9 le pornește direct
+  (prima dată: meniul ✨ → „Preia textul selectat”, apoi permiți Chat Rapid la Privacy › Accessibility)
+- Răspunsul înapoi în aplicație: „Înlocuiește în <aplicație>” / „Lipește în <aplicație>” sub răspuns
+  sau ⌘↵: textul corectat/tradus intră direct în locul selecției (Mail, Notes, Word, browser…)
+- Acțiunile tale (⌘, sau ⚡): adaugi, editezi, ordonezi acțiunile (ex: „Email formal”); bifa „↩ auto”
+  face ca răspunsul să înlocuiască singur textul selectat (selectezi → ⌥Space → ⌥4 → gata)
+- Fără text selectat, ⌥1…⌥9 lucrează pe textul scris în câmp
 - ⌘⇧V: atașează ce e în clipboard (text, imagine sau fișier); text lung lipit devine atașament
 - Imagini: lipești (⌘V), tragi în fereastră sau ⌘⇧S / butonul de captură pentru o zonă de ecran;
   merg automat pe 27B (singurul care vede imagini): Descrie · Extrage textul · Explică
@@ -41,7 +48,12 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   Whisper local, română și engleză, ~1 s pe frază
   - instalare o singură dată: ./install-quick.sh --voice (~1.6 GB); memoria se eliberează după 5 min
 - Istoric (⌘Y): conversațiile se salvează singure (ultimele 150), cu căutare; click = continui
-- Buton Gândire (⌘T): raționează înainte, gândirea apare pliată deasupra răspunsului
+- Buton Gândire (⌘T): raționează înainte, gândirea apare pliată deasupra răspunsului, cu cronometru;
+  gândirea are o limită (~1,5 min pe 27B) ca să nu se lungească la nesfârșit
+- Progres vizibil: pașii apar pe rând (internet: da ✓ · caut (6) ✓ · citesc 3/4…)
+- Lucrează și cu fereastra ascunsă: iconița din bara de sus arată 💬 cât scrie, iar la final
+  primești o notificare macOS (click → redeschide fereastra)
+- „Refă cu 27B” sub un răspuns de la 9B: aceeași întrebare, cu aceleași surse, modelului mare
 - Răspuns formatat frumos: liste, tabele, cod cu buton „Copiază”, temă light/dark automată
 - ⌘N conversație nouă; Esc ascunde (sau oprește răspunsul în curs, pe loc)
 - Pin: fereastra rămâne deschisă cât lucrezi în altă aplicație
@@ -52,6 +64,8 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   - Folderul cu documente, preluarea textului selectat, readucerea ferestrei la mijloc
   - ✨ = model în memorie, 🌙 = memorie liberă, ⏳ = se încarcă
 - Dacă serverul e oprit, ⌥Space îl pornește singur
+- Semnată cu un certificat local stabil: permisiunile (Accessibility, microfon) nu se mai cer
+  din nou după fiecare recompilare
 - Dezinstalare: ./install-quick.sh --remove
 
 CE O FACE SPECIALĂ

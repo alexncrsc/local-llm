@@ -7,6 +7,7 @@ import ApplicationServices
 import AVFoundation
 import PDFKit
 import SQLite3
+import UserNotifications
 
 final class Panel: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -14,7 +15,7 @@ final class Panel: NSPanel {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate,
-    WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
+    WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate, UNUserNotificationCenterDelegate {
 
     var panel: Panel!
     var web: WKWebView!
@@ -28,6 +29,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var docsItem = NSMenuItem()
     var docs: DocIndex!
     var voice: Voice!
+    var targetApp: NSRunningApplication?   // aplicația din față la ⌥Space: aici se pune răspunsul
+    var working = false                    // un răspuns e în lucru (iconiță diferită)
+    lazy var notes: UNUserNotificationCenter? = Bundle.main.bundleIdentifier == nil ? nil : {
+        let c = UNUserNotificationCenter.current(); c.delegate = self; return c
+    }()
     let support: URL = {
         let u = ProcessInfo.processInfo.environment["CHATRAPID_SUPPORT"].map { URL(fileURLWithPath: $0, isDirectory: true) }
             ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -59,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func applicationDidFinishLaunching(_ note: Notification) {
         docs = DocIndex(db: support.appendingPathComponent("docs.sqlite"))
         voice = Voice(root: root)
+        _ = notes
         buildMenu()
         buildPanel()
         buildStatusItem()
@@ -259,7 +266,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             symbol = "moon.zzz"
         } else if let m = loadedModel {
             statusLine.title = "● Pornit: \(name[m] ?? m)"
-            symbol = "sparkles"
+            symbol = working ? "ellipsis.bubble" : "sparkles"
         } else if models.values.contains("loading") {
             statusLine.title = "◌ Se încarcă modelul…"
             symbol = "hourglass"
@@ -419,6 +426,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func toggle() {
         if panel.isVisible && panel.isKeyWindow { hidePanel(); return }
+        if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() {
+            targetApp = front
+            callJS("setTarget", front.localizedName ?? "")
+        }
         captureSelection { [weak self] text, app in
             guard let self = self else { return }
             self.showPanel()
@@ -456,11 +467,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         // aplicația nu expune selecția (Chrome, Electron…): ⌘C
         let pb = NSPasteboard.general
-        let saved: [[NSPasteboard.PasteboardType: Data]] = (pb.pasteboardItems ?? []).map { item in
-            var d: [NSPasteboard.PasteboardType: Data] = [:]
-            for t in item.types { if let v = item.data(forType: t) { d[t] = v } }
-            return d
-        }
+        let saved = Self.saveClipboard()
         let before = pb.changeCount
         let src = CGEventSource(stateID: .hidSystemState)
         for down in [true, false] {
@@ -471,16 +478,82 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
             guard pb.changeCount != before else { finish(nil); return }
             let s = pb.string(forType: .string)
-            pb.clearContents()
-            if !saved.isEmpty {
-                pb.writeObjects(saved.map { dict -> NSPasteboardItem in
-                    let it = NSPasteboardItem()
-                    for (t, v) in dict { it.setData(v, forType: t) }
-                    return it
-                })
-            }
+            Self.restoreClipboard(saved)
             finish(s)
         }
+    }
+
+    typealias Clip = [[NSPasteboard.PasteboardType: Data]]
+    static func saveClipboard() -> Clip {
+        (NSPasteboard.general.pasteboardItems ?? []).map { item in
+            var d: [NSPasteboard.PasteboardType: Data] = [:]
+            for t in item.types { if let v = item.data(forType: t) { d[t] = v } }
+            return d
+        }
+    }
+    static func restoreClipboard(_ saved: Clip) {
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        guard !saved.isEmpty else { return }
+        pb.writeObjects(saved.map { dict -> NSPasteboardItem in
+            let it = NSPasteboardItem()
+            for (t, v) in dict { it.setData(v, forType: t) }
+            return it
+        })
+    }
+
+    // Pune textul în aplicația de dinainte: o activează și lipește cu ⌘V (înlocuiește selecția,
+    // dacă mai e selectat ceva). Clipboardul vechi e pus la loc. Fără Accessibility doar copiază.
+    func insert(_ text: String, done: @escaping (String) -> Void) {
+        guard let app = targetApp, !app.isTerminated else {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            done("copied"); return
+        }
+        guard AXIsProcessTrusted() else {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+            done("noaccess"); return
+        }
+        let saved = Self.saveClipboard()
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        panel.orderOut(nil)
+        NSApp.hide(nil)
+        app.activate(options: [])
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            let src = CGEventSource(stateID: .hidSystemState)
+            for down in [true, false] {
+                let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: down)
+                e?.flags = .maskCommand
+                e?.postToPid(app.processIdentifier)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                Self.restoreClipboard(saved)
+                done("pasted")
+            }
+        }
+    }
+
+    // notificare când un răspuns se termină cu panoul ascuns; click → redeschide panoul
+    func notify(title: String, body: String) {
+        guard let c = notes else { return }
+        c.requestAuthorization(options: [.alert, .sound]) { ok, _ in
+            guard ok else { return }
+            let n = UNMutableNotificationContent()
+            n.title = title; n.body = body; n.sound = .default
+            c.add(UNNotificationRequest(identifier: UUID().uuidString, content: n, trigger: nil))
+        }
+    }
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        DispatchQueue.main.async { self.showPanel() }
+        completionHandler()
+    }
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
     }
 
     @objc func showPanel() {
@@ -594,6 +667,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(body["text"] as? String ?? "", forType: .string)
             replyHandler(true, nil)
+        case "insert":
+            insert(body["text"] as? String ?? "") { replyHandler($0, nil) }
+        case "busy":
+            working = body["on"] as? Bool ?? false
+            if statusItem != nil { paintMenu() }
+            replyHandler(true, nil)
+        case "notify":
+            if !panel.isVisible { notify(title: body["title"] as? String ?? "Chat Rapid", body: body["body"] as? String ?? "") }
+            replyHandler(panel.isVisible, nil)
         case "startBackend":
             startBackend(); replyHandler(true, nil)
         case "clipboard":

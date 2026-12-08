@@ -36,7 +36,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$ROOT/logs"
 echo "Compilez…"
 swiftc -O -swift-version 5 "$ROOT/quick/QuickChat.swift" -o "$APP/Contents/MacOS/ChatRapid" \
-  -framework Cocoa -framework WebKit -framework Carbon -framework PDFKit -framework AVFoundation -lsqlite3
+  -framework Cocoa -framework WebKit -framework Carbon -framework PDFKit -framework AVFoundation -framework UserNotifications -lsqlite3
 cp "$ROOT/quick/index.html" "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -48,7 +48,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>local.llm.chatrapid</string>
   <key>CFBundleExecutable</key><string>ChatRapid</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>2.0</string>
+  <key>CFBundleShortVersionString</key><string>3.0</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
