@@ -114,7 +114,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         panel.delegate = self
 
         let blur = NSVisualEffectView()
-        blur.material = .popover
+        blur.material = .hudWindow
+        blur.appearance = NSAppearance(named: .vibrantDark)
         blur.blendingMode = .behindWindow
         blur.state = .active
         blur.wantsLayer = true

@@ -48,6 +48,7 @@ Instalare (o singură dată, pornește apoi singur la login):
 - **Imagini**: ⌘V, trage în fereastră sau ⌘⇧S (captură de ecran); le citește modelul 27B.
 - **Tab+⌥+Space (sau ⌥⇧Space), de oriunde**: decupezi o zonă din ecran și apare direct în chat, atașată.
 - **Imagini în răspuns**: la „cum arată…”, „poze cu…”, „logo”, „hartă”, „cine e…” apar câteva imagini de pe internet deasupra răspunsului; click = mărește.
+- **Butoanele** sunt iconițe: ține mouse-ul pe una ca să vezi ce face. Toate scurtăturile: iconița ⌨ sau **⌘/**. Research = **⌘R**, Doar poze = **⌘P**.
 - **Doar poze**: scrie „poze cu …” (scurt, fără „?”) sau alege **Doar poze** din butonul Internet (după Research): primești doar imagini, fără descriere.
 - **Dictare**: ține apăsat **⌥Space**, vorbește, eliberează: întrebarea se trimite singură.
   (Ține ⌥ în fereastră sau 🎤 ca doar să scrii textul. Instalare pe Mac nou: `./install-quick.sh --voice`.)
