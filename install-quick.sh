@@ -36,7 +36,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$ROOT/logs"
 echo "Compilez…"
 swiftc -O -swift-version 5 "$ROOT/quick/QuickChat.swift" -o "$APP/Contents/MacOS/ChatRapid" \
-  -framework Cocoa -framework WebKit -framework Carbon -framework PDFKit -framework AVFoundation -framework UserNotifications -lsqlite3
+  -framework Cocoa -framework WebKit -framework Carbon -framework PDFKit -framework AVFoundation -framework UserNotifications -framework ScreenCaptureKit -framework Vision -lsqlite3
 cp "$ROOT/quick/index.html" "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<PLIST

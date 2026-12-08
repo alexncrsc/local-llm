@@ -8,6 +8,8 @@ import AVFoundation
 import PDFKit
 import SQLite3
 import UserNotifications
+import ScreenCaptureKit
+import Vision
 
 final class Panel: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -560,10 +562,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         "com.brave.Browser": false, "com.microsoft.edgemac": false, "company.thebrowser.Browser": false,
         "com.vivaldi.Vivaldi": false, "org.chromium.Chromium": false, "com.operasoftware.Opera": false,
     ]
+    // aplicații din care nu citim niciodată fereastra (parole)
+    static let privateApps: Set<String> = [
+        "com.1password.1password", "com.agilebits.onepassword7", "com.agilebits.onepassword-osx", "com.bitwarden.desktop",
+        "com.apple.keychainaccess", "com.apple.Passwords", "com.lastpass.LastPass", "com.dashlane.dashlanephonefinal",
+        "in.sinew.Enpass-Desktop", "org.keepassxc.keepassxc", "com.keepassium.app",
+    ]
     var pageProc: Process?
+    var pageGen = 0          // crește la fiecare ⌥Space: rezultatele întârziate ale unei apăsări vechi se ignoră
     func capturePage(_ app: NSRunningApplication) {
         pageProc?.terminate(); pageProc = nil
-        guard let bid = app.bundleIdentifier, let safari = Self.browsers[bid] else { callJS("setPage", ""); return }
+        pageGen += 1
+        let gen = pageGen
+        guard let bid = app.bundleIdentifier, let safari = Self.browsers[bid] else { captureWindow(app, gen); return }
         let pid = Int(app.processIdentifier), name = app.localizedName ?? ""
         let tab = safari ? "current tab of front window" : "active tab of front window"
         let title = safari ? "name" : "title"
@@ -581,14 +592,316 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let url = proc.terminationStatus == 0 ? lines.first ?? "" : ""
             let t = lines.dropFirst().joined(separator: " ")
             DispatchQueue.main.async {
-                guard let self = self, self.pageProc === proc else { return }
+                guard let self = self, self.pageProc === proc, self.pageGen == gen else { return }
                 self.pageProc = nil
-                self.callJS("setPage", url, t, name, pid)
+                // fără adresă (permisiune refuzată, nicio fereastră…): măcar fereastra, ca la orice aplicație
+                if url.isEmpty { self.captureWindow(app, gen) } else { self.callJS("setPage", url, t, name, pid) }
             }
         }
         pageProc = p
-        do { try p.run() } catch { pageProc = nil; callJS("setPage", "") }
+        do { try p.run() } catch { pageProc = nil; captureWindow(app, gen) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) { if p.isRunning { p.terminate() } }
+    }
+
+    // MARK: fereastra din față (orice aplicație) → chip „+ window: App – titlu”; textul se citește doar la cerere
+    func captureWindow(_ app: NSRunningApplication, _ gen: Int) {
+        guard let bid = app.bundleIdentifier, !Self.privateApps.contains(bid), AXIsProcessTrusted() else { callJS("setPage", ""); return }
+        let pid = app.processIdentifier, name = app.localizedName ?? ""
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let ax = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(ax, 0.5)
+            var title: String?
+            if let w = Self.focusedWindow(ax) {
+                var v: CFTypeRef?
+                AXUIElementCopyAttributeValue(w, kAXTitleAttribute as CFString, &v)
+                title = (v as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            DispatchQueue.main.async {
+                guard let self = self, self.pageGen == gen else { return }
+                if let t = title { self.callJS("setWindow", name, t, Int(pid)) } else { self.callJS("setPage", "") }
+            }
+        }
+    }
+
+    static func focusedWindow(_ app: AXUIElement) -> AXUIElement? {
+        for a in [kAXFocusedWindowAttribute, kAXMainWindowAttribute] {
+            var v: CFTypeRef?
+            if AXUIElementCopyAttributeValue(app, a as CFString, &v) == .success, let w = v,
+               CFGetTypeID(w) == AXUIElementGetTypeID() { return (w as! AXUIElement) }
+        }
+        var v: CFTypeRef?
+        if AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &v) == .success,
+           let ws = v as? [AXUIElement] { return ws.first }
+        return nil
+    }
+
+    // Textul ferestrei: întâi prin Accessibility (exact, rapid); dacă iese prea puțin, OCR local pe captura ei.
+    // Rezultat: text, how ("ax" | "ocr"), title, cut, why ("noaccess" | "screen" | "no window"…)
+    static func windowText(pid: pid_t, forceOCR: Bool = false, done: @escaping ([String: Any]) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            var ax = windowTextAXSync(pid: pid)
+            var a = ax["text"] as? String ?? ""
+            if !forceOCR, a.count < 200, ax["manual"] as? Bool == true {
+                Thread.sleep(forTimeInterval: 0.6)       // Electron: arborele se construiește abia acum
+                ax = windowTextAXSync(pid: pid); a = ax["text"] as? String ?? ""
+            }
+            let frame = ax["frame"] as? CGRect ?? .zero, cuts = ax["cuts"] as? [CGFloat] ?? []
+            var base: [String: Any] = ["text": a, "how": "ax", "title": ax["title"] as? String ?? "", "cut": ax["cut"] as? Bool ?? false]
+            if let why = ax["why"] { base["why"] = why }
+            let reply = { (r: [String: Any]) in DispatchQueue.main.async { done(r) } }
+            // Electron/Chromium (VS Code, Slack, Teams) expun des doar meniurile și taburile: acolo verificăm și cu OCR
+            let electron = ax["manual"] as? Bool == true
+            if !forceOCR && a.count >= (electron ? 1500 : 200) { reply(base); return }
+            guard CGPreflightScreenCaptureAccess() else {
+                if a.count < 40 {
+                    if base["why"] == nil { base["why"] = "screen" }
+                    // promptul sistemului apare o singură dată; apoi doar din Settings
+                    if base["why"] as? String == "screen" { DispatchQueue.main.async { _ = CGRequestScreenCaptureAccess() } }
+                }
+                reply(base); return
+            }
+            ocrWindow(pid: pid, frame: frame, cuts: cuts) { o in
+                let t = o["text"] as? String ?? ""
+                if forceOCR ? !t.isEmpty : t.count > a.count && (a.count < 200 || t.count > a.count * 3 / 2) {
+                    reply(["text": t, "how": "ocr", "title": base["title"] ?? "", "cut": o["cut"] as? Bool ?? false])
+                } else {
+                    if a.count < 40, let why = o["why"] { base["why"] = why }
+                    reply(base)
+                }
+            }
+        }
+    }
+
+    // Accessibility, pe fereastra focusată: ce vezi, fără meniuri, butoane și câmpuri de parolă. Listele cu rând selectat
+    // (lista de mesaje din Mail, chatul ales) dau doar rândul selectat când fereastra are și alt conținut.
+    static func windowTextAXSync(pid: pid_t) -> [String: Any] {
+        guard AXIsProcessTrusted() else { return ["text": "", "why": "noaccess"] }
+        guard pid > 0 else { return ["text": "", "why": "no window"] }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1.0)
+        let manual = AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue) == .success
+        guard let window = focusedWindow(app) else { return ["text": "", "why": "no window", "manual": manual] }
+        func attr(_ e: AXUIElement, _ a: String) -> CFTypeRef? {
+            var v: CFTypeRef?
+            return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v : nil
+        }
+        func elems(_ e: AXUIElement, _ a: String) -> [AXUIElement] { attr(e, a) as? [AXUIElement] ?? [] }
+        func rect(_ e: AXUIElement) -> CGRect? {
+            guard let p = attr(e, kAXPositionAttribute), let s = attr(e, kAXSizeAttribute),
+                  CFGetTypeID(p) == AXValueGetTypeID(), CFGetTypeID(s) == AXValueGetTypeID() else { return nil }
+            var pt = CGPoint.zero, sz = CGSize.zero
+            AXValueGetValue(p as! AXValue, .cgPoint, &pt); AXValueGetValue(s as! AXValue, .cgSize, &sz)
+            return CGRect(origin: pt, size: sz)
+        }
+        // un singur drum IPC pe nod: rol, subrol, valoare, titlu, descriere, copii
+        let names = [kAXRoleAttribute, kAXSubroleAttribute, kAXValueAttribute, kAXTitleAttribute,
+                     kAXDescriptionAttribute, kAXChildrenAttribute] as CFArray
+        func info(_ e: AXUIElement) -> [CFTypeRef?] {
+            var vals: CFArray?
+            guard AXUIElementCopyMultipleAttributeValues(e, names, AXCopyMultipleAttributeOptions(rawValue: 0), &vals) == .success,
+                  let arr = vals as? [AnyObject], arr.count == 6 else { return Array(repeating: nil, count: 6) }
+            return arr.map { v in
+                if CFGetTypeID(v) == AXValueGetTypeID(), AXValueGetType(v as! AXValue) == .axError { return nil }
+                return v
+            }
+        }
+        let title = (attr(window, kAXTitleAttribute) as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let frame = rect(window) ?? .zero
+        let skip: Set<String> = ["AXMenuBar", "AXMenu", "AXMenuItem", "AXToolbar", "AXScrollBar", "AXButton", "AXPopUpButton",
+                                 "AXMenuButton", "AXCheckBox", "AXRadioButton", "AXSlider", "AXIncrementor", "AXDisclosureTriangle",
+                                 "AXImage", "AXValueIndicator", "AXProgressIndicator", "AXBusyIndicator", "AXLevelIndicator",
+                                 "AXRelevanceIndicator", "AXColorWell", "AXRuler", "AXRulerMarker", "AXHandle", "AXGrowArea",
+                                 "AXSecureTextField", "AXDateField", "AXTimeField"]
+        let blocks: Set<String> = ["AXHeading", "AXGroup", "AXParagraph", "AXList", "AXListItem", "AXRow", "AXCell", "AXTable",
+                                   "AXOutline", "AXBlockquote", "AXScrollArea", "AXSplitGroup", "AXTextArea", "AXTextField",
+                                   "AXLayoutArea", "AXWebArea", "AXTabGroup", "AXSheet", "AXDialog"]
+        let deadline = Date().addingTimeInterval(2.5)
+        var out = "", len = 0, nodes = 0, cut = false, cuts: [CGFloat] = [], inTable = 0
+        var tables: [(picked: String, all: String)] = []
+        func emit(_ s: String) {
+            let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            if t.isEmpty { return }
+            out += (out.last.map { $0 == "\n" || $0 == " " } ?? true ? "" : " ") + t
+            len += t.utf16.count
+        }
+        func newline() { if !out.isEmpty, out.last != "\n" { out += "\n" } }
+        func firstText(_ vs: CFTypeRef?...) -> String {
+            for x in vs { if let s = x as? String, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return s } }
+            return ""
+        }
+        func walk(_ e: AXUIElement, _ depth: Int) {
+            if cut { return }
+            if len > 40000 || nodes > 25000 || Date() > deadline { cut = true; return }
+            nodes += 1
+            let v = info(e)
+            let role = v[0] as? String ?? "", sub = v[1] as? String ?? ""
+            if skip.contains(role) || sub == "AXSecureTextField" { return }
+            let kids = v[5] as? [AXUIElement] ?? []
+            switch role {
+            case "AXSplitter":                        // graniță între panouri (pentru OCR)
+                if let f = rect(e), f.height > f.width * 3, frame.width > 0 { cuts.append((f.midX - frame.minX) / frame.width) }
+                return
+            case "AXStaticText":
+                let t = firstText(v[2], v[3], v[4])     // Catalyst (WhatsApp) pune des textul în titlu/descriere
+                if t != title { emit(t) }               // titlul ferestrei apare deja în chip
+                return
+            case "AXTextArea", "AXTextField", "AXComboBox":
+                guard let s = v[2] as? String, !s.isEmpty else { break }      // fără valoare: poate are copii (web)
+                let ns = s as NSString
+                if ns.length <= 15000 { emit(s); newline(); return }
+                // text uriaș (scrollback-ul din Terminal, documente lungi): partea vizibilă, cu puțin context deasupra
+                var r = NSRange(location: ns.length - 15000, length: 15000)
+                if let rv = attr(e, kAXVisibleCharacterRangeAttribute), CFGetTypeID(rv) == AXValueGetTypeID() {
+                    var cr = CFRange()
+                    if AXValueGetValue(rv as! AXValue, .cfRange, &cr), cr.location >= 0, cr.length > 0, cr.location + cr.length <= ns.length {
+                        let lo = max(0, cr.location - 6000), hi = min(ns.length, cr.location + cr.length + 2000)
+                        r = NSRange(location: lo, length: hi - lo)
+                    }
+                }
+                emit(ns.substring(with: ns.rangeOfComposedCharacterSequences(for: r))); newline()
+                return
+            case "AXTable", "AXOutline", "AXList":
+                var sel = elems(e, role == "AXList" ? kAXSelectedChildrenAttribute : kAXSelectedRowsAttribute)
+                var rows = elems(e, kAXVisibleRowsAttribute)
+                if rows.isEmpty, role == "AXList" { rows = elems(e, kAXVisibleChildrenAttribute) }
+                if rows.isEmpty && sel.isEmpty { break }                       // nimic special: coborâm normal
+                if rows.isEmpty { rows = sel }
+                if sel.count >= rows.count { sel = [] }                         // totul selectat = fără selecție
+                if sel.isEmpty || inTable > 0 {
+                    for row in rows { walk(row, depth + 1); newline() }
+                    return
+                }
+                // cu selecție: ținem ambele variante; la final alegem (doar selecția, dacă fereastra are și alt conținut)
+                let saved = out
+                var picked = "", all = ""
+                inTable += 1
+                for row in rows {
+                    out = ""; walk(row, depth + 1)
+                    let t = out.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if t.isEmpty { continue }
+                    all += t + "\n"
+                    if sel.contains(where: { CFEqual($0, row) }) { picked += t + "\n" }
+                }
+                for s in sel where !rows.contains(where: { CFEqual($0, s) }) {   // selectat, dar derulat din vedere
+                    out = ""; walk(s, depth + 1)
+                    let t = out.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !t.isEmpty { picked += t + "\n" }
+                }
+                inTable -= 1
+                out = saved
+                newline(); out += "\u{1}\(tables.count)\u{1}\n"
+                tables.append((picked, all))
+                return
+            default:
+                if kids.isEmpty {                      // frunză: textul ei (Catalyst pune des textul în descriere)
+                    emit(["AXGroup", "AXCell", "AXLink", "AXHeading", "AXListItem"].contains(role) ? firstText(v[2], v[3], v[4]) : firstText(v[2]))
+                    return
+                }
+            }
+            if depth > 80 { return }
+            for k in kids { walk(k, depth + 1) }
+            if blocks.contains(role) { newline() }
+        }
+        walk(window, 0)
+        // listele cu selecție: doar selecția dacă în rest e conținut (Mail, WhatsApp); altfel tot (Finder, Activity Monitor)
+        let marker = try! NSRegularExpression(pattern: "\u{1}(\\d+)\u{1}")
+        let outside = marker.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: "")
+        let detail = outside.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count >= 200
+        var text = ""
+        var last = out.startIndex
+        for m in marker.matches(in: out, range: NSRange(out.startIndex..., in: out)) {
+            guard let r = Range(m.range, in: out), let ir = Range(m.range(at: 1), in: out), let k = Int(out[ir]), k < tables.count else { continue }
+            text += out[last..<r.lowerBound]
+            text += detail ? tables[k].picked : tables[k].all
+            last = r.upperBound
+        }
+        text += out[last...]
+        // curățenie: fără spații la capete de rând, cel mult o linie goală, fără rânduri identice consecutive
+        var lines: [String] = []
+        for l in text.components(separatedBy: "\n") {
+            let t = l.trimmingCharacters(in: .whitespaces)
+            if t.isEmpty { if let p = lines.last, !p.isEmpty { lines.append("") }; continue }
+            if t == lines.last { continue }
+            lines.append(t)
+        }
+        let clean = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return ["text": String(clean.prefix(40000)), "cut": cut || clean.count > 40000, "title": title, "frame": frame,
+                "cuts": cuts, "manual": manual, "nodes": nodes]
+    }
+
+    // OCR local (Apple Vision) pe captura ferestrei (ScreenCaptureKit, doar în memorie). Cere permisiunea Screen Recording.
+    static func ocrWindow(pid: pid_t, frame: CGRect, cuts: [CGFloat], done: @escaping ([String: Any]) -> Void) {
+        SCShareableContent.getExcludingDesktopWindows(true, onScreenWindowsOnly: true) { content, err in
+            let wins = (content?.windows ?? []).filter {
+                $0.owningApplication?.processID == pid && $0.windowLayer == 0 && $0.frame.width > 80 && $0.frame.height > 60
+            }
+            guard !wins.isEmpty else { done(["text": "", "why": err != nil ? "screen" : "no window on screen"]); return }
+            func dist(_ a: CGRect) -> CGFloat {
+                abs(a.minX - frame.minX) + abs(a.minY - frame.minY) + abs(a.width - frame.width) + abs(a.height - frame.height)
+            }
+            let w = frame == .zero ? wins[0] : wins.min { dist($0.frame) < dist($1.frame) }!
+            let filter = SCContentFilter(desktopIndependentWindow: w)
+            let cfg = SCStreamConfiguration()
+            let scale = CGFloat(filter.pointPixelScale)
+            cfg.width = max(1, Int(w.frame.width * scale)); cfg.height = max(1, Int(w.frame.height * scale))
+            cfg.showsCursor = false
+            cfg.ignoreShadowsSingleWindow = true
+            SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg) { img, _ in
+                guard let img = img else { done(["text": "", "why": "capture failed"]); return }
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let req = VNRecognizeTextRequest()
+                    req.recognitionLevel = .accurate
+                    req.usesLanguageCorrection = true
+                    req.recognitionLanguages = ["ro-RO", "en-US"]
+                    do { try VNImageRequestHandler(cgImage: img, options: [:]).perform([req]) }
+                    catch { done(["text": "", "why": "ocr failed"]); return }
+                    let text = readingOrder(req.results ?? [], cuts: cuts)
+                    done(["text": String(text.prefix(40000)), "cut": text.count > 40000])
+                }
+            }
+        }
+    }
+
+    // Ordinea de citire pentru OCR: bara de sus, apoi panourile (bară laterală | listă | conținut) de la stânga la dreapta,
+    // fiecare de sus în jos. Granițele vin din AX (AXSplitter) sau din goluri verticale fără text.
+    static func readingOrder(_ obs: [VNRecognizedTextObservation], cuts axCuts: [CGFloat]) -> String {
+        typealias Item = (box: CGRect, text: String)       // coordonate Vision: normalizate, originea jos-stânga
+        var items: [Item] = []
+        for o in obs {
+            if let s = o.topCandidates(1).first?.string.trimmingCharacters(in: .whitespaces), !s.isEmpty { items.append((o.boundingBox, s)) }
+        }
+        let top = items.filter { $0.box.minY > 0.92 }, body = items.filter { $0.box.minY <= 0.92 }
+        var cuts = axCuts.filter { $0 > 0.05 && $0 < 0.95 }.sorted()
+        if cuts.isEmpty {
+            let n = 200
+            var covered = [Bool](repeating: false, count: n)
+            for it in body {
+                let a = max(0, Int(it.box.minX * CGFloat(n))), b = min(n, Int((it.box.maxX * CGFloat(n)).rounded(.up)))
+                if a < b { for i in a..<b { covered[i] = true } }
+            }
+            var found: [CGFloat] = []
+            var i = n * 8 / 100
+            while i < n * 55 / 100 {
+                if covered[i] { i += 1; continue }
+                var j = i
+                while j < n && !covered[j] { j += 1 }
+                if j - i >= 3, j < n, covered[0..<i].contains(true) { found.append(CGFloat(i + j) / CGFloat(2 * n)) }
+                i = j
+            }
+            if found.count <= 2 { cuts = found }       // mai multe goluri = un tabel cu coloane: îl citim pe rânduri
+        }
+        func lines(_ arr: [Item]) -> String {
+            var rows: [[Item]] = []
+            for it in arr.sorted(by: { $0.box.midY > $1.box.midY }) {
+                if let l = rows.last?.last, abs(l.box.midY - it.box.midY) < min(l.box.height, it.box.height) * 0.5 { rows[rows.count - 1].append(it) }
+                else { rows.append([it]) }
+            }
+            return rows.map { $0.sorted { $0.box.minX < $1.box.minX }.map(\.text).joined(separator: "  ") }.joined(separator: "\n")
+        }
+        func pane(_ b: CGRect) -> Int { cuts.firstIndex { b.midX < $0 } ?? cuts.count }
+        var parts = [lines(top)]
+        for p in 0...cuts.count { parts.append(lines(body.filter { pane($0.box) == p })) }
+        return parts.filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
     // textul paginii așa cum îl vezi (arborele Accessibility al ferestrei din față): merge și pe pagini cu login
@@ -1016,6 +1329,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             replyHandler(PDFDocument(data: d)?.string ?? "", nil)
         case "pageAX":
             Self.pageTextAX(pid: pid_t(body["pid"] as? Int ?? 0)) { replyHandler($0, nil) }
+        case "windowText":
+            let pid = pid_t(body["pid"] as? Int ?? 0)
+            if pid <= 0 || pid == getpid() { replyHandler(["text": "", "why": "no window"], nil) }
+            else { Self.windowText(pid: pid) { replyHandler($0, nil) } }
         case "fetchPage":
             fetchPage(body["url"] as? String ?? "") { replyHandler($0, nil) }
         case "histList":
@@ -1746,6 +2063,69 @@ if let i = argv.firstIndex(of: "--test-page-ax"), i + 2 < argv.count, let pid = 
         exit(0)
     }
     dispatchMain()
+}
+
+// textul unei ferestre (Accessibility, apoi OCR): doar metrici. „self” = o fereastră de test proprie, cu text cunoscut,
+// o listă cu un rând selectat și un câmp de parolă (verifică ordinea panourilor, selecția și că parola nu se citește)
+final class TestRows: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+    let rows = ["Mama: Ok pa", "Ion Popescu: Factura atașată", "Facturi: Plata a fost primită"]
+    func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        NSTextField(labelWithString: rows[row])
+    }
+}
+if let i = argv.firstIndex(of: "--test-window"), i + 2 < argv.count {
+    let target = argv[i + 1], path = argv[i + 2]
+    let forceOCR = argv.contains("--ocr")
+    let expect = argv.firstIndex(of: "--expect").flatMap { $0 + 1 < argv.count ? argv[$0 + 1] : nil }
+    let a = NSApplication.shared
+    a.setActivationPolicy(.accessory)
+    var pid = Int32(target) ?? 0
+    let rowsSrc = TestRows()
+    var testWin: NSWindow?
+    if target == "self" {
+        pid = getpid()
+        let w = NSWindow(contentRect: NSRect(x: 60, y: 60, width: 820, height: 440), styleMask: [.titled], backing: .buffered, defer: false)
+        w.title = "Chat Rapid – test"
+        w.isReleasedWhenClosed = false
+        let table = NSTableView(frame: NSRect(x: 0, y: 0, width: 230, height: 300))
+        let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("c")); col.width = 220; table.addTableColumn(col)
+        table.headerView = nil
+        table.dataSource = rowsSrc; table.delegate = rowsSrc
+        let sv = NSScrollView(frame: NSRect(x: 12, y: 100, width: 230, height: 300)); sv.documentView = table
+        let body = NSTextField(wrappingLabelWithString: "Întâlnirea de mâine e la ora 10, în sala mică. Vă rog să confirmați până vineri. " +
+            "Agenda: bugetul pe trimestrul trei, angajările noi și mutarea biroului în clădirea de pe strada Memorandumului.\n\n" +
+            "Please confirm the budget by Friday and send the final report.")
+        body.frame = NSRect(x: 300, y: 170, width: 490, height: 230)
+        let pw = NSSecureTextField(frame: NSRect(x: 300, y: 110, width: 240, height: 24)); pw.stringValue = "parola-secreta-123"
+        w.contentView?.addSubview(sv); w.contentView?.addSubview(body); w.contentView?.addSubview(pw)
+        table.reloadData(); table.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+        w.makeKeyAndOrderFront(nil); w.orderFrontRegardless()
+        testWin = w
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + (target == "self" ? 1.2 : 0)) {
+        let t0 = Date()
+        AppDelegate.windowText(pid: pid, forceOCR: forceOCR) { r in
+            let t = r["text"] as? String ?? ""
+            var info: [String: Any] = ["chars": t.count, "lines": t.components(separatedBy: "\n").count, "how": r["how"] ?? "",
+                                       "why": r["why"] ?? "", "cut": r["cut"] ?? false, "ms": Int(Date().timeIntervalSince(t0) * 1000),
+                                       "trusted": AXIsProcessTrusted(), "screen": CGPreflightScreenCaptureAccess()]
+            if let e = expect { info["found"] = t.localizedCaseInsensitiveContains(e) }
+            if target == "self" {          // conținut sintetic, deci poate fi scris în rezultat
+                info["text"] = t
+                info["foundRO"] = t.contains("Întâlnirea de mâine e la ora 10")
+                info["foundEN"] = t.contains("Please confirm the budget by Friday")
+                info["secretLeaked"] = t.contains("parola-secreta")
+                info["selectedOnly"] = t.contains("Ion Popescu") && !t.contains("Mama: Ok pa")
+                let side = ["Mama", "Ion Popescu", "Facturi"].compactMap { t.range(of: $0)?.lowerBound }.max()
+                let main = t.range(of: "ntâlnirea")?.lowerBound ?? t.range(of: "Please")?.lowerBound
+                info["paneOrder"] = side != nil && main != nil && side! < main!
+                testWin?.orderOut(nil)
+            }
+            writeTestResult(info, path); exit(0)
+        }
+    }
+    a.run()
 }
 
 // dictarea, cap-coadă: transcrie un WAV, îl lipește în aplicația din față, apoi raportează ce a ajuns în câmpul activ

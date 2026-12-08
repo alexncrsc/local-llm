@@ -72,6 +72,17 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   „+ page: <titlul paginii>”. Click pe el (sau ⌘L) o atașează; „rezumă pagina asta” / „what does this article say…”
   o atașează singur. Citește ce vezi pe ecran (merge și pe pagini cu login) sau, la nevoie, descarcă pagina.
   Prima dată macOS întreabă dacă Chat Rapid poate „controla” browserul (doar ca să afle adresa tabului).
+- Orice altă fereastră (WhatsApp, Mail, Outlook, Teams, Terminal, VS Code, Preview…): ⌥Space din ea → apare
+  „+ window: <aplicația> – <titlul>”. Click pe el (sau ⌘L) îi atașează textul; întrebările de tipul „răspunde la
+  mesajul ăsta”, „răspunde-i că pot joi”, „ce înseamnă eroarea asta?”, „rezumă emailul ăsta”, „ce vrea Mama?”
+  (un cuvânt din titlul ferestrei) îl atașează singure. Apoi ⌘↵ pune răspunsul înapoi în aplicație.
+  - textul se ia întâi prin Accessibility (exact, rapid); dacă aplicația expune prea puțin (VS Code, unele aplicații
+    Electron, imagini, PDF-uri scanate), prin OCR local (Apple Vision, cu diacritice) – necesită o singură dată
+    permisiunea Screen & System Audio Recording; captura rămâne în memorie, nu se salvează nicăieri
+  - se citește doar la cerere, niciodată singur; câmpurile de parolă și managerii de parole (1Password, Bitwarden,
+    Keychain, Passwords…) nu se citesc niciodată; textul ferestrei nu pleacă de pe Mac (nu intră în căutări web)
+  - cererile de tip „răspunde-i / scrie-i / reply to…” primesc doar mesajul gata de trimis, în limba mesajului
+    la care răspunzi (email în engleză → răspuns în engleză)
 - Linkuri în întrebare: „ce zice aici? https://…” → pagina e citită și devine sursa [1] (până la 3 linkuri);
   în modul Auto nu mai caută pe internet, răspunde din link.
 - Memorie personală (⌘M sau iconița semn de carte): scrii în chat „ține minte că lucrez ca avocat” / „remember that

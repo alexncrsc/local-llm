@@ -43,6 +43,9 @@ Instalare (o singură dată, pornește apoi singur la login):
 - **Text selectat**: selectezi text oriunde, apeși ⌥Space → Explică / Tradu / Rezumă / Corectează (⌥1…⌥9).
 - **⌃⌥Space** (Control+Option+Space) cu text selectat: textul intră în chat ca input, fără să se trimită.
 - **Pagina din browser (⌘L)**: ⌥Space din Safari/Chrome → „+ page: …” → click sau „rezumă pagina asta”. Linkurile lipite în întrebare sunt citite automat.
+- **Orice fereastră (⌘L)**: ⌥Space din WhatsApp, Mail, Terminal, VS Code… → „+ window: …” → „răspunde la mesajul ăsta”,
+  „ce înseamnă eroarea asta?” (se atașează singur), apoi ⌘↵ pune răspunsul înapoi. Când Accessibility nu ajunge, folosește OCR
+  local (o dată: Settings › Privacy & Security › Screen & System Audio Recording › Chat Rapid). Parolele nu se citesc niciodată.
 - **Memorie (⌘M)**: „ține minte că …” în chat salvează un fapt despre tine; „uită …” îl scoate; panoul ⌘M le arată pe toate.
   Prima dată: meniul ✨ → „Preia textul selectat” și permiți Chat Rapid la Privacy › Accessibility.
 - **Răspunsul înapoi**: butonul „Înlocuiește în …” sau **⌘↵** pune răspunsul direct în aplicația de unde

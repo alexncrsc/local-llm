@@ -223,7 +223,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
   <div id="acts" hidden></div>
   <div id="memp" hidden></div>
   <div id="out"></div>
-  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘1 / ⌘2</kbd><span>model 9B / 27B</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌘L</kbd><span>use the open browser page</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>hold right ⌥</kbd><span>dictate into any app (types at the cursor)</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
+  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘1 / ⌘2</kbd><span>model 9B / 27B</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌘L</kbd><span>use the window you came from (page, email, chat, terminal…)</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>hold right ⌥</kbd><span>dictate into any app (types at the cursor)</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
   <div id="tip" hidden></div>
 </div>
 
@@ -242,7 +242,7 @@ if (!state.v3) { state.web = -1; state.v3 = true; }      // v3: internetul porne
 state.think = state.think === true ? 2 : +state.think || 0;   // înainte era pornit/oprit → acum nivel 0–3
 let turns = [], convId = null, busy = false, ctrl = null, pinned = false, statuses = {}, conv = 0;
 let target = "";                                          // aplicația din față la ⌥Space (acolo se pune răspunsul)
-const ctx = { text: "", from: "", url: "", images: [] };          // context atașat următoarei întrebări
+const ctx = { text: "", from: "", url: "", kind: "", images: [] };   // context atașat următoarei întrebări (kind: "page" | "win" | "")
 const hist = (ts = turns) => ts.filter(t => !t.photos && !t.memo).flatMap(t => [{ role: "user", content: t.content }, { role: "assistant", content: t.answer }]);
 const textOf = c => typeof c === "string" ? c : c.filter(p => p.type === "text").map(p => p.text).join("\n");
 const sizeOf = c => typeof c === "string" ? c.length : c.reduce((n, p) => n + (p.type === "text" ? p.text.length : 3000), 0);
@@ -459,7 +459,7 @@ function runAction(k) {
   // text selectat chiar în fereastră (ex. o bucată dintr-un răspuns) → acțiunea lucrează pe el
   const sel = window.getSelection(), st = sel && !sel.isCollapsed ? sel.toString().trim() : "";
   if (st && out.contains(sel.anchorNode)) {
-    ctx.text = st; ctx.from = "answer"; ctx.images = []; sel.removeAllRanges();
+    ctx.text = st; ctx.from = "answer"; ctx.url = ""; ctx.kind = ""; ctx.images = []; sel.removeAllRanges();
     send(a.prompt, a.name, {});          // fără „↩ auto”: textul nu vine din altă aplicație
     return true;
   }
@@ -467,7 +467,7 @@ function runAction(k) {
     // fără context: acțiunea lucrează pe textul scris în câmp
     const t = q.value.trim();
     if (!t) { flash("Select some text (or type it here) before running an action"); return true; }
-    ctx.text = t; ctx.from = ""; q.value = ""; grow();
+    ctx.text = t; ctx.from = ""; ctx.url = ""; ctx.kind = ""; q.value = ""; grow();
   }
   send(a.prompt, a.name, { paste: !!a.paste });
   return true;
@@ -480,8 +480,10 @@ function paintCtx() {
     parts.push(`<span class="chip" title="${esc(ctx.text.slice(0, 800))}"><span>${ctx.from ? esc(ctx.from) + ": " : ""}“${esc(short)}${ctx.text.length > 70 ? "…" : ""}” · ${ctx.text.length.toLocaleString("en-US")} chars</span><button class="x" data-x="text" title="Remove">×</button></span>`);
   }
   ctx.images.forEach((u, k) => parts.push(`<span class="chip"><img src="${u}"><button class="x" data-x="img" data-k="${k}" title="Remove">×</button></span>`));
+  const win = page?.kind === "win";
   const pageChip = !parts.length && page
-    ? `<button class="chip pg" data-page title="${esc(page.url)} · ⌘L">${pageLoading ? "reading page…" : "+ page: " + esc(page.title.slice(0, 60))}</button>` : "";
+    ? `<button class="chip pg" data-page title="${esc(win ? "Read the text of this window (nothing is read until you ask)" : page.url)} · ⌘L">` +
+      `${pageLoading ? (win ? "reading window…" : "reading page…") : (win ? "+ window: " : "+ page: ") + esc(pageName(page).slice(0, 60))}</button>` : "";
   if (parts.length) parts.push(actions().map((a, k) => `<button class="act" data-a="${k}" title="${k < 9 ? "⌥" + (k + 1) : ""}${a.paste ? " · puts the answer back automatically" : ""}">` +
     `${k < 9 ? `<span class="n">${k + 1}</span>` : ""}${esc(a.name)}${a.paste ? " ↩" : ""}</button>`).join(""));
   $("ctx").innerHTML = parts.join("") + pageChip;
@@ -493,7 +495,7 @@ $("ctx").onclick = e => {
   if (e.target.closest("[data-page]")) { attachPage().then(() => q.focus()); return; }
   const x = e.target.closest("[data-x]");
   if (x) {
-    if (x.dataset.x === "text") { ctx.text = ""; ctx.from = ""; ctx.url = ""; } else ctx.images.splice(+x.dataset.k, 1);
+    if (x.dataset.x === "text") { ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.kind = ""; } else ctx.images.splice(+x.dataset.k, 1);
     paintCtx(); q.focus(); return;
   }
   const a = e.target.closest("[data-a]");
@@ -504,7 +506,7 @@ window.setTarget = name => { target = name || ""; paintInsertLabels(); };
 // (internetul decide singur în modul auto), un text lung se atașează și primește prima acțiune (Explain)
 window.autoAsk = (text, from) => {
   const t = String(text).trim(); if (!t) return;
-  reset(); ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.images = []; paintCtx();
+  reset(); ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.kind = ""; ctx.images = []; paintCtx();
   if (t.length <= 300 && t.split(/\s+/).length <= 50) { q.value = t; grow(); send(); }
   else { setContext(t, from); send(); }
 };
@@ -516,18 +518,40 @@ window.putInput = (text, from) => {
     grow(); q.focus(); q.setSelectionRange(q.value.length, q.value.length);
   } else { setContext(t, from); q.focus(); }
 };
-window.setContext = (text, from) => { ctx.text = String(text).slice(0, 40000); ctx.from = from || ""; ctx.url = ""; paintCtx(); };
-// tabul activ din browserul din față la ⌥Space (Swift, prin AppleScript): poate fi atașat ca context
-let page = null, pageLoading = false;
+window.setContext = (text, from) => { ctx.text = String(text).slice(0, 40000); ctx.from = from || ""; ctx.url = ""; ctx.kind = ""; paintCtx(); };
+// pagina (browser, prin AppleScript) sau fereastra (orice altă aplicație) din care ai deschis panoul cu ⌥Space:
+// chip „+ page: …” / „+ window: …”; textul se citește doar la cerere (click, ⌘L sau o întrebare de tipul „mesajul ăsta”)
+let page = null, pageLoading = false;          // { kind: "page" | "win", url, title, app, pid }
 window.setPage = (url, title, app, pid) => {
-  page = url && /^(https?|file):/i.test(url) ? { url, title: String(title || "").trim() || url, app: app || "", pid: +pid || 0 } : null;
+  page = url && /^(https?|file):/i.test(url) ? { kind: "page", url, title: String(title || "").trim() || url, app: app || "", pid: +pid || 0 } : null;
   paintCtx();
 };
+window.setWindow = (app, title, pid) => {
+  page = +pid > 0 ? { kind: "win", url: "", title: String(title || "").trim(), app: String(app || "").trim(), pid: +pid } : null;
+  paintCtx();
+};
+const pageName = p => p.kind === "win" ? (p.app || "window") + (p.title && p.title !== p.app ? " – " + p.title : "") : p.title;
+// textul ferestrei (Swift: Accessibility, apoi OCR local); separat ca testele să-l poată înlocui
+async function readWindow(p) { return native("windowText", { pid: p.pid }); }
 async function attachPage() {
   if (!page || pageLoading) return false;
   const p = page;
   pageLoading = true; paintCtx();
   try {
+    if (p.kind === "win") {
+      const r = await readWindow(p).catch(() => null);
+      const text = (r?.text || "").trim();
+      if (page !== p) return false;
+      if (text.length < 40) {
+        flash(r?.why === "noaccess" ? "Chat Rapid needs Accessibility: Settings › Privacy & Security › Accessibility"
+          : r?.why === "screen" ? "To read this window, allow Chat Rapid in Settings › Privacy & Security › Screen & System Audio Recording (then Quit & Reopen it)"
+          : "Couldn't read this window");
+        return false;
+      }
+      ctx.text = text.slice(0, 40000); ctx.from = pageName({ ...p, title: r.title || p.title }).slice(0, 80);
+      ctx.url = ""; ctx.kind = "win"; ctx.images = [];
+      return true;
+    }
     // ce vezi pe ecran (Accessibility, merge și cu login) și pagina descărcată, în paralel
     const [ax, web] = await Promise.all([
       p.pid ? native("pageAX", { pid: p.pid }).catch(() => null) : null,
@@ -538,12 +562,38 @@ async function attachPage() {
     const text = a.length >= 800 && !ax?.cut ? a : (a.length >= w.length ? a : w);
     if (page !== p) return false;
     if (text.length < 40) { flash("Couldn't read this page"); return false; }
-    ctx.text = text.slice(0, 40000); ctx.from = p.title.slice(0, 80); ctx.url = p.url; ctx.images = [];
+    ctx.text = text.slice(0, 40000); ctx.from = p.title.slice(0, 80); ctx.url = p.url; ctx.kind = "page"; ctx.images = [];
     return true;
   } finally { pageLoading = false; paintCtx(); }
 }
 // „rezumă pagina asta”, „what does this article say…” → pagina se atașează singură
 const RE_PAGE = /(this|the current|current|the open) (page|article|site|website|web ?page|tab|post|thread|doc|document|story)|(pagina|articolul|site-ul|siteul|tab-ul|tabul|postarea|documentul|știrea|stirea) (asta|[aă]sta|acesta|aceasta|aceea|de aici|curent[ăa]?|deschis[ăa]?)|aici pe pagin|^\s*(rezum[ăa]|summari[sz]e|tl;?dr)( asta| it| this)?\s*[.!?]*\s*$/iu;
+// „ce înseamnă eroarea asta”, „răspunde la mesajul ăsta”, „what does this error mean” → fereastra se atașează singură
+const RE_WIN = new RegExp([
+  "\\b(this|that) (message|messages|email|e-mail|mail|chat|conversation|error|warning|exception|stack ?trace|output|log|window|screen|code|file|note|thread|text|dm|reply|issue|table|spreadsheet|pdf)\\b",
+  "\\bwhat\\b[^?.!]{0,40}\\bon (my|the) screen\\b",
+  "\\b(reply|respond|answer|write back) to (this|him|her|them|it)\\b",
+  "(mesajul|mesajele|emailul|e-mailul|mailul|conversa[țt]ia|chatul|discu[țt]ia|eroarea|erorile|avertismentul|output-?ul|log-?ul|fereastra|ecranul|codul|fi[șs]ierul|noti[țt]a|textul|tabelul|documentul|pdf-?ul) " +
+    "([aă]sta|asta|[aă]stea|astea|acesta|aceasta|acestea|[aă]la|aia|de aici|de pe ecran|din fa[țt][ăa]|deschis[ăa]?)",
+  "\\bce\\b[^?.!]{0,40}pe ecran", "de pe ecran",
+  "r[ăa]spunde-?i\\b", "r[ăa]spunde(-i)? la (mesaj|e-?mail|mail)",
+  "\\bce (scrie|zice|spune|vrea) (aici|el|ea|[aă]sta|asta|[aă]la|aia)",
+  "^\\s*(ce [îi]nseamn[ăa]|ce e|ce este|explic[ăa](-mi)?|what does (this|it) mean|what('s| is) this|explain( this)?)( asta| aia| this| it)?\\s*[?.!]*\\s*$",
+].join("|"), "iu");
+// întrebarea pomenește ceva din titlul ferestrei („ce vrea Mama?” din chatul cu Mama) → o atașăm (nu la terminale: titlul are userul)
+const TITLE_STOP = new Set(("inbox messages mesaje message mesaj chat chats untitled document documents window new nou nouă noua notes note " +
+  "edited the and for with from your you this that pentru din care sau mai despre whatsapp outlook teams mail code visual studio preview " +
+  "finder safari chrome draft drafts sent").split(" "));
+const RE_TERMINAL = /^(terminal|iterm2?|warp|ghostty|kitty|alacritty|wezterm|hyper|tabby)$/i;
+const wordsOf = s => (String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/[\p{L}\p{N}]{3,}/gu) || [])
+  .filter(w => /\p{L}/u.test(w));
+function titleHit(qv, p) {
+  if (p?.kind !== "win" || !p.title || RE_TERMINAL.test(p.app) || qv.length > 120) return false;
+  const app = new Set(wordsOf(p.app)), t = new Set(wordsOf(p.title).filter(w => !TITLE_STOP.has(w) && !app.has(w)));
+  return wordsOf(qv).some(w => t.has(w));
+}
+// textul e deja în întrebare („traduce textul ăsta: …”, „…” între ghilimele) → nu mai atașăm nimic
+const RE_INLINE = /:\s*\S[\s\S]{15,}$|["„“«][^"„“”«»]{15,}["”“»]/u;
 // imaginile se micșorează (max 1280 px) ca să încapă în context și să meargă repede
 function shrink(url) {
   return new Promise(res => {
@@ -691,7 +741,7 @@ document.addEventListener("keydown", e => {
   else if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code) && !actsOpen && !memOpen && !histOpen) { e.preventDefault(); if (!busy) runAction(+e.code.slice(5) - 1); }
   else if (e.metaKey && e.key === ",") { e.preventDefault(); $("actb").click(); }
   else if (e.metaKey && !e.shiftKey && k === "m") { e.preventDefault(); $("memb").click(); }
-  else if (e.metaKey && !e.shiftKey && k === "l") { e.preventDefault(); if (page && !busy) attachPage().then(() => q.focus()); else if (!page) flash("No browser page: open the window with ⌥Space from Safari or Chrome"); }
+  else if (e.metaKey && !e.shiftKey && k === "l") { e.preventDefault(); if (page && !busy) attachPage().then(() => q.focus()); else if (!page) flash("Nothing to read: open Chat Rapid with ⌥Space from the app or page you want"); }
   else if (e.key === "Enter" && !e.shiftKey && !e.isComposing && document.activeElement === q) { e.preventDefault(); send(); }
   else if (e.metaKey && e.shiftKey && k === "v") { e.preventDefault(); fromClipboard(); }
   else if (e.metaKey && e.shiftKey && k === "s") { e.preventDefault(); screenshot(); }
@@ -1101,6 +1151,14 @@ function langRule(text) {
     ? `The user's latest message is in ${L}. Write your whole answer (and any headings) in ${L}, even if the sources, documents or earlier messages are in another language.`
     : "Write your whole answer in the same language as the user's latest message, even if the sources or earlier messages are in another language.");
 }
+// „răspunde-i că…”, „scrie-i un mesaj…”, „reply to this email…”: vrei un mesaj de trimis ca atare (⌘↵ îl pune în aplicație)
+const RE_REPLY = /r[ăa]spunde-?i\b|r[ăa]spunde(-i)? la (mesaj|e-?mail|mail)|(scrie|f[ăa]|compune|formuleaz[ăa]|trimite)(-?i|-mi)? (un |o )?(r[ăa]spuns|mesaj|e-?mail|mail)|spune-?i\b|zi-?i\b|\b(reply|respond|write back) to\b|^\s*reply\b|\b(write|draft|compose) (a |an )?(quick |short )?(reply|response|message|email)\b|\btell (him|her|them)\b/iu;
+function draftRule(text) {
+  const L = langOf(text);
+  return "\n\nREPLY RULE: The user wants a message they can send as it is. Output ONLY that message: no introduction, no comments or explanations, " +
+    "no headings, no quotes, no code block, no alternatives, no placeholders like [Name]. Write it in the language of the message being answered " +
+    `(the attached text)${L ? `; if there is no such message, in ${L}` : ""}, unless the user asks for another language.`;
+}
 function sys() {
   const d = new Date().toLocaleDateString("ro-RO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
   return "Ești un asistent AI care rulează complet local, pe Mac-ul utilizatorului. Azi este " + d + ". " +
@@ -1129,6 +1187,9 @@ function withSources(text, src, report = false) {
     `care se bazează pe ele. Dacă sursele nu conțin răspunsul, spune asta și răspunde din ce știi.\n\nCererea mea:\n${text}`;
 }
 // modelul transformă întrebarea (și contextul conversației) într-o interogare scurtă de căutare
+// întrebarea ta, fără fragmentul de context lipit de sendInner (doar ea poate pleca, la nevoie, la motorul de căutare)
+const CTX_SEP = "\n\nText atașat (fragment):\n";
+const ownPart = s => s.split(CTX_SEP)[0];
 async function searchQuery(question, model, signal, mode = "web") {
   const prev = hist().slice(-2).map(m => `${m.role === "user" ? "Utilizator" : "Asistent"}: ${textOf(m.content).slice(-400)}`).join("\n");
   const prompt = "Transformi întrebarea utilizatorului într-o interogare pentru un motor de căutare: 2-8 cuvinte cheie, fără ghilimele, fără explicații. " +
@@ -1146,10 +1207,10 @@ async function searchQuery(question, model, signal, mode = "web") {
     });
     const j = await r.json();
     const t = (j.choices?.[0]?.message?.content || "").split("\n")[0].replace(/^["'„“]|["'”“]$/g, "").trim();
-    if (!t || t.length > 120) return question;
+    if (!t || t.length > 120) return ownPart(question).slice(0, 200);
     // anii din întrebare au prioritate (modelul mic tinde să pună anul curent peste ei)
-    return fixYears(question, t);
-  } catch { return question; }
+    return fixYears(ownPart(question), t);
+  } catch { return ownPart(question).slice(0, 200); }
 }
 // anii din întrebare au prioritate (modelul mic tinde să pună anul curent peste ei)
 function fixYears(question, t) {
@@ -1214,8 +1275,8 @@ async function research(question, model, signal, setStep, show) {
     "(fapte de bază, cifre/date, opinii sau comparații, noutăți). Câte una pe linie, 2-8 cuvinte, fără numerotare, fără explicații. " +
     "Engleză pentru subiecte internaționale sau tehnice, română pentru subiecte despre România. Păstrează exact numele și anii din întrebare. " +
     `Anul curent este ${year}.`, (prev ? "Conversația de până acum:\n" + prev + "\n\n" : "") + "Întrebare: " + question, 120, signal))
-    .slice(0, 4).map(x => fixYears(question, x));
-  if (!queries.length) queries = [question];
+    .slice(0, 4).map(x => fixYears(ownPart(question), x));
+  if (!queries.length) queries = [ownPart(question).slice(0, 200)];
   const seen = new Set(), sources = [];
   const runRound = async (qs, perQuery, maxPages) => {
     const picked = [];
@@ -1423,7 +1484,9 @@ function paintDone(turn, t) {
 // pornește/oprește iconița „lucrez” din bara de sus; la final, notificare dacă fereastra e ascunsă
 async function send(action, label, opts = {}) {
   if (busy || pageLoading) return;
-  if (!action && !opts.redo && page && !ctx.text && !ctx.images.length && RE_PAGE.test(q.value) && !/https?:\/\//i.test(q.value)) await attachPage();
+  const qv = q.value.trim();
+  if (!action && !opts.redo && page && !ctx.text && !ctx.images.length && qv.length <= 300 && (RE_PAGE.test(qv) || RE_WIN.test(qv) || titleHit(qv, page)) &&
+      !/https?:\/\//i.test(qv) && !RE_INLINE.test(qv) && !RE_REMEMBER.test(qv) && !RE_FORGET.test(qv)) await attachPage();
   native("busy", { on: true });
   try { await sendInner(action, label, opts); }
   finally { native("busy", { on: false }); }
@@ -1457,7 +1520,8 @@ async function sendInner(action, label, opts) {
   }
   // contextul atașat pleacă cu această întrebare
   const cText = redoOf ? "" : ctx.text, cFrom = redoOf ? "" : ctx.from, cUrl = redoOf ? redoOf.ctxUrl || "" : ctx.url, cImgs = redoOf ? [] : ctx.images.slice();
-  if (!redoOf) { ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.images = []; paintCtx(); }
+  const cKind = redoOf ? "" : ctx.kind;
+  if (!redoOf) { ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.kind = ""; ctx.images = []; paintCtx(); }
   busy = true; q.value = ""; grow();
   const myConv = conv;
   ctrl = new AbortController();
@@ -1467,7 +1531,11 @@ async function sendInner(action, label, opts) {
   let model = state.model, switched = false;
   if (cImgs.length && model !== "qwen-27b") { state.model = model = "qwen-27b"; save(); paint(); switched = true; }
   const ctxLabel = redoOf ? redoOf.ctxLabel : cText ? `${cFrom ? cFrom + " · " : ""}${cText.length.toLocaleString("en-US")} chars` : "";
-  const userText = cText ? `Text${cFrom ? " (din " + cFrom + ")" : ""}:\n"""\n${cText}\n"""\n\n${question}` : question;
+  const drafting = !action && !redoOf && !!typed && RE_REPLY.test(typed);
+  const qText = question + (drafting ? "\n\n(Scrie doar mesajul de trimis, exact cum îl trimit eu, fără nimic altceva.)" : "");
+  const userText = !cText ? qText : cKind === "win"
+    ? `Textul ferestrei ${cFrom}, citit de pe ecran (poate conține și meniuri, liste sau bare laterale: concentrează-te pe conținutul principal):\n"""\n${cText}\n"""\n\n${qText}`
+    : `Text${cFrom ? " (din " + cFrom + ")" : ""}:\n"""\n${cText}\n"""\n\n${qText}`;
   const imgParts = redoOf ? (Array.isArray(redoOf.content) ? redoOf.content.filter(p => p.type === "image_url") : [])
     : cImgs.map(u => ({ type: "image_url", image_url: { url: u } }));
   const turn = makeTurn({ ask, ctxLabel, ctxUrl: cUrl, content: imgParts.length ? imgParts : "" });
@@ -1495,7 +1563,8 @@ async function sendInner(action, label, opts) {
   // acțiunile rapide (Tradu, Rezumă…) lucrează doar pe textul atașat, fără căutări
   const thinkLvl = state.think || 0, think = thinkLvl > 0;
   let webMode = action || redoOf ? 0 : state.web, autoNote = "";
-  const qbase = question + (cText ? "\n" + cText.slice(0, 400) : "");
+  // fragmentul de context ajută la cuvintele cheie; textul unei ferestre (email, chat…) nu pleacă niciodată de pe Mac
+  const qbase = question + (cText && cKind !== "win" ? CTX_SEP + cText.slice(0, 400) : "");
   const src = redoOf ? (redoOf.src || []).map(r => ({ ...r })) : [], notes = [];
   let researchSecs = 0;
   // imagini: căutare separată, în paralel cu restul, doar pentru întrebări scrise de tine (nu acțiuni/context)
@@ -1536,6 +1605,7 @@ async function sendInner(action, label, opts) {
   const imgP = redoOf ? Promise.resolve(redoOf.imgs || []) : !wantImg ? Promise.resolve([])
     : native("search", { q: imgQuery(question) || question, cat: "images" }).catch(() => [])
         .then(list => { list = (list || []).slice(0, 8); if (!signal.aborted && myConv === conv) paintGallery(turn, list); return list; });
+  if (webMode === -1 && cKind === "win") { webMode = 0; setStep("auto", "", "no internet"); }   // textul ferestrei rămâne pe Mac
   if (webMode === -1) {
     setStep("auto", "Checking if the internet is needed…", "auto");
     webMode = await autoWeb(question, !!cText || imgParts.length > 0, model, signal);
@@ -1631,7 +1701,7 @@ async function sendInner(action, label, opts) {
   try {
     const res = await streamFetch(direct + "/v1/chat/completions", {
         model, stream: true,
-        messages: [{ role: "system", content: sys() + (action ? "" : memBlock(question + "\n" + (turns.filter(x => !x.memo).slice(-1)[0]?.ask || ""))) + (action || !(redoOf ? redoOf.ask : typed) ? "" : langRule(redoOf ? textOf(redoOf.content) : typed)) }, ...trimmed(redoOf ? hist(turns.filter(x => x !== redoOf)) : hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content }],
+        messages: [{ role: "system", content: sys() + (action ? "" : memBlock(question + "\n" + (turns.filter(x => !x.memo).slice(-1)[0]?.ask || ""))) + (action || !(redoOf ? redoOf.ask : typed) ? "" : drafting ? draftRule(typed) : langRule(redoOf ? textOf(redoOf.content) : typed)) }, ...trimmed(redoOf ? hist(turns.filter(x => x !== redoOf)) : hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content }],
         chat_template_kwargs: { enable_thinking: think },
         // fără limită, 27B poate gândi 10+ minute (testat): oprim gândirea și cerem răspunsul
         ...(think ? { thinking_budget_tokens: THINK[thinkLvl].budget[model] || 1536,
@@ -1684,7 +1754,7 @@ async function sendInner(action, label, opts) {
     const title = redoOf ? redoOf.title : cText && action ? `${label}: „${cText.slice(0, 60).replace(/\s+/g, " ")}…”`
       : imgParts.length && action ? `${label} (image)` : ask;
     const t = { ask, title, ctxLabel, ctxUrl: cUrl, content: redoOf ? redoOf.content : content, answer: text, reasoning, thinkSecs, model, meta,
-                action: redoOf ? redoOf.action : !!action, sel: redoOf ? redoOf.sel : !!cText && !!cFrom && cFrom === target,
+                action: redoOf ? redoOf.action : !!action, sel: redoOf ? redoOf.sel : cKind !== "win" && !!cText && !!cFrom && cFrom === target,
                 src: src.map(({ title, url, kind, read }) => ({ title, url, kind, read })),
                 imgs: await imgP.catch(() => []) };
     turns.push(t);
