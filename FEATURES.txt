@@ -40,7 +40,7 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   face ca răspunsul să înlocuiască singur textul selectat (selectezi → ⌥Space → ⌥4 → gata)
 - Fără text selectat, ⌥1…⌥9 lucrează pe textul scris în câmp
 - ⌘⇧V: atașează ce e în clipboard (text, imagine sau fișier); text lung lipit devine atașament
-- ⌥⇧Space (global, din orice aplicație): decupezi o zonă de ecran și intră direct în chat ca imagine atașată.
+- Tab+⌥+Space (sau ⌥⇧Space; global, din orice aplicație): decupezi o zonă de ecran și intră direct în chat ca imagine atașată.
 - Imagini în răspuns: când întrebarea cere ceva de văzut (cum arată, poze, logo, hartă, steag, cine e…), caută imagini prin SearXNG și le arată deasupra răspunsului (click = mărește, link spre sursă).
 - Imagini: lipești (⌘V), tragi în fereastră sau ⌘⇧S / butonul de captură pentru o zonă de ecran;
   merg automat pe 27B (singurul care vede imagini): Descrie · Extrage textul · Explică
