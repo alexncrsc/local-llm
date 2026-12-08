@@ -1,6 +1,20 @@
 LOCAL LLM CHAT - FUNCȚII
 ========================
 
+CUM ÎL PORNEȘTI
+- Varianta simplă: dublu-click pe „Chat Local.command” (în folderul local-llm)
+- Din Terminal:
+    cd ~/Documents/local-llm
+    ./start-chat.sh
+- Se deschide singur în browser: http://localhost:3000
+- Dacă e activă pornirea automată, deschide direct http://localhost:3000 (modelul se încarcă la primul mesaj)
+- Vrei din start modelul mic (9B):   MODEL=9b ./start-chat.sh
+- Oprire:                            ./stop-chat.sh
+- Verificare ce rulează:             ./status.sh
+- Prima dată pe un Mac nou:          ./install.sh, apoi ./download-model.sh all, apoi ./start-chat.sh
+- Cerință: Docker Desktop pornit (pentru interfață și căutare)
+- Detalii complete: „INSTRUCTIONS how to start.md”
+
 CE O FACE SPECIALĂ
 - 100% local: nimic nu pleacă de pe Mac (doar căutarea pe internet, când o pornești tu)
 - Necenzurat: modele „abliterated”, fără refuzuri, moralizări sau disclaimere
