@@ -179,6 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             return it
         }
         askItem = add("Quick ask  (⌥Space)", #selector(showPanel))
+        _ = add("Put selection into chat, don't send  (⌃⌥Space)", #selector(selectionToInput))
         _ = add("Snip screen into chat  (Tab+⌥+Space)", #selector(snipToChat))
         _ = add("Open full chat", #selector(openFullChat))
         m.addItem(.separator())
@@ -382,6 +383,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 if pressed { DispatchQueue.main.async { me.snipToChat() } }
                 return noErr
             }
+            if hk.id == 4 {      // ⌃⌥Space: selecția intră în chat, fără trimitere
+                if pressed { DispatchQueue.main.async { me.selectionToInput() } }
+                return noErr
+            }
             if hk.id == 3 {      // ⌥Tab ținut: împreună cu Space = decupare
                 DispatchQueue.main.async { pressed ? me.tabPressed() : (me.tabDown = false) }
                 return noErr
@@ -407,6 +412,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if RegisterEventHotKey(UInt32(kVK_Tab), UInt32(optionKey), id3,
                                GetApplicationEventTarget(), 0, &tabKeyRef) != noErr {
             NSLog("Chat Rapid: nu pot înregistra ⌥Tab")
+        }
+        let id4 = EventHotKeyID(signature: OSType(0x51434854), id: 4)
+        if RegisterEventHotKey(UInt32(kVK_Space), UInt32(optionKey | controlKey), id4,
+                               GetApplicationEventTarget(), 0, &inputKeyRef) != noErr {
+            NSLog("Chat Rapid: nu pot înregistra ⌃⌥Space")
+        }
+    }
+
+    // ⌃⌥Space: textul selectat ajunge în chatul curent (scurt → în câmpul de scris, lung → atașat), nu se trimite
+    var inputKeyRef: EventHotKeyRef?
+    @objc func selectionToInput() {
+        if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() {
+            targetApp = front
+            callJS("setTarget", front.localizedName ?? "")
+        }
+        captureSelection(force: true) { [weak self] text, app in
+            guard let self = self else { return }
+            self.showPanel()
+            if let text = text { self.callJS("putInput", text, app ?? "") }
         }
     }
 
@@ -502,8 +526,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     // Textul selectat în aplicația din față: întâi prin Accessibility, altfel cu un ⌘C simulat
     // (clipboardul de dinainte e pus la loc). Necesită permisiunea Accessibility.
-    func captureSelection(done: @escaping (String?, String?) -> Void) {
-        guard grabSelection, AXIsProcessTrusted(),
+    func captureSelection(force: Bool = false, done: @escaping (String?, String?) -> Void) {
+        guard grabSelection || force, AXIsProcessTrusted(),
               let front = NSWorkspace.shared.frontmostApplication,
               front.processIdentifier != getpid() else { done(nil, nil); return }
         let appName = front.localizedName

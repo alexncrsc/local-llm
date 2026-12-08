@@ -35,6 +35,8 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
 - Text selectat + ⌥Space: se deschide un chat nou și selecția se trimite imediat
   (o frază/întrebare scurtă = întrebare, cu internet Auto; un text lung = atașat și explicat).
   Dacă ții ⌥Space apăsat, selecția rămâne atașată și dictezi ce vrei despre ea.
+- Text selectat + ⌃⌥Space (Control+Option+Space): selecția ajunge în chatul curent FĂRĂ să se trimită
+  (scurtă → în câmpul de scris, o completezi și apeși ↵; lungă → atașată, alegi acțiunea sau scrii întrebarea).
   Se poate opri din meniul ✨ („…and ask it right away in a new chat”): atunci selecția doar se atașează,
   cu butoane Explain · Translate · Summarize · Fix grammar · Reply, numerotate: ⌥1…⌥9 le pornește direct
   (prima dată: meniul ✨ → „Preia textul selectat”, apoi permiți Chat Rapid la Privacy › Accessibility)

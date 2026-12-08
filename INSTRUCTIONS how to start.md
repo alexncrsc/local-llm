@@ -41,6 +41,7 @@ Instalare (o singură dată, pornește apoi singur la login):
   rapid (fragmente) → profund (pagini întregi). **Research** (⌘R) și **Doar poze** (⌘P) au butoane separate.
 - **+** (⌘O): adaugă imagini sau documente (PDF, Word, text) în conversație. **Creionul** din dreapta sus (⌘N): conversație nouă.
 - **Text selectat**: selectezi text oriunde, apeși ⌥Space → Explică / Tradu / Rezumă / Corectează (⌥1…⌥9).
+- **⌃⌥Space** (Control+Option+Space) cu text selectat: textul intră în chat ca input, fără să se trimită.
   Prima dată: meniul ✨ → „Preia textul selectat” și permiți Chat Rapid la Privacy › Accessibility.
 - **Răspunsul înapoi**: butonul „Înlocuiește în …” sau **⌘↵** pune răspunsul direct în aplicația de unde
   a venit textul. **⌘,** (sau ⚡) = acțiunile tale; bifa „↩ auto” le face să înlocuiască singure textul.
