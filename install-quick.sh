@@ -53,6 +53,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>LLMRoot</key><string>$ROOT</string>
+  <key>NSAppleEventsUsageDescription</key><string>Ca să vadă pagina deschisă în browser (adresa tabului curent), când întrebi despre ea.</string>
   <key>NSMicrophoneUsageDescription</key><string>Pentru dictare: vocea e transcrisă local, pe Mac, cu Whisper.</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
 </dict></plist>

@@ -162,6 +162,8 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 .ctx { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 0 18px 10px 50px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--accent-soft); border-radius: 8px; padding: 4px 4px 4px 9px; font-size: 12px; max-width: 330px; }
 .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip.pg { background: transparent; border: 1px dashed var(--line); color: var(--muted); padding: 4px 9px; font: 12px -apple-system, sans-serif; cursor: pointer; }
+.chip.pg:hover { color: var(--fg); border-color: var(--muted); }
 .chip img { height: 34px; border-radius: 5px; display: block; margin-left: -5px; }
 .chip .x, .hrow .x { border: 0; background: transparent; color: var(--muted); font-size: 14px; line-height: 1; padding: 0 4px; }
 .chip .x:hover, .hrow .x:hover { color: var(--fg); }
@@ -171,6 +173,8 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 .icon.wait { color: var(--warn); animation: pulse 1s infinite; }
 .att { display: flex; gap: 8px; margin: -4px 0 8px; font-size: 11.5px; color: var(--muted); align-items: center; flex-wrap: wrap; }
 .att img { height: 52px; border-radius: 6px; }
+.att a { color: var(--muted); text-decoration: underline dotted; text-underline-offset: 2px; }
+.att a:hover { color: var(--fg); }
 .src.doc b::before { content: "📄 "; }
 .src.note { cursor: default; }
 
@@ -219,7 +223,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
   <div id="acts" hidden></div>
   <div id="memp" hidden></div>
   <div id="out"></div>
-  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘1 / ⌘2</kbd><span>model 9B / 27B</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
+  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘1 / ⌘2</kbd><span>model 9B / 27B</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌘L</kbd><span>use the open browser page</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
   <div id="tip" hidden></div>
 </div>
 
@@ -238,7 +242,7 @@ if (!state.v3) { state.web = -1; state.v3 = true; }      // v3: internetul porne
 state.think = state.think === true ? 2 : +state.think || 0;   // înainte era pornit/oprit → acum nivel 0–3
 let turns = [], convId = null, busy = false, ctrl = null, pinned = false, statuses = {}, conv = 0;
 let target = "";                                          // aplicația din față la ⌥Space (acolo se pune răspunsul)
-const ctx = { text: "", from: "", images: [] };          // context atașat următoarei întrebări
+const ctx = { text: "", from: "", url: "", images: [] };          // context atașat următoarei întrebări
 const hist = (ts = turns) => ts.filter(t => !t.photos && !t.memo).flatMap(t => [{ role: "user", content: t.content }, { role: "assistant", content: t.answer }]);
 const textOf = c => typeof c === "string" ? c : c.filter(p => p.type === "text").map(p => p.text).join("\n");
 const sizeOf = c => typeof c === "string" ? c.length : c.reduce((n, p) => n + (p.type === "text" ? p.text.length : 3000), 0);
@@ -476,17 +480,20 @@ function paintCtx() {
     parts.push(`<span class="chip" title="${esc(ctx.text.slice(0, 800))}"><span>${ctx.from ? esc(ctx.from) + ": " : ""}“${esc(short)}${ctx.text.length > 70 ? "…" : ""}” · ${ctx.text.length.toLocaleString("en-US")} chars</span><button class="x" data-x="text" title="Remove">×</button></span>`);
   }
   ctx.images.forEach((u, k) => parts.push(`<span class="chip"><img src="${u}"><button class="x" data-x="img" data-k="${k}" title="Remove">×</button></span>`));
+  const pageChip = !parts.length && page
+    ? `<button class="chip pg" data-page title="${esc(page.url)} · ⌘L">${pageLoading ? "reading page…" : "+ page: " + esc(page.title.slice(0, 60))}</button>` : "";
   if (parts.length) parts.push(actions().map((a, k) => `<button class="act" data-a="${k}" title="${k < 9 ? "⌥" + (k + 1) : ""}${a.paste ? " · puts the answer back automatically" : ""}">` +
     `${k < 9 ? `<span class="n">${k + 1}</span>` : ""}${esc(a.name)}${a.paste ? " ↩" : ""}</button>`).join(""));
-  $("ctx").innerHTML = parts.join("");
-  $("ctx").hidden = !parts.length;
+  $("ctx").innerHTML = parts.join("") + pageChip;
+  $("ctx").hidden = !parts.length && !pageChip;
   q.placeholder = parts.length ? "Ask about this or pick an action…" : "Ask anything…";
   fit();
 }
 $("ctx").onclick = e => {
+  if (e.target.closest("[data-page]")) { attachPage().then(() => q.focus()); return; }
   const x = e.target.closest("[data-x]");
   if (x) {
-    if (x.dataset.x === "text") { ctx.text = ""; ctx.from = ""; } else ctx.images.splice(+x.dataset.k, 1);
+    if (x.dataset.x === "text") { ctx.text = ""; ctx.from = ""; ctx.url = ""; } else ctx.images.splice(+x.dataset.k, 1);
     paintCtx(); q.focus(); return;
   }
   const a = e.target.closest("[data-a]");
@@ -497,7 +504,7 @@ window.setTarget = name => { target = name || ""; paintInsertLabels(); };
 // (internetul decide singur în modul auto), un text lung se atașează și primește prima acțiune (Explain)
 window.autoAsk = (text, from) => {
   const t = String(text).trim(); if (!t) return;
-  reset(); ctx.text = ""; ctx.from = ""; ctx.images = []; paintCtx();
+  reset(); ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.images = []; paintCtx();
   if (t.length <= 300 && t.split(/\s+/).length <= 50) { q.value = t; grow(); send(); }
   else { setContext(t, from); send(); }
 };
@@ -509,7 +516,34 @@ window.putInput = (text, from) => {
     grow(); q.focus(); q.setSelectionRange(q.value.length, q.value.length);
   } else { setContext(t, from); q.focus(); }
 };
-window.setContext = (text, from) => { ctx.text = String(text).slice(0, 40000); ctx.from = from || ""; paintCtx(); };
+window.setContext = (text, from) => { ctx.text = String(text).slice(0, 40000); ctx.from = from || ""; ctx.url = ""; paintCtx(); };
+// tabul activ din browserul din față la ⌥Space (Swift, prin AppleScript): poate fi atașat ca context
+let page = null, pageLoading = false;
+window.setPage = (url, title, app, pid) => {
+  page = url && /^(https?|file):/i.test(url) ? { url, title: String(title || "").trim() || url, app: app || "", pid: +pid || 0 } : null;
+  paintCtx();
+};
+async function attachPage() {
+  if (!page || pageLoading) return false;
+  const p = page;
+  pageLoading = true; paintCtx();
+  try {
+    // ce vezi pe ecran (Accessibility, merge și cu login) și pagina descărcată, în paralel
+    const [ax, web] = await Promise.all([
+      p.pid ? native("pageAX", { pid: p.pid }).catch(() => null) : null,
+      /^https?:/i.test(p.url) ? native("fetchPage", { url: p.url }).catch(() => null) : null,
+    ]);
+    const a = (ax?.text || "").trim();
+    const w = web?.text ? web.text.replace(/\s+/g, " ").trim() : web?.html ? extract(web.html) : "";
+    const text = a.length >= 800 && !ax?.cut ? a : (a.length >= w.length ? a : w);
+    if (page !== p) return false;
+    if (text.length < 40) { flash("Couldn't read this page"); return false; }
+    ctx.text = text.slice(0, 40000); ctx.from = p.title.slice(0, 80); ctx.url = p.url; ctx.images = [];
+    return true;
+  } finally { pageLoading = false; paintCtx(); }
+}
+// „rezumă pagina asta”, „what does this article say…” → pagina se atașează singură
+const RE_PAGE = /(this|the current|current|the open) (page|article|site|website|web ?page|tab|post|thread|doc|document|story)|(pagina|articolul|site-ul|siteul|tab-ul|tabul|postarea|documentul|știrea|stirea) (asta|[aă]sta|acesta|aceasta|aceea|de aici|curent[ăa]?|deschis[ăa]?)|aici pe pagin|^\s*(rezum[ăa]|summari[sz]e|tl;?dr)( asta| it| this)?\s*[.!?]*\s*$/iu;
 // imaginile se micșorează (max 1280 px) ca să încapă în context și să meargă repede
 function shrink(url) {
   return new Promise(res => {
@@ -657,6 +691,7 @@ document.addEventListener("keydown", e => {
   else if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code) && !actsOpen && !memOpen && !histOpen) { e.preventDefault(); if (!busy) runAction(+e.code.slice(5) - 1); }
   else if (e.metaKey && e.key === ",") { e.preventDefault(); $("actb").click(); }
   else if (e.metaKey && !e.shiftKey && k === "m") { e.preventDefault(); $("memb").click(); }
+  else if (e.metaKey && !e.shiftKey && k === "l") { e.preventDefault(); if (page && !busy) attachPage().then(() => q.focus()); else if (!page) flash("No browser page: open the window with ⌥Space from Safari or Chrome"); }
   else if (e.key === "Enter" && !e.shiftKey && !e.isComposing && document.activeElement === q) { e.preventDefault(); send(); }
   else if (e.metaKey && e.shiftKey && k === "v") { e.preventDefault(); fromClipboard(); }
   else if (e.metaKey && e.shiftKey && k === "s") { e.preventDefault(); screenshot(); }
@@ -1076,11 +1111,14 @@ function sys() {
 function withSources(text, src, report = false) {
   const hasDoc = src.some(r => r.kind === "doc"), hasWeb = src.some(r => r.kind !== "doc");
   const lines = src.map((r, k) => {
-    const body = r.notes || r.full || r.content || "", lim = r.notes ? 1500 : r.full ? 6000 : r.kind === "doc" ? 1600 : 500;
+    const body = r.notes || r.full || r.content || "", lim = r.notes ? 1500 : r.link ? 24000 : r.full ? 6000 : r.kind === "doc" ? 1600 : 500;
     const head = r.kind === "doc" ? `Din documentul meu „${r.title}”` : `${r.title}\n${r.url}${r.full ? "\n(textul paginii)" : ""}`;
     return `[${k + 1}] ${head}\n${body.slice(0, lim)}`;
   }).join("\n\n");
-  const what = hasDoc && hasWeb ? "Fragmente din documentele mele și rezultate de pe internet"
+  const onlyLinks = src.every(r => r.link), someLinks = src.some(r => r.link);
+  const what = onlyLinks ? "Conținutul linkurilor pe care ți le-am dat (citit acum)"
+    : someLinks && !hasDoc ? "Conținutul linkurilor date de mine și rezultate de pe internet"
+    : hasDoc && hasWeb ? "Fragmente din documentele mele și rezultate de pe internet"
     : hasDoc ? "Fragmente găsite în documentele mele (fișiere de pe Mac)" : "Rezultate de pe internet (căutate acum)";
   if (report) return `Notițe de cercetare din ${src.length} surse (extrase acum de pe internet${hasDoc ? " și din documentele mele" : ""}):\n\n${lines}\n\n` +
     `Scrie un raport de cercetare bine structurat, în limba cererii (inclusiv titlurile): începe cu un paragraf scurt cu titlul în bold „Pe scurt” tradus în limba cererii (ex. **In short** în engleză), cu 2-4 propoziții cu răspunsul direct, ` +
@@ -1305,7 +1343,7 @@ function makeTurn(t) {
   if (t.ctxLabel || imgs.length) {
     const a = turn.querySelector(".att");
     a.hidden = false;
-    a.innerHTML = (t.ctxLabel ? `<span>${esc(t.ctxLabel)}</span>` : "") + imgs.map(u => `<img src="${u}">`).join("");
+    a.innerHTML = (t.ctxLabel ? (t.ctxUrl ? `<a href="${esc(t.ctxUrl)}">${esc(t.ctxLabel)}</a>` : `<span>${esc(t.ctxLabel)}</span>`) : "") + imgs.map(u => `<img src="${u}">`).join("");
   }
   out.appendChild(turn);
   return turn;
@@ -1384,7 +1422,8 @@ function paintDone(turn, t) {
 
 // pornește/oprește iconița „lucrez” din bara de sus; la final, notificare dacă fereastra e ascunsă
 async function send(action, label, opts = {}) {
-  if (busy) return;
+  if (busy || pageLoading) return;
+  if (!action && !opts.redo && page && !ctx.text && !ctx.images.length && RE_PAGE.test(q.value) && !/https?:\/\//i.test(q.value)) await attachPage();
   native("busy", { on: true });
   try { await sendInner(action, label, opts); }
   finally { native("busy", { on: false }); }
@@ -1417,8 +1456,8 @@ async function sendInner(action, label, opts) {
     }
   }
   // contextul atașat pleacă cu această întrebare
-  const cText = redoOf ? "" : ctx.text, cFrom = redoOf ? "" : ctx.from, cImgs = redoOf ? [] : ctx.images.slice();
-  if (!redoOf) { ctx.text = ""; ctx.from = ""; ctx.images = []; paintCtx(); }
+  const cText = redoOf ? "" : ctx.text, cFrom = redoOf ? "" : ctx.from, cUrl = redoOf ? redoOf.ctxUrl || "" : ctx.url, cImgs = redoOf ? [] : ctx.images.slice();
+  if (!redoOf) { ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.images = []; paintCtx(); }
   busy = true; q.value = ""; grow();
   const myConv = conv;
   ctrl = new AbortController();
@@ -1431,7 +1470,7 @@ async function sendInner(action, label, opts) {
   const userText = cText ? `Text${cFrom ? " (din " + cFrom + ")" : ""}:\n"""\n${cText}\n"""\n\n${question}` : question;
   const imgParts = redoOf ? (Array.isArray(redoOf.content) ? redoOf.content.filter(p => p.type === "image_url") : [])
     : cImgs.map(u => ({ type: "image_url", image_url: { url: u } }));
-  const turn = makeTurn({ ask, ctxLabel, content: imgParts.length ? imgParts : "" });
+  const turn = makeTurn({ ask, ctxLabel, ctxUrl: cUrl, content: imgParts.length ? imgParts : "" });
   turn.classList.add("new");
   out.querySelectorAll(".turn").forEach(t => { if (t !== turn) { t.style.minHeight = ""; delete t.dataset.pinned; } });
   pinTurn(turn);
@@ -1478,6 +1517,22 @@ async function sendInner(action, label, opts) {
     return;
   }
   if (webMode === 4) webMode = 0;
+  // linkuri în întrebare → paginile lor devin sursele [1], [2]…; în Auto nu se mai caută pe internet
+  const links = !action && !redoOf && typed
+    ? [...new Set((typed.match(/https?:\/\/[^\s<>"'`]+/gi) || []).map(u => u.replace(/[.,;:!?)\]]+$/, "")))].slice(0, 3) : [];
+  if (links.length) {
+    if (webMode === -1) webMode = 0;
+    setStep("link", links.length > 1 ? `Reading ${links.length} links…` : `Reading ${host(links[0])}…`, `read ${links.length} link${links.length > 1 ? "s" : ""}`);
+    const got = await orAbort(Promise.all(links.map(async u => {
+      const p = await native("fetchPage", { url: u }).catch(() => null);
+      const t = p?.text ? p.text.replace(/\s+/g, " ").trim() : p?.html ? extract(p.html) : "";
+      const title = p?.html ? (new DOMParser().parseFromString(p.html, "text/html").title || "").replace(/\s+/g, " ").trim() : "";
+      return { kind: "web", link: true, url: u, title: title || host(u), full: t.slice(0, Math.floor(24000 / links.length)),
+               content: t ? "" : `(couldn't read this link: ${p?.error || "no text"})` };
+    })), signal);
+    if (signal.aborted) return bail();
+    src.push(...(got || []));
+  }
   const imgP = redoOf ? Promise.resolve(redoOf.imgs || []) : !wantImg ? Promise.resolve([])
     : native("search", { q: imgQuery(question) || question, cat: "images" }).catch(() => [])
         .then(list => { list = (list || []).slice(0, 8); if (!signal.aborted && myConv === conv) paintGallery(turn, list); return list; });
@@ -1625,10 +1680,10 @@ async function sendInner(action, label, opts) {
     const tps = timings?.predicted_per_second ? ` · ${timings.predicted_per_second.toFixed(0)} tok/s` : "";
     if (reasoning && !thinkSecs) thinkSecs = Math.max(1, Math.round((performance.now() - thinkT0) / 1000));
     const meta = `${LABEL[model]}${switched ? " (auto-picked for image)" : ""}${think ? " · thinking " + THINK[thinkLvl].short : ""}${autoNote}` +
-      `${src.length ? " · " + src.length + " sources" : ""}${webMode === 2 ? " · deep" : ""}${webMode === 3 ? " · research " + researchSecs + " s" : ""} · ${secs} s${tps}`;
+      `${src.length ? " · " + src.length + (src.length === 1 ? " source" : " sources") : ""}${webMode === 2 ? " · deep" : ""}${webMode === 3 ? " · research " + researchSecs + " s" : ""} · ${secs} s${tps}`;
     const title = redoOf ? redoOf.title : cText && action ? `${label}: „${cText.slice(0, 60).replace(/\s+/g, " ")}…”`
       : imgParts.length && action ? `${label} (image)` : ask;
-    const t = { ask, title, ctxLabel, content: redoOf ? redoOf.content : content, answer: text, reasoning, thinkSecs, model, meta,
+    const t = { ask, title, ctxLabel, ctxUrl: cUrl, content: redoOf ? redoOf.content : content, answer: text, reasoning, thinkSecs, model, meta,
                 action: redoOf ? redoOf.action : !!action, sel: redoOf ? redoOf.sel : !!cText && !!cFrom && cFrom === target,
                 src: src.map(({ title, url, kind, read }) => ({ title, url, kind, read })),
                 imgs: await imgP.catch(() => []) };

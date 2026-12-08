@@ -426,6 +426,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() {
             targetApp = front
             callJS("setTarget", front.localizedName ?? "")
+            capturePage(front)
         }
         captureSelection(force: true) { [weak self] text, app in
             guard let self = self else { return }
@@ -507,6 +508,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() {
             targetApp = front
             callJS("setTarget", front.localizedName ?? "")
+            capturePage(front)
         }
         captureSelection { [weak self] text, app in
             guard let self = self else { return }
@@ -526,6 +528,102 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     // Textul selectat în aplicația din față: întâi prin Accessibility, altfel cu un ⌘C simulat
     // (clipboardul de dinainte e pus la loc). Necesită permisiunea Accessibility.
+    // MARK: pagina deschisă în browserul din față → chip „+ page” în chat (⌘L o atașează)
+    static let browsers: [String: Bool] = [          // true = dialectul Safari (current tab), false = Chromium (active tab)
+        "com.apple.Safari": true, "com.apple.SafariTechnologyPreview": true,
+        "com.google.Chrome": false, "com.google.Chrome.beta": false, "com.google.Chrome.canary": false,
+        "com.brave.Browser": false, "com.microsoft.edgemac": false, "company.thebrowser.Browser": false,
+        "com.vivaldi.Vivaldi": false, "org.chromium.Chromium": false, "com.operasoftware.Opera": false,
+    ]
+    var pageProc: Process?
+    func capturePage(_ app: NSRunningApplication) {
+        pageProc?.terminate(); pageProc = nil
+        guard let bid = app.bundleIdentifier, let safari = Self.browsers[bid] else { callJS("setPage", ""); return }
+        let pid = Int(app.processIdentifier), name = app.localizedName ?? ""
+        let tab = safari ? "current tab of front window" : "active tab of front window"
+        let title = safari ? "name" : "title"
+        let script = "tell application id \"\(bid)\"\nif (count of windows) is 0 then return \"\"\n" +
+                     "return (URL of \(tab)) & linefeed & (\(title) of \(tab))\nend tell"
+        // osascript separat: nu blochează fereastra (prima dată macOS cere permisiunea „să controleze <browser>”)
+        let p = Process(), outPipe = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        p.arguments = ["-e", script]
+        p.standardOutput = outPipe
+        p.standardError = FileHandle.nullDevice
+        p.terminationHandler = { [weak self] proc in
+            let r = String(decoding: outPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            let lines = r.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "\n")
+            let url = proc.terminationStatus == 0 ? lines.first ?? "" : ""
+            let t = lines.dropFirst().joined(separator: " ")
+            DispatchQueue.main.async {
+                guard let self = self, self.pageProc === proc else { return }
+                self.pageProc = nil
+                self.callJS("setPage", url, t, name, pid)
+            }
+        }
+        pageProc = p
+        do { try p.run() } catch { pageProc = nil; callJS("setPage", "") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { if p.isRunning { p.terminate() } }
+    }
+
+    // textul paginii așa cum îl vezi (arborele Accessibility al ferestrei din față): merge și pe pagini cu login
+    static func pageTextAX(pid: pid_t, done: @escaping ([String: Any]) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard AXIsProcessTrusted() else { DispatchQueue.main.async { done(["text": "", "error": "no access"]) }; return }
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 1.0)
+            AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)   // Chromium / Electron
+            func attr(_ e: AXUIElement, _ a: String) -> CFTypeRef? {
+                var v: CFTypeRef?
+                return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v : nil
+            }
+            func kids(_ e: AXUIElement) -> [AXUIElement] { attr(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+            func role(_ e: AXUIElement) -> String { attr(e, kAXRoleAttribute) as? String ?? "" }
+            let deadline = Date().addingTimeInterval(2.0)
+            var win: AXUIElement?
+            if let w = attr(app, kAXFocusedWindowAttribute), CFGetTypeID(w) == AXUIElementGetTypeID() { win = (w as! AXUIElement) }
+            else if let w = attr(app, kAXMainWindowAttribute), CFGetTypeID(w) == AXUIElementGetTypeID() { win = (w as! AXUIElement) }
+            guard let window = win else {
+                let n = (attr(app, kAXWindowsAttribute) as? [AXUIElement])?.count ?? -1
+                DispatchQueue.main.async { done(["text": "", "why": "no window (windows: \(n))"]) }; return
+            }
+            // zona web (AXWebArea), căutată în lățime
+            var queue = [window], web: AXUIElement?, seen = 0, roles: [String] = []
+            while !queue.isEmpty, seen < 3000, Date() < deadline {
+                let e = queue.removeFirst(); seen += 1
+                let r = role(e)
+                if roles.count < 60 { roles.append(r) }
+                if r == "AXWebArea" { web = e; break }
+                queue.append(contentsOf: kids(e))
+            }
+            guard let root = web else {
+                let mini = attr(window, kAXMinimizedAttribute) as? Bool ?? false
+                let nw = (attr(app, kAXWindowsAttribute) as? [AXUIElement])?.count ?? -1
+                let rs = "minimized=\(mini) windows=\(nw) " + roles.joined(separator: ",")
+                DispatchQueue.main.async { done(["text": "", "why": "no web area (\(seen) nodes): \(rs)"]) }; return
+            }
+            let blocks: Set<String> = ["AXHeading", "AXGroup", "AXParagraph", "AXList", "AXListItem", "AXRow", "AXCell", "AXTable", "AXBlockquote"]
+            var out = "", nodes = 0, cut = false
+            func walk(_ e: AXUIElement, _ depth: Int) {
+                if cut { return }
+                if out.count > 40000 || nodes > 25000 || Date() > deadline { cut = true; return }
+                nodes += 1
+                let r = role(e)
+                if r == "AXStaticText", let v = attr(e, kAXValueAttribute) as? String {
+                    let t = v.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !t.isEmpty { out += (out.last.map { $0 == "\n" || $0 == " " } ?? true ? "" : " ") + t }
+                    return
+                }
+                if depth > 60 { return }
+                for k in kids(e) { walk(k, depth + 1) }
+                if blocks.contains(r), out.last != "\n" { out += "\n" }
+            }
+            walk(root, 0)
+            let text = out.replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
+            DispatchQueue.main.async { done(["text": text.trimmingCharacters(in: .whitespacesAndNewlines), "cut": cut]) }
+        }
+    }
+
     func captureSelection(force: Bool = false, done: @escaping (String?, String?) -> Void) {
         guard grabSelection || force, AXIsProcessTrusted(),
               let front = NSWorkspace.shared.frontmostApplication,
@@ -853,6 +951,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         case "pdfText":
             let d = Data(base64Encoded: body["data"] as? String ?? "") ?? Data()
             replyHandler(PDFDocument(data: d)?.string ?? "", nil)
+        case "pageAX":
+            Self.pageTextAX(pid: pid_t(body["pid"] as? Int ?? 0)) { replyHandler($0, nil) }
         case "fetchPage":
             fetchPage(body["url"] as? String ?? "") { replyHandler($0, nil) }
         case "histList":
@@ -1314,6 +1414,23 @@ final class Streamer: NSObject, URLSessionDataDelegate {
     }
 }
 // END STREAM
+
+// moduri de test, pornite cu `open -g -n -a "Chat Rapid" --args …` (așa au permisiunile aplicației);
+// scriu doar un rezumat (fără conținut) în fișierul dat, apoi ies
+let argv = CommandLine.arguments
+func writeTestResult(_ info: [String: Any], _ path: String) {
+    if let d = try? JSONSerialization.data(withJSONObject: info) { try? d.write(to: URL(fileURLWithPath: path)) }
+}
+if let i = argv.firstIndex(of: "--test-page-ax"), i + 2 < argv.count, let pid = Int32(argv[i + 1]) {
+    let path = argv[i + 2]
+    AppDelegate.pageTextAX(pid: pid) { r in
+        let t = r["text"] as? String ?? ""
+        writeTestResult(["chars": t.count, "lines": t.components(separatedBy: "\n").count, "cut": r["cut"] ?? false,
+                         "error": r["error"] ?? "", "why": r["why"] ?? "", "trusted": AXIsProcessTrusted()], path)
+        exit(0)
+    }
+    dispatchMain()
+}
 
 let app = NSApplication.shared
 let delegate = AppDelegate()

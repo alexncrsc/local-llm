@@ -63,6 +63,12 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   (cu Internet pornit, caută automat). În fereastră: ține ⌥ sau 🎤 ca doar să scrii textul.
   Whisper local, română și engleză, ~1 s pe frază
   - instalare o singură dată: ./install-quick.sh --voice (~1.6 GB); memoria se eliberează după 5 min
+- Pagina deschisă în browser: apeși ⌥Space din Safari / Chrome / Edge / Brave / Arc → sub câmpul de scris apare
+  „+ page: <titlul paginii>”. Click pe el (sau ⌘L) o atașează; „rezumă pagina asta” / „what does this article say…”
+  o atașează singur. Citește ce vezi pe ecran (merge și pe pagini cu login) sau, la nevoie, descarcă pagina.
+  Prima dată macOS întreabă dacă Chat Rapid poate „controla” browserul (doar ca să afle adresa tabului).
+- Linkuri în întrebare: „ce zice aici? https://…” → pagina e citită și devine sursa [1] (până la 3 linkuri);
+  în modul Auto nu mai caută pe internet, răspunde din link.
 - Memorie personală (⌘M sau iconița semn de carte): scrii în chat „ține minte că lucrez ca avocat” / „remember that
   I prefer short answers” → se salvează instant, fără model; „uită …” / „forget …” scoate faptul. În panou le vezi,
   editezi, ștergi sau oprești. Preferințele (stil, lungime, limbă) se aplică mereu; celelalte fapte doar când întrebarea
