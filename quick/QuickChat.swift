@@ -32,6 +32,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         set { UserDefaults.standard.set(newValue, forKey: "autoAskSelection") }
     }
     var voice: Voice!
+    var dictation: Dictation!
+    var dictItem = NSMenuItem(), cleanItem = NSMenuItem()
     var targetApp: NSRunningApplication?   // aplicația din față la ⌥Space: aici se pune răspunsul
     var working = false                    // un răspuns e în lucru (iconiță diferită)
     lazy var notes: UNUserNotificationCenter? = Bundle.main.bundleIdentifier == nil ? nil : {
@@ -67,6 +69,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func applicationDidFinishLaunching(_ note: Notification) {
         voice = Voice(root: root)
+        dictation = Dictation(app: self)
+        dictation.install()
         _ = notes
         buildMenu()
         buildPanel()
@@ -191,6 +195,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         m.addItem(.separator())
         selItem = add("Grab selected text on ⌥Space", #selector(toggleGrab))
         autoAskItem = add("…and ask it right away in a new chat", #selector(toggleAutoAsk))
+        dictItem = add("Dictate into any app  (hold right ⌥)", #selector(toggleDictate))
+        cleanItem = add("…clean up the text with AI (uses the loaded model)", #selector(toggleCleanup))
         _ = add("Reset window position and size", #selector(resetPlacement))
         m.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Chat Rapid", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -283,6 +289,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             statusLine.title = sleeping != nil ? "○ \(name[sleeping!] ?? "") asleep (memory free)" : "○ No model in memory"
             symbol = "moon.zzz"
         }
+        if dictation?.inUse == true { symbol = "mic.fill" }
         statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Chat Rapid")
         statusItem.button?.image?.isTemplate = true
 
@@ -301,7 +308,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                                                   : "Grab selected text on ⌥Space"
         autoAskItem.state = autoAsk ? .on : .off
         autoAskItem.isEnabled = grabSelection
+        if let d = dictation {
+            dictItem.state = d.enabled ? .on : .off
+            dictItem.title = !voice.installed ? "Dictate into any app  (needs ./install-quick.sh --voice)"
+                : d.enabled && !trusted ? "Dictate into any app  (hold right ⌥; needs permission…)" : "Dictate into any app  (hold right ⌥)"
+            cleanItem.state = d.cleanup ? .on : .off
+            cleanItem.isEnabled = d.enabled
+        }
     }
+    func paintIcon() { if statusItem != nil { paintMenu() } }
+
+    @objc func toggleDictate() {
+        dictation.enabled.toggle()
+        if dictation.enabled && !AXIsProcessTrusted() { askAccessibility() }
+        paintMenu()
+    }
+    @objc func toggleCleanup() { dictation.cleanup.toggle(); paintMenu() }
 
     @objc func toggleAutoAsk() { autoAsk.toggle(); paintMenu() }
 
@@ -423,6 +445,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     // ⌃⌥Space: textul selectat ajunge în chatul curent (scurt → în câmpul de scris, lung → atașat), nu se trimite
     var inputKeyRef: EventHotKeyRef?
     @objc func selectionToInput() {
+        dictation?.interrupt()
         if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() {
             targetApp = front
             callJS("setTarget", front.localizedName ?? "")
@@ -450,6 +473,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
     var snipping = false
     @objc func snipToChat() {
+        dictation?.interrupt()
         if snipping { return }
         snipping = true
         if !(panel.isVisible && panel.isKeyWindow),
@@ -472,6 +496,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func hotPressed() {
         if keyDown { return }          // repetarea tastei
+        dictation?.interrupt()
         keyDown = true
         pendingAsk = nil
         if tabDown && Date().timeIntervalSince(tabAt) < 5 {   // Tab + ⌥ + Space
@@ -689,19 +714,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             NSPasteboard.general.setString(text, forType: .string)
             done("copied"); return
         }
+        pasteText(text, into: app, activate: true, done: done)
+    }
+
+    // lipește textul în aplicație cu ⌘V și pune la loc clipboardul după 0,6 s (comun: răspunsuri și dictare)
+    func pasteText(_ text: String, into app: NSRunningApplication, activate: Bool, done: @escaping (String) -> Void) {
+        let pb = NSPasteboard.general
         guard AXIsProcessTrusted() else {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
+            pb.clearContents()
+            pb.setString(text, forType: .string)
             AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
             done("noaccess"); return
         }
         let saved = Self.saveClipboard()
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-        panel.orderOut(nil)
-        NSApp.hide(nil)
-        app.activate(options: [])
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+        pb.clearContents()
+        pb.setString(text, forType: .string)
+        pb.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))   // managerii de clipboard îl ignoră
+        let go = {
             let src = CGEventSource(stateID: .hidSystemState)
             for down in [true, false] {
                 let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: down)
@@ -713,6 +742,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 done("pasted")
             }
         }
+        if activate {
+            panel.orderOut(nil)
+            NSApp.hide(nil)
+            app.activate(options: [])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: go)
+        } else { go() }
+    }
+
+    // caracterul dinaintea cursorului în câmpul activ ("" = început de câmp, nil = nu se știe)
+    static func charBeforeCursor(pid: pid_t) -> String? {
+        let a = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(a, 0.3)
+        var f: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(a, kAXFocusedUIElementAttribute as CFString, &f) == .success, let fe = f,
+              CFGetTypeID(fe) == AXUIElementGetTypeID() else { return nil }
+        let el = fe as! AXUIElement
+        var rv: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(el, kAXSelectedTextRangeAttribute as CFString, &rv) == .success, let r = rv,
+              CFGetTypeID(r) == AXValueGetTypeID() else { return nil }
+        var range = CFRange(location: 0, length: 0)
+        guard AXValueGetValue(r as! AXValue, .cfRange, &range) else { return nil }
+        if range.location <= 0 { return "" }
+        var one = CFRange(location: range.location - 1, length: 1)
+        if let p = AXValueCreate(.cfRange, &one) {
+            var sv: CFTypeRef?
+            if AXUIElementCopyParameterizedAttributeValue(el, kAXStringForRangeParameterizedAttribute as CFString, p, &sv) == .success,
+               let str = sv as? String, !str.isEmpty { return str }
+        }
+        var vv: CFTypeRef?
+        if AXUIElementCopyAttributeValue(el, kAXValueAttribute as CFString, &vv) == .success, let str = vv as? String {
+            let ns = str as NSString
+            if range.location <= ns.length { return ns.substring(with: NSRange(location: range.location - 1, length: 1)) }
+        }
+        return nil
     }
 
     // notificare când un răspuns se termină cu panoul ascuns; click → redeschide panoul
@@ -1267,6 +1330,11 @@ final class Voice: NSObject {
         r.stop(); recorder = nil
         if secs < 0.4 { reply(["text": ""]); return }
         guard let audio = try? Data(contentsOf: u) else { reply(["error": "Empty recording."]); return }
+        transcribe(audio, reply: reply)
+    }
+
+    func transcribe(_ audio: Data, reply: @escaping ([String: Any]) -> Void) {
+        ensureServer()
         waitReady(deadline: Date().addingTimeInterval(90)) { ok in
             guard ok else { reply(["error": "The dictation server didn't start (see logs/whisper.log)."]); return }
             var req = URLRequest(url: URL(string: "http://127.0.0.1:\(self.port)/transcribe")!)
@@ -1316,6 +1384,254 @@ final class Voice: NSObject {
                 self.waitReady(deadline: deadline, done: done)
             }
         }
+    }
+}
+
+// MARK: dictare în orice aplicație: ține ⌥ dreapta, vorbește, eliberează → textul apare unde e cursorul
+
+final class Dictation {
+    unowned let app: AppDelegate
+    let hud = DictationHUD()
+    var monitors: [Any] = []
+    var rightDown = false, active = false, started = false, busy = false
+    var timer: DispatchWorkItem?
+    var enabled: Bool {
+        get { UserDefaults.standard.object(forKey: "dictateAnywhere") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "dictateAnywhere") }
+    }
+    var cleanup: Bool {
+        get { UserDefaults.standard.object(forKey: "dictateCleanup") as? Bool ?? false }
+        set { UserDefaults.standard.set(newValue, forKey: "dictateCleanup") }
+    }
+    var inUse: Bool { active || busy }
+
+    init(app: AppDelegate) { self.app = app }
+
+    // monitoare globale (cer Accessibility): nu primesc tastele apăsate în Chat Rapid, unde „ține ⌥” dictează în câmp
+    func install() {
+        guard monitors.isEmpty else { return }
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged, handler: { [weak self] e in self?.flagsChanged(e) }) {
+            monitors.append(m)
+        }
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown],
+                                                     handler: { [weak self] _ in self?.interrupt() }) {
+            monitors.append(m)
+        }
+    }
+
+    func flagsChanged(_ e: NSEvent) {
+        let right = e.modifierFlags.rawValue & 0x40 != 0          // NX_DEVICERALTKEYMASK: ⌥ din dreapta
+        if e.keyCode == 61 {                                       // kVK_RightOption
+            if right && !rightDown {
+                rightDown = true
+                let others = e.modifierFlags.intersection([.command, .control, .shift])
+                guard enabled, others.isEmpty, !inUse, app.voice.recorder == nil else { return }
+                let t = DispatchWorkItem { [weak self] in self?.begin() }
+                timer = t
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: t)
+            } else if !right && rightDown {
+                rightDown = false
+                timer?.cancel(); timer = nil
+                if active { finish() }
+            }
+        } else if timer != nil || active {
+            interrupt()            // alt modificator cât ții ⌥ dreapta: e o scurtătură, nu dictare
+        }
+    }
+
+    // o tastă / un click în timpul ținerii: ⌥+literă, ⌥+săgeți, option-click rămân ce erau
+    func interrupt() {
+        timer?.cancel(); timer = nil
+        if active { cancel() }
+    }
+
+    func begin() {
+        timer = nil
+        guard rightDown, !inUse else { return }
+        if NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid() { return }
+        active = true; started = false
+        app.paintIcon()
+        hud.show("Listening… release ⌥ to type", mode: .recording)
+        app.voice.start { [weak self] r in
+            guard let self = self else { return }
+            if let err = r["error"] as? String {
+                self.active = false; self.app.paintIcon(); self.hud.flash(err); return
+            }
+            guard self.active else { self.app.voice.cancel(); return }    // anulat cât pornea microfonul
+            self.started = true
+            if !self.rightDown { self.finish() }                           // eliberat înainte să pornească
+        }
+    }
+
+    func cancel() {
+        let wasStarted = started
+        active = false; started = false
+        if wasStarted { app.voice.cancel() }
+        app.paintIcon(); hud.hide()
+    }
+
+    func finish() {
+        guard active, started else { return }   // microfonul încă pornește: finish vine din callback-ul lui start
+        active = false; started = false; busy = true
+        hud.show("Transcribing…", mode: .working)
+        app.voice.stop { [weak self] r in
+            guard let self = self else { return }
+            if let err = r["error"] as? String { self.end(); self.hud.flash(err); return }
+            let text = (r["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.isEmpty { self.end(); self.hud.hide(); return }
+            self.polish(text, language: r["language"] as? String ?? "") { self.type($0) }
+        }
+    }
+    func end() { busy = false; app.paintIcon() }
+
+    // textul ajunge în aplicația din față, la cursor (cu spațiu în față dacă e lipit de un cuvânt)
+    func type(_ text: String, done: ((String) -> Void)? = nil) {
+        guard let target = NSWorkspace.shared.frontmostApplication, target.processIdentifier != getpid() else {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            end(); hud.flash("Copied — press ⌘V to paste"); done?(text); return
+        }
+        var t = text
+        if let b = AppDelegate.charBeforeCursor(pid: target.processIdentifier), let c = b.last, !c.isWhitespace,
+           !"([{\"'„“«/".contains(c), let f = t.first, !",.;:!?)]}".contains(f) { t = " " + t }
+        app.pasteText(t, into: target, activate: false) { [weak self] res in
+            guard let self = self else { return }
+            self.end()
+            if res == "noaccess" { self.hud.flash("Copied — press ⌘V (allow Chat Rapid in Accessibility)") } else { self.hud.hide() }
+            done?(t)
+        }
+    }
+
+    // opțional: modelul deja încărcat curăță textul (punctuație, „ăă”); niciun model în memorie → textul brut.
+    // Rezultatul e acceptat doar dacă păstrează cuvintele dictate (altfel modelul a tradus sau a răspuns).
+    static func cleanPrompt(_ lang: String) -> String {
+        "You clean up dictated text. The text is in \(lang). Keep it in \(lang): never translate it. " +
+        "Fix punctuation, capitalization and obvious transcription mistakes, and remove filler words (um, uh, ăă, îî) and false starts. " +
+        "Keep the same wording and meaning. Do not answer it, comment on it or add anything. Output only the cleaned text."
+    }
+    static func words(_ t: String) -> Set<String> {
+        let f = t.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+        return Set(f.components(separatedBy: CharacterSet.letters.inverted).filter { $0.count >= 3 })
+    }
+    static func keepsWords(_ raw: String, _ clean: String) -> Bool {
+        let c = words(clean), r = words(raw)
+        if c.isEmpty || r.isEmpty { return c.isEmpty == r.isEmpty }
+        return Double(c.intersection(r).count) / Double(c.count) >= 0.6
+    }
+    func polish(_ text: String, language: String = "", done: @escaping (String) -> Void) {
+        guard cleanup, text.count > 3 else { done(text); return }
+        let lang = language.isEmpty ? "the same language as the input"
+            : Locale(identifier: "en").localizedString(forLanguageCode: language) ?? "the same language as the input"
+        hud.show("Cleaning up…", mode: .working)
+        var mreq = URLRequest(url: URL(string: "http://127.0.0.1:8080/models")!)
+        mreq.timeoutInterval = 1.5
+        URLSession.shared.dataTask(with: mreq) { d, _, _ in
+            let list = (d.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any])?["data"] as? [[String: Any]] ?? []
+            guard let model = list.first(where: { (($0["status"] as? [String: Any])?["value"] as? String) == "loaded" })?["id"] as? String else {
+                DispatchQueue.main.async { done(text) }; return
+            }
+            var req = URLRequest(url: URL(string: "http://127.0.0.1:8080/v1/chat/completions")!)
+            req.httpMethod = "POST"
+            req.timeoutInterval = 15
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            let body: [String: Any] = ["model": model, "temperature": 0, "max_tokens": min(1500, text.count / 2 + 64),
+                                       "chat_template_kwargs": ["enable_thinking": false],
+                                       "messages": [["role": "system", "content": Self.cleanPrompt(lang)], ["role": "user", "content": text]]]
+            req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+            URLSession.shared.dataTask(with: req) { d, _, _ in
+                var out = text
+                if let d = d, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+                   let c = ((j["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])?["content"] as? String {
+                    var t = c.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if t.count > 1, let f = t.first, let l = t.last, "\"“„«".contains(f), "\"”»".contains(l) { t = String(t.dropFirst().dropLast()) }
+                    if !t.isEmpty && t.count < text.count * 2 + 40 && Self.keepsWords(text, t) { out = t }
+                }
+                DispatchQueue.main.async { done(out) }
+            }.resume()
+        }.resume()
+    }
+}
+
+// pastila de jos de pe ecran: „● Listening…” / „Transcribing…” (nu ia focusul, nu primește click-uri)
+final class DictationHUD {
+    enum Mode { case recording, working, message }
+    var panel: NSPanel?
+    let label = NSTextField(labelWithString: "")
+    let dot = NSView()
+    let spin = NSProgressIndicator()
+    var hideWork: DispatchWorkItem?
+
+    func build() -> NSPanel {
+        let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 260, height: 36),
+                        styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        p.level = .statusBar
+        p.isOpaque = false
+        p.backgroundColor = .clear
+        p.hasShadow = true
+        p.ignoresMouseEvents = true
+        p.hidesOnDeactivate = false
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        p.appearance = NSAppearance(named: .darkAqua)
+        let v = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: 260, height: 36))
+        v.material = .hudWindow
+        v.state = .active
+        v.blendingMode = .behindWindow
+        v.wantsLayer = true
+        v.layer?.cornerRadius = 18
+        v.layer?.masksToBounds = true
+        v.autoresizingMask = [.width, .height]
+        dot.wantsLayer = true
+        dot.layer?.backgroundColor = NSColor.systemRed.cgColor
+        dot.layer?.cornerRadius = 4.5
+        spin.style = .spinning
+        spin.controlSize = .small
+        spin.isDisplayedWhenStopped = false
+        label.font = .systemFont(ofSize: 13, weight: .medium)
+        label.textColor = .white
+        label.lineBreakMode = .byTruncatingTail
+        [dot, spin, label].forEach { v.addSubview($0) }
+        p.contentView = v
+        return p
+    }
+
+    func show(_ text: String, mode: Mode) {
+        hideWork?.cancel(); hideWork = nil
+        let p = panel ?? build()
+        panel = p
+        label.stringValue = text
+        label.sizeToFit()
+        let h: CGFloat = 36, lead: CGFloat = mode == .message ? 16 : 36
+        let lw = min(ceil(label.frame.width), 640), w = lead + lw + 16
+        dot.isHidden = mode != .recording
+        dot.frame = NSRect(x: 16, y: (h - 9) / 2, width: 9, height: 9)
+        dot.layer?.removeAllAnimations()
+        if mode == .recording {
+            let a = CABasicAnimation(keyPath: "opacity")
+            a.fromValue = 1; a.toValue = 0.25; a.duration = 0.7; a.autoreverses = true; a.repeatCount = .infinity
+            dot.layer?.add(a, forKey: "pulse")
+        }
+        spin.frame = NSRect(x: 13, y: (h - 16) / 2, width: 16, height: 16)
+        if mode == .working { spin.startAnimation(nil) } else { spin.stopAnimation(nil) }
+        label.frame = NSRect(x: lead, y: (h - label.frame.height) / 2, width: lw, height: label.frame.height)
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+        let f = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        p.setFrame(NSRect(x: f.midX - w / 2, y: f.minY + 64, width: w, height: h), display: true)
+        p.orderFrontRegardless()
+    }
+
+    func flash(_ text: String) {
+        show(text, mode: .message)
+        let w = DispatchWorkItem { [weak self] in self?.hide() }
+        hideWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: w)
+    }
+
+    func hide() {
+        hideWork?.cancel(); hideWork = nil
+        spin.stopAnimation(nil)
+        dot.layer?.removeAllAnimations()
+        panel?.orderOut(nil)
     }
 }
 
@@ -1430,6 +1746,48 @@ if let i = argv.firstIndex(of: "--test-page-ax"), i + 2 < argv.count, let pid = 
         exit(0)
     }
     dispatchMain()
+}
+
+// dictarea, cap-coadă: transcrie un WAV, îl lipește în aplicația din față, apoi raportează ce a ajuns în câmpul activ
+if let i = argv.firstIndex(of: "--test-dictate"), i + 2 < argv.count {
+    let path = argv[i + 2]
+    let a = NSApplication.shared
+    a.setActivationPolicy(.accessory)
+    let d = AppDelegate()
+    d.voice = Voice(root: d.root)
+    let dict = Dictation(app: d)
+    d.dictation = dict
+    guard let audio = try? Data(contentsOf: URL(fileURLWithPath: argv[i + 1])) else { writeTestResult(["error": "no wav"], path); exit(1) }
+    d.voice.transcribe(audio) { r in
+        if let e = r["error"] { writeTestResult(["error": "\(e)"], path); exit(1) }
+        let text = (r["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let lang = r["language"] as? String ?? ""
+        dict.polish(text, language: lang) { final in
+            if argv.contains("--no-paste") {
+                writeTestResult(["text": text, "clean": final, "language": lang], path); exit(0)
+            }
+            guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.TextEdit" else {
+                writeTestResult(["error": "TextEdit is not in front; nothing pasted", "text": text, "clean": final], path); exit(1)
+            }
+            dict.type(final) { typed in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    var field = ""
+                    if let f = NSWorkspace.shared.frontmostApplication {
+                        let ax = AXUIElementCreateApplication(f.processIdentifier)
+                        var fe: CFTypeRef?
+                        if AXUIElementCopyAttributeValue(ax, kAXFocusedUIElementAttribute as CFString, &fe) == .success, let e = fe {
+                            var v: CFTypeRef?
+                            if AXUIElementCopyAttributeValue(e as! AXUIElement, kAXValueAttribute as CFString, &v) == .success { field = v as? String ?? "" }
+                        }
+                    }
+                    writeTestResult(["text": text, "typed": typed, "field": String(field.suffix(300)), "language": r["language"] ?? "",
+                                     "front": NSWorkspace.shared.frontmostApplication?.localizedName ?? "", "trusted": AXIsProcessTrusted()], path)
+                    exit(0)
+                }
+            }
+        }
+    }
+    a.run()
 }
 
 let app = NSApplication.shared

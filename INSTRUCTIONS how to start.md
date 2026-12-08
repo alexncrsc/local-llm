@@ -54,6 +54,7 @@ Instalare (o singură dată, pornește apoi singur la login):
 - **Butoanele** sunt iconițe: ține mouse-ul pe una ca să vezi ce face. Toate scurtăturile: iconița ⌨ sau **⌘/**. Research = **⌘R**, Doar poze = **⌘P**.
 - **Doar poze**: scrie „poze cu …” (scurt, fără „?”) sau apasă butonul cu poza (⌘P): primești doar imagini, fără descriere.
 - **Dictare**: ține apăsat **⌥Space**, vorbește, eliberează: întrebarea se trimite singură.
+- **Dictare în orice aplicație**: ține apăsat **⌥ din dreapta**, vorbește, eliberează: textul e scris unde e cursorul (meniul ✨ o pornește/oprește).
   (Ține ⌥ în fereastră sau 🎤 ca doar să scrii textul. Instalare pe Mac nou: `./install-quick.sh --voice`.)
 - **Istoric** (⌘Y): conversațiile se salvează singure; le cauți și le continui.
 - După ce modifici `quick/`, rulează din nou `./install-quick.sh`. Dezinstalare: `./install-quick.sh --remove`.

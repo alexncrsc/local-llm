@@ -59,6 +59,11 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
 - Imagini: lipești (⌘V), tragi în fereastră, butonul +, sau ⌘⇧S / Tab+⌥+Space pentru o zonă de ecran;
   merg automat pe 27B (singurul care vede imagini): Descrie · Extrage textul · Explică
 - Fișiere trase în fereastră: PDF / text / Markdown devin context pentru întrebare
+- Dictare în ORICE aplicație: ține apăsat ⌥ din DREAPTA (singur), vorbește, eliberează → textul apare scris unde e
+  cursorul (Mail, Word, WhatsApp, Notes, browser…), fără să se deschidă chatul. Jos pe ecran apare „● Listening…”.
+  Pune singur un spațiu în față când continui un cuvânt; clipboardul tău rămâne neatins. ⌥+literă, ⌥+săgeți și
+  option-click merg normal (orice altă tastă anulează). Meniul ✨: pornit/oprit și „…clean up the text with AI”
+  (scoate „ăă”, repară punctuația, în aceeași limbă; doar dacă un model e deja încărcat, altfel textul rămâne brut).
 - Dictare: ȚINE APĂSAT ⌥Space oriunde în macOS, vorbește, eliberează → se transcrie și se trimite singur
   (cu Internet pornit, caută automat). În fereastră: ține ⌥ sau 🎤 ca doar să scrii textul.
   Whisper local, română și engleză, ~1 s pe frază
