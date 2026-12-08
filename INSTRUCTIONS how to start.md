@@ -38,7 +38,7 @@ Instalare (o singură dată, pornește apoi singur la login):
   eliberezi memoria, sau oprești/pornești tot serverul.
 - **Fereastra** se mută trăgând de marginea de sus și se micșorează din colțul dreapta-jos.
 - **Internet** (⌘I): **Auto** (implicit: caută doar când întrebarea cere informații actuale) → oprit →
-  rapid (fragmente) → profund (pagini întregi) → **Research** (cercetare în mai mulți pași, raport cu surse, 1–3 minute) → **Doar poze**.
+  rapid (fragmente) → profund (pagini întregi). **Research** (⌘R) și **Doar poze** (⌘P) au butoane separate.
 - **Documente** (⌘D): pune PDF-uri, Word, text în `~/Documents/Chat Rapid Docs` și întreabă despre ele.
 - **Text selectat**: selectezi text oriunde, apeși ⌥Space → Explică / Tradu / Rezumă / Corectează (⌥1…⌥9).
   Prima dată: meniul ✨ → „Preia textul selectat” și permiți Chat Rapid la Privacy › Accessibility.
@@ -49,7 +49,7 @@ Instalare (o singură dată, pornește apoi singur la login):
 - **Tab+⌥+Space (sau ⌥⇧Space), de oriunde**: decupezi o zonă din ecran și apare direct în chat, atașată.
 - **Imagini în răspuns**: la „cum arată…”, „poze cu…”, „logo”, „hartă”, „cine e…” apar câteva imagini de pe internet deasupra răspunsului; click = mărește.
 - **Butoanele** sunt iconițe: ține mouse-ul pe una ca să vezi ce face. Toate scurtăturile: iconița ⌨ sau **⌘/**. Research = **⌘R**, Doar poze = **⌘P**.
-- **Doar poze**: scrie „poze cu …” (scurt, fără „?”) sau alege **Doar poze** din butonul Internet (după Research): primești doar imagini, fără descriere.
+- **Doar poze**: scrie „poze cu …” (scurt, fără „?”) sau apasă butonul cu poza (⌘P): primești doar imagini, fără descriere.
 - **Dictare**: ține apăsat **⌥Space**, vorbește, eliberează: întrebarea se trimite singură.
   (Ține ⌥ în fereastră sau 🎤 ca doar să scrii textul. Instalare pe Mac nou: `./install-quick.sh --voice`.)
 - **Istoric** (⌘Y): conversațiile se salvează singure; le cauți și le continui.
