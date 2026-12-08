@@ -68,6 +68,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         _ = notes
         buildMenu()
         buildPanel()
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(spaceChanged),
+            name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         buildStatusItem()
         registerHotKey()
         docs.scan(force: true)
@@ -573,6 +575,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             movingProgrammatically = true
             panel.setFrame(NSRect(origin: origin, size: NSSize(width: width, height: h)), display: true)
             movingProgrammatically = false
+            anchorTopLeft = NSPoint(x: origin.x, y: origin.y + h)
         }
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
@@ -609,8 +612,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         movingProgrammatically = false
     }
 
+    // Unde trebuie să stea panoul cât e vizibil. La schimbarea de Space (swipe cu degetele)
+    // macOS mută uneori fereastra în colțul stânga-jos; o readucem aici.
+    var anchorTopLeft: NSPoint?
     func windowDidMove(_ notification: Notification) {
-        if !movingProgrammatically { savedTopLeft = NSPoint(x: panel.frame.minX, y: panel.frame.maxY) }
+        if movingProgrammatically { return }
+        let tl = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)
+        if NSEvent.pressedMouseButtons & 1 != 0 {      // mutat de utilizator (drag)
+            anchorTopLeft = tl
+            savedTopLeft = tl
+        } else if panel.isVisible {                     // mutat de sistem → înapoi
+            DispatchQueue.main.async { self.restoreAnchor() }
+        }
+    }
+
+    func restoreAnchor() {
+        guard panel.isVisible, let a = anchorTopLeft else { return }
+        let f = panel.frame
+        if abs(f.minX - a.x) < 1 && abs(f.maxY - a.y) < 1 { return }
+        movingProgrammatically = true
+        panel.setFrame(NSRect(x: a.x, y: a.y - f.height, width: f.width, height: f.height), display: true)
+        movingProgrammatically = false
+    }
+
+    @objc func spaceChanged() {
+        restoreAnchor()
+        // după animația de swipe sistemul mai poate muta fereastra o dată
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { self.restoreAnchor() }
     }
 
     func userResize(start: NSRect, dw: CGFloat, dh: CGFloat) {
@@ -630,7 +658,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc func resetPlacement() {
-        savedTopLeft = nil
+        savedTopLeft = nil; anchorTopLeft = nil
         width = 760; userMaxH = nil
         UserDefaults.standard.removeObject(forKey: "panelWidth")
         UserDefaults.standard.removeObject(forKey: "panelMaxH")
