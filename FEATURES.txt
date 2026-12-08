@@ -32,8 +32,11 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   Modelul scrie singur interogarea și răspunde cu surse [1] pe care dai click
 - Documente: doar manual, cu butonul + (⌘O) sau tras în fereastră; nu mai caută singur prin fișiere
   - indexare locală, automată, doar ce s-a schimbat; răspunsul arată fișierul și pagina
-- Text selectat: selectezi text în orice aplicație, apeși ⌥Space și apare atașat, cu butoane
-  Explică · Tradu · Rezumă · Corectează · Răspunde, numerotate: ⌥1…⌥9 le pornește direct
+- Text selectat + ⌥Space: se deschide un chat nou și selecția se trimite imediat
+  (o frază/întrebare scurtă = întrebare, cu internet Auto; un text lung = atașat și explicat).
+  Dacă ții ⌥Space apăsat, selecția rămâne atașată și dictezi ce vrei despre ea.
+  Se poate opri din meniul ✨ („…and ask it right away in a new chat”): atunci selecția doar se atașează,
+  cu butoane Explain · Translate · Summarize · Fix grammar · Reply, numerotate: ⌥1…⌥9 le pornește direct
   (prima dată: meniul ✨ → „Preia textul selectat”, apoi permiți Chat Rapid la Privacy › Accessibility)
 - Răspunsul înapoi în aplicație: „Înlocuiește în <aplicație>” / „Lipește în <aplicație>” sub răspuns
   sau ⌘↵: textul corectat/tradus intră direct în locul selecției (Mail, Notes, Word, browser…)
@@ -64,14 +67,16 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
     Scurtă  ~20–25 s  (9B 768 tokeni, 27B 512)
     Medie   ~1–1,5 min (9B 2560, 27B 1536)
     Lungă   ~3 min    (9B 6144, 27B 4096) — pentru matematică, cod, logică
-  gândirea apare pliată deasupra răspunsului, cu cronometru; barele de pe buton arată nivelul
-- Progres vizibil: pașii apar pe rând (internet: da ✓ · caut (6) ✓ · citesc 3/4…)
+  gândirea stă pliată (și cât gândește), doar cu cronometru; click pe ea ca s-o vezi; barele de pe buton arată nivelul
+- Progres vizibil: un singur rând cu pasul curent (Searching the web… · Reading pages 3 of 4…)
+- Buton Stop (pătrat, lângă stare) cât lucrează: oprește pe loc, în orice fază (căutare, pagini, Research, gândire, scris)
+- Limba răspunsului = limba în care scrii sau vorbești (din dictare se ia limba detectată de Whisper)
+- Interfața e în engleză
 - Lucrează și cu fereastra ascunsă: iconița din bara de sus arată 💬 cât scrie, iar la final
   primești o notificare macOS (click → redeschide fereastra)
 - „Refă cu 27B” sub un răspuns de la 9B: aceeași întrebare, cu aceleași surse, modelului mare
-- Răspuns formatat frumos: liste, tabele, cod cu buton „Copiază”, temă light/dark automată
+- Răspuns formatat frumos: liste, tabele, cod cu buton „Copy”, temă neagră
 - ⌘N conversație nouă; Esc ascunde (sau oprește răspunsul în curs, pe loc)
-- Pin: fereastra rămâne deschisă cât lucrezi în altă aplicație
 - Iconița ✨ din bara de sus (dreapta), ca la Docker: arată ce model e în memorie și câtă memorie e ocupată
   - Pornește modelul rapid (9B) / deștept (27B)
   - Oprește modelul (eliberează memoria imediat)

@@ -443,10 +443,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     var holdTimer: DispatchWorkItem?
     var holding = false, hideOnRelease = false, keyDown = false
+    var pendingAsk: (String, String)?     // selecția prinsă la ⌥Space: se trimite la eliberare (sau devine context la dictare)
 
     func hotPressed() {
         if keyDown { return }          // repetarea tastei
         keyDown = true
+        pendingAsk = nil
         if tabDown && Date().timeIntervalSince(tabAt) < 5 {   // Tab + ⌥ + Space
             spaceUsedForSnip = true
             snipToChat()
@@ -460,6 +462,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             self.holding = true
             self.hideOnRelease = false
             if !self.panel.isVisible || !self.panel.isKeyWindow { self.showPanel() }
+            if let p = self.pendingAsk { self.pendingAsk = nil; self.callJS("setContext", p.0, p.1) }
             self.callJS("voiceHold")
         }
         holdTimer = t
@@ -468,9 +471,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func hotReleased() {
         keyDown = false
-        if spaceUsedForSnip { spaceUsedForSnip = false; holdTimer?.cancel(); holdTimer = nil; return }
+        if spaceUsedForSnip { spaceUsedForSnip = false; pendingAsk = nil; holdTimer?.cancel(); holdTimer = nil; return }
         holdTimer?.cancel(); holdTimer = nil
         if holding { holding = false; callJS("voiceRelease"); return }
+        if let p = pendingAsk { pendingAsk = nil; callJS("autoAsk", p.0, p.1) }
         if hideOnRelease { hideOnRelease = false; hidePanel() }
     }
 
@@ -483,7 +487,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         captureSelection { [weak self] text, app in
             guard let self = self else { return }
             self.showPanel()
-            if let text = text { self.callJS(self.autoAsk ? "autoAsk" : "setContext", text, app ?? "") }
+            guard let text = text else { return }
+            if !self.autoAsk || self.holding { self.callJS("setContext", text, app ?? "") }
+            else if self.keyDown { self.pendingAsk = (text, app ?? "") }   // încă ții tasta: decide la eliberare
+            else { self.callJS("autoAsk", text, app ?? "") }
         }
     }
 
@@ -972,7 +979,7 @@ extension AppDelegate {
 
     // descarcă o pagină pentru modul „Internet profund” (textul îl extrage pagina, cu DOMParser)
     func fetchPage(_ s: String, done: @escaping ([String: Any]) -> Void) {
-        guard let u = URL(string: s), ["http", "https"].contains(u.scheme ?? "") else { done(["error": "URL invalid"]); return }
+        guard let u = URL(string: s), ["http", "https"].contains(u.scheme ?? "") else { done(["error": "invalid URL"]); return }
         var req = URLRequest(url: u)
         req.timeoutInterval = 8
         req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
@@ -992,7 +999,7 @@ extension AppDelegate {
                     }
                     let html = String(data: data, encoding: enc) ?? String(decoding: data, as: UTF8.self)
                     out[type.contains("html") || type.isEmpty ? "html" : "text"] = html
-                } else { out["error"] = "tip nesuportat: \(type)" }
+                } else { out["error"] = "unsupported type: \(type)" }
             } else {
                 out["error"] = err?.localizedDescription ?? "couldn't read the page"
             }
@@ -1125,7 +1132,7 @@ final class Voice: NSObject {
             guard r.record() else { reply(["error": "Can't start recording."]); return }
             recorder = r; file = u
             reply(["ok": true])
-        } catch { reply(["error": "Microfon: \(error.localizedDescription)"]) }
+        } catch { reply(["error": "Microphone: \(error.localizedDescription)"]) }
     }
 
     func cancel() { recorder?.stop(); recorder = nil }
@@ -1145,7 +1152,7 @@ final class Voice: NSObject {
             URLSession.shared.dataTask(with: req) { data, _, err in
                 var out: [String: Any] = ["error": err?.localizedDescription ?? "Transcription failed."]
                 if let d = data, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
-                    out = j["text"] != nil ? ["text": j["text"]!, "language": j["language"] ?? ""] : ["error": j["error"] ?? "eroare"]
+                    out = j["text"] != nil ? ["text": j["text"]!, "language": j["language"] ?? ""] : ["error": j["error"] ?? "Transcription failed."]
                 }
                 DispatchQueue.main.async { reply(out) }
             }.resume()
