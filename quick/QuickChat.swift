@@ -177,6 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             return it
         }
         askItem = add("Întreabă rapid  (⌥Space)", #selector(showPanel))
+        _ = add("Decupează din ecran în chat  (⌥⇧Space)", #selector(snipToChat))
         _ = add("Deschide chatul complet", #selector(openFullChat))
         m.addItem(.separator())
         item9 = add("Pornește modelul rapid (9B)", #selector(load9))
@@ -415,7 +416,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     // ⌥⇧Space: selecție de ecran (ca ⌘⇧4) → imaginea apare atașată în panou, gata de întrebat
     var snipKeyRef: EventHotKeyRef?
     var snipping = false
-    func snipToChat() {
+    @objc func snipToChat() {
         if snipping { return }
         snipping = true
         if !(panel.isVisible && panel.isKeyWindow),
