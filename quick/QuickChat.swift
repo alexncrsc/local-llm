@@ -387,6 +387,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         InstallEventHandler(GetApplicationEventTarget(), { _, event, userData in
             let me = Unmanaged<AppDelegate>.fromOpaque(userData!).takeUnretainedValue()
             let pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
+            var hk = EventHotKeyID()
+            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                              nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
+            if hk.id == 2 {      // ⌥⇧Space: decupează din ecran direct în chat
+                if pressed { DispatchQueue.main.async { me.snipToChat() } }
+                return noErr
+            }
             DispatchQueue.main.async { pressed ? me.hotPressed() : me.hotReleased() }
             return noErr
         }, 2, &specs, Unmanaged.passUnretained(self).toOpaque(), nil)
@@ -397,6 +404,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             hotKeyOK = false
             askItem.title = "Întreabă rapid  (⌥Space e folosit de altă aplicație)"
             NSLog("Chat Rapid: nu pot înregistra ⌥Space (\(status))")
+        }
+        let id2 = EventHotKeyID(signature: OSType(0x51434854), id: 2)
+        if RegisterEventHotKey(UInt32(kVK_Space), UInt32(optionKey | shiftKey), id2,
+                               GetApplicationEventTarget(), 0, &snipKeyRef) != noErr {
+            NSLog("Chat Rapid: nu pot înregistra ⌥⇧Space")
+        }
+    }
+
+    // ⌥⇧Space: selecție de ecran (ca ⌘⇧4) → imaginea apare atașată în panou, gata de întrebat
+    var snipKeyRef: EventHotKeyRef?
+    var snipping = false
+    func snipToChat() {
+        if snipping { return }
+        snipping = true
+        if !(panel.isVisible && panel.isKeyWindow),
+           let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() {
+            targetApp = front
+            callJS("setTarget", front.localizedName ?? "")
+        }
+        screenshot { [weak self] d in
+            guard let self = self else { return }
+            self.snipping = false
+            if let d = d { self.callJS("addImage", d) }
         }
     }
 
@@ -696,7 +726,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             if let s = body["url"] as? String, let u = URL(string: s) { NSWorkspace.shared.open(u) }
             replyHandler(true, nil)
         case "search":
-            search(body["q"] as? String ?? "") { replyHandler($0, nil) }
+            if body["cat"] as? String == "images" {
+                searchImages(body["q"] as? String ?? "") { replyHandler($0, nil) }
+            } else { search(body["q"] as? String ?? "") { replyHandler($0, nil) } }
         case "stream":
             streamer.start(id: body["id"] as? String ?? "", url: body["url"] as? String ?? "",
                            body: body["body"] as? String ?? "")
@@ -778,6 +810,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }.resume()
     }
 
+    // imagini prin SearXNG (categoria images): miniatură + imaginea mare + pagina sursă
+    func searchImages(_ q: String, done: @escaping ([[String: String]]) -> Void) {
+        var c = URLComponents(string: "http://127.0.0.1:8081/search")!
+        c.queryItems = [URLQueryItem(name: "q", value: q), URLQueryItem(name: "format", value: "json"),
+                        URLQueryItem(name: "categories", value: "images"), URLQueryItem(name: "safesearch", value: "1")]
+        var req = URLRequest(url: c.url!)
+        req.timeoutInterval = 10
+        URLSession.shared.dataTask(with: req) { data, _, _ in
+            var out: [[String: String]] = []
+            if let data = data,
+               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let results = json["results"] as? [[String: Any]] {
+                var seen = Set<String>()
+                for r in results {
+                    let img = r["img_src"] as? String ?? ""
+                    var thumb = r["thumbnail_src"] as? String ?? ""
+                    if thumb.hasPrefix("//") { thumb = "https:" + thumb }
+                    guard img.hasPrefix("http") || thumb.hasPrefix("http"), !seen.contains(img) else { continue }
+                    if img.lowercased().contains(".svg") && thumb.isEmpty { continue }
+                    seen.insert(img)
+                    out.append(["img": img, "thumb": thumb.hasPrefix("http") ? thumb : img,
+                                "url": r["url"] as? String ?? img, "title": r["title"] as? String ?? ""])
+                    if out.count == 8 { break }
+                }
+            }
+            DispatchQueue.main.async { done(out) }
+        }.resume()
+    }
+
     func startBackend() {
         if busyAction != nil || serverUp { return }
         setBusy("start")
@@ -831,7 +892,7 @@ extension AppDelegate {
 
     func screenshot(done: @escaping (String?) -> Void) {
         let path = NSTemporaryDirectory() + "chatrapid-\(UUID().uuidString).png"
-        let wasPinned = pinned
+        let wasPinned = pinned, wasVisible = panel.isVisible
         pinned = true                // să nu se închidă panoul cât facem captura
         panel.orderOut(nil)
         let p = Process()
@@ -841,8 +902,8 @@ extension AppDelegate {
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 self.pinned = wasPinned
-                self.showPanel()
                 let d = FileManager.default.contents(atPath: path)
+                if d != nil || wasVisible { self.showPanel() }
                 try? FileManager.default.removeItem(atPath: path)
                 done(d.map { "data:image/png;base64," + $0.base64EncodedString() })
             }

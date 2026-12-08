@@ -46,6 +46,8 @@ Instalare (o singură dată, pornește apoi singur la login):
   a venit textul. **⌘,** (sau ⚡) = acțiunile tale; bifa „↩ auto” le face să înlocuiască singure textul.
 - **Lucru în fundal**: poți ascunde fereastra; primești notificare când răspunsul e gata.
 - **Imagini**: ⌘V, trage în fereastră sau ⌘⇧S (captură de ecran); le citește modelul 27B.
+- **⌥⇧Space, de oriunde**: decupezi o zonă din ecran și apare direct în chat, atașată.
+- **Imagini în răspuns**: la „cum arată…”, „poze cu…”, „logo”, „hartă”, „cine e…” apar câteva imagini de pe internet deasupra răspunsului; click = mărește.
 - **Dictare**: ține apăsat **⌥Space**, vorbește, eliberează: întrebarea se trimite singură.
   (Ține ⌥ în fereastră sau 🎤 ca doar să scrii textul. Instalare pe Mac nou: `./install-quick.sh --voice`.)
 - **Istoric** (⌘Y): conversațiile se salvează singure; le cauți și le continui.
