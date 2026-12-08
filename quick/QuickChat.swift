@@ -369,12 +369,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func registerHotKey() {
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, userData in
+        // ⌥Space apăsat scurt = deschide/ascunde; ținut apăsat = dictare, iar la eliberare se trimite
+        var specs = [EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
+                     EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased))]
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, userData in
             let me = Unmanaged<AppDelegate>.fromOpaque(userData!).takeUnretainedValue()
-            DispatchQueue.main.async { me.toggle() }
+            let pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
+            DispatchQueue.main.async { pressed ? me.hotPressed() : me.hotReleased() }
             return noErr
-        }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
+        }, 2, &specs, Unmanaged.passUnretained(self).toOpaque(), nil)
         let id = EventHotKeyID(signature: OSType(0x51434854), id: 1)  // 'QCHT'
         let status = RegisterEventHotKey(UInt32(kVK_Space), UInt32(optionKey), id,
                                          GetApplicationEventTarget(), 0, &hotKeyRef)
@@ -386,6 +389,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     // MARK: fereastra
+
+    var holdTimer: DispatchWorkItem?
+    var holding = false, hideOnRelease = false, keyDown = false
+
+    func hotPressed() {
+        if keyDown { return }          // repetarea tastei
+        keyDown = true
+        holding = false
+        hideOnRelease = panel.isVisible && panel.isKeyWindow
+        if !hideOnRelease { toggle() }
+        let t = DispatchWorkItem { [weak self] in
+            guard let self = self, self.keyDown else { return }
+            self.holding = true
+            self.hideOnRelease = false
+            if !self.panel.isVisible || !self.panel.isKeyWindow { self.showPanel() }
+            self.callJS("voiceHold")
+        }
+        holdTimer = t
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: t)
+    }
+
+    func hotReleased() {
+        keyDown = false
+        holdTimer?.cancel(); holdTimer = nil
+        if holding { holding = false; callJS("voiceRelease"); return }
+        if hideOnRelease { hideOnRelease = false; hidePanel() }
+    }
 
     func toggle() {
         if panel.isVisible && panel.isKeyWindow { hidePanel(); return }

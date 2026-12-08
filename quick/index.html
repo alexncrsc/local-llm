@@ -157,7 +157,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
     <button class="tog" id="think" title="Raționează pas cu pas înainte de răspuns (⌘T)">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Gândire</button>
     <span class="spacer"></span>
-    <button class="icon" id="mic" title="Dictează: ține apăsat ⌥ (Option) sau click aici">
+    <button class="icon" id="mic" title="Dictează: ține apăsat ⌥Space oriunde (trimite singur), ⌥ în fereastră sau click aici">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button class="icon" id="shot" title="Arată-i modelului o zonă de ecran (⌘⇧S)">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -172,7 +172,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
   </div>
   <div id="hist" hidden><input id="hq" placeholder="Caută în conversațiile salvate…" spellcheck="false"><div id="hlist"></div></div>
   <div id="out"></div>
-  <div class="hint"><span><kbd>↵</kbd> trimite</span><span><kbd>⌘I</kbd> internet</span><span><kbd>⌘D</kbd> documente</span><span><kbd>⌘T</kbd> gândire</span><span><kbd>⌘Y</kbd> istoric</span><span><kbd>⌥</kbd> ține apăsat = dictare</span><span><kbd>⌘⇧V</kbd> clipboard</span><span><kbd>esc</kbd> ascunde</span></div>
+  <div class="hint"><span><kbd>↵</kbd> trimite</span><span><kbd>⌘I</kbd> internet</span><span><kbd>⌘D</kbd> documente</span><span><kbd>⌘T</kbd> gândire</span><span><kbd>⌘Y</kbd> istoric</span><span><kbd>⌥Space</kbd> ținut = vorbește și trimite</span><span><kbd>⌘⇧V</kbd> clipboard</span><span><kbd>esc</kbd> ascunde</span></div>
 </div>
 
 <script>
@@ -253,7 +253,8 @@ function flash(msg) {
 function paintStatus() {
   const dot = $("dot"), st = $("stat"), s = statuses[state.model];
   dot.className = "dot";
-  if (rec) { dot.classList.add("busy"); st.textContent = altHold ? "ascult… eliberează ⌥ când termini" : "ascult… click pe 🎤 când termini"; return; }
+  if (rec) { dot.classList.add("busy"); st.textContent = pttHold ? "ascult… eliberează ⌥Space ca să trimit" : altHold ? "ascult… eliberează ⌥ când termini" : "ascult… click pe 🎤 când termini"; return; }
+  if (pttHold) { dot.classList.add("busy"); st.textContent = "pornesc microfonul…"; return; }
   if (transcribing) { dot.classList.add("busy"); st.textContent = "transcriu…"; return; }
   if (flashMsg) { st.textContent = flashMsg; return; }
   if (serverUp === false) { dot.classList.add("busy"); st.textContent = "pornesc serverul…"; return; }
@@ -398,7 +399,20 @@ document.addEventListener("drop", async e => {
 });
 
 /* ---------- dictare (Whisper local) ---------- */
-let rec = false, transcribing = false, altTimer = null, altHold = false;
+let rec = false, transcribing = false, altTimer = null, altHold = false, pttHold = false;
+// ⌥Space ținut apăsat (oriunde în macOS): ascultă cât ții, la eliberare transcrie și trimite singur
+window.voiceHold = async () => {
+  if (rec || transcribing || busy) return;
+  pttHold = true; paintStatus();
+  const ok = await micStart();
+  if (!ok) { pttHold = false; paintStatus(); }
+  else if (!pttHold) micStop(true);        // tastele au fost eliberate între timp
+};
+window.voiceRelease = () => {
+  if (!pttHold) return;
+  pttHold = false;
+  if (rec) micStop(true); else paintStatus();
+};
 function paintMic() {
   $("mic").classList.toggle("rec", rec);
   $("mic").classList.toggle("wait", transcribing);
@@ -410,15 +424,16 @@ async function micStart() {
   if (!r || r.error) { flash(r?.error || "Dictarea nu e disponibilă"); return false; }
   rec = true; paintMic(); return true;
 }
-async function micStop() {
+async function micStop(autoSend = false) {
   if (!rec) return;
   rec = false; transcribing = true; paintMic();
   const r = await native("micStop");
   transcribing = false; paintMic();
   if (r?.error) flash(r.error);
-  else if (r?.text) insertText(r.text);
+  else if (r?.text) { insertText(r.text); if (autoSend) send(); }
+  else if (autoSend) flash("N-am auzit nimic");
 }
-function micCancel() { if (rec) { rec = false; altHold = false; native("micCancel"); paintMic(); } }
+function micCancel() { pttHold = false; if (rec) { rec = false; altHold = false; native("micCancel"); paintMic(); } }
 function insertText(t) {
   const s = q.selectionStart, e = q.selectionEnd, before = q.value.slice(0, s), after = q.value.slice(e);
   const sep = before && !/\s$/.test(before) ? " " : "";
@@ -433,7 +448,7 @@ function grow() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHei
 document.addEventListener("keydown", e => {
   // ține apăsat ⌥ singur ≥ 0,35 s = dictare; orice altă tastă anulează (⌥ se folosește și pentru diacritice)
   if (e.key === "Alt") {
-    if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.shiftKey && !rec && !altTimer) {
+    if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.shiftKey && !rec && !altTimer && !pttHold) {
       altTimer = setTimeout(async () => {
         altTimer = null; altHold = true; paintStatus();
         const ok = await micStart();
@@ -443,7 +458,7 @@ document.addEventListener("keydown", e => {
     return;
   }
   if (altTimer) { clearTimeout(altTimer); altTimer = null; }
-  if (altHold && rec) { micCancel(); }
+  if (altHold && rec && !pttHold) { micCancel(); }
   const k = e.key.toLowerCase();
   if (e.key === "Escape") {
     e.preventDefault();

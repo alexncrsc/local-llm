@@ -42,7 +42,8 @@ Instalare (o singură dată, pornește apoi singur la login):
 - **Text selectat**: selectezi text oriunde, apeși ⌥Space → Explică / Tradu / Rezumă / Corectează.
   Prima dată: meniul ✨ → „Preia textul selectat” și permiți Chat Rapid la Privacy › Accessibility.
 - **Imagini**: ⌘V, trage în fereastră sau ⌘⇧S (captură de ecran); le citește modelul 27B.
-- **Dictare**: `./install-quick.sh --voice` o dată, apoi ține apăsat ⌥ (sau 🎤) și vorbește.
+- **Dictare**: ține apăsat **⌥Space**, vorbește, eliberează: întrebarea se trimite singură.
+  (Ține ⌥ în fereastră sau 🎤 ca doar să scrii textul. Instalare pe Mac nou: `./install-quick.sh --voice`.)
 - **Istoric** (⌘Y): conversațiile se salvează singure; le cauți și le continui.
 - După ce modifici `quick/`, rulează din nou `./install-quick.sh`. Dezinstalare: `./install-quick.sh --remove`.
 

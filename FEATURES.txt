@@ -33,7 +33,9 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
 - Imagini: lipești (⌘V), tragi în fereastră sau ⌘⇧S / butonul de captură pentru o zonă de ecran;
   merg automat pe 27B (singurul care vede imagini): Descrie · Extrage textul · Explică
 - Fișiere trase în fereastră: PDF / text / Markdown devin context pentru întrebare
-- Dictare (ține apăsat ⌥ sau butonul 🎤): Whisper local, română și engleză, ~1 s pe frază
+- Dictare: ȚINE APĂSAT ⌥Space oriunde în macOS, vorbește, eliberează → se transcrie și se trimite singur
+  (cu Internet/Documente pornite, caută automat). În fereastră: ține ⌥ sau 🎤 ca doar să scrii textul.
+  Whisper local, română și engleză, ~1 s pe frază
   - instalare o singură dată: ./install-quick.sh --voice (~1.6 GB); memoria se eliberează după 5 min
 - Istoric (⌘Y): conversațiile se salvează singure (ultimele 150), cu căutare; click = continui
 - Buton Gândire (⌘T): raționează înainte, gândirea apare pliată deasupra răspunsului
