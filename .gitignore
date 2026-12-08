@@ -1,0 +1,14 @@
+.venv/
+.env
+.env.save
+.env.*
+!.env.example
+models/*.gguf
+models/*.part
+reports/*.md
+runtime/
+logs/
+searxng/settings.yml
+searxng/limiter.toml
+__pycache__/
+.DS_Store

@@ -1,0 +1,49 @@
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: local-deep-research-searxng
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - ./searxng:/etc/searxng:rw
+
+  # Chat interface: http://localhost:3000
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:8080"
+    environment:
+      - OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1
+      - OPENAI_API_KEY=local
+      - ENABLE_OLLAMA_API=false
+      - WEBUI_AUTH=false
+      - ANONYMIZED_TELEMETRY=false
+      - DO_NOT_TRACK=true
+      - SCARF_NO_ANALYTICS=true
+      - OFFLINE_MODE=true
+      - HF_HUB_OFFLINE=1
+      - RAG_EMBEDDING_MODEL_AUTO_UPDATE=false
+      # documente încărcate: trimise întregi modelului (fără model de embedding)
+      - BYPASS_EMBEDDING_AND_RETRIEVAL=true
+      # căutare pe internet prin SearXNG-ul local
+      - ENABLE_WEB_SEARCH=true
+      - WEB_SEARCH_ENGINE=searxng
+      - SEARXNG_QUERY_URL=http://host.docker.internal:8081/search?q=<query>
+      - WEB_SEARCH_RESULT_COUNT=8
+      - BYPASS_WEB_SEARCH_WEB_LOADER=true
+      - BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL=true
+      # fără generări în fundal care încetinesc modelul
+      - ENABLE_TAGS_GENERATION=false
+      - ENABLE_FOLLOW_UP_GENERATION=false
+      - ENABLE_AUTOCOMPLETE_GENERATION=false
+      - ENABLE_VERSION_UPDATE_CHECK=false
+      - DEFAULT_MODELS=asistent
+      - DEFAULT_LOCALE=ro-RO
+    volumes:
+      - open-webui-data:/app/backend/data
+
+volumes:
+  open-webui-data:
