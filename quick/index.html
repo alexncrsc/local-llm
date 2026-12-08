@@ -63,6 +63,7 @@ kbd { font: 500 10.5px -apple-system, sans-serif; color: var(--muted); backgroun
 .turn { padding-top: 14px; }
 .mdimg { display: block; max-width: 100%; max-height: 280px; border-radius: 8px; margin: 6px 0; }
 .gal { display: flex; gap: 6px; overflow-x: auto; margin: 8px 0 2px; padding-bottom: 2px; }
+.gal.grid { flex-wrap: wrap; overflow: visible; }
 .gal img { height: 104px; max-width: 180px; flex: none; object-fit: cover; border-radius: 8px; cursor: zoom-in;
   background: var(--accent-soft); border: 0.5px solid var(--line); }
 #lb { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.72); display: flex; flex-direction: column;
@@ -186,7 +187,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
       <button data-m="qwen-9b" title="Model mic: rapid, ~9 GB">Rapid · 9B</button>
       <button data-m="qwen-27b" title="Model mare: mai deștept, vede imagini, ~16 GB">Deștept · 27B</button>
     </div>
-    <button class="tog" id="web" title="Internet (⌘I): Auto (caută doar când e nevoie) → Oprit → Rapid → Profund (pagini întregi) → Research (cercetare în mai mulți pași, raport)">
+    <button class="tog" id="web" title="Internet (⌘I): Auto (caută doar când e nevoie) → Oprit → Rapid → Profund (pagini întregi) → Research (cercetare în mai mulți pași, raport) → Doar poze (numai imagini, fără text)">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span id="webl">Internet</span></button>
     <button class="tog" id="docs" title="Caută în documentele tale (⌘D)">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>Documente</button>
@@ -231,7 +232,7 @@ state.think = state.think === true ? 2 : +state.think || 0;   // înainte era po
 let turns = [], convId = null, busy = false, ctrl = null, pinned = false, statuses = {}, conv = 0;
 let target = "";                                          // aplicația din față la ⌥Space (acolo se pune răspunsul)
 const ctx = { text: "", from: "", images: [] };          // context atașat următoarei întrebări
-const hist = (ts = turns) => ts.flatMap(t => [{ role: "user", content: t.content }, { role: "assistant", content: t.answer }]);
+const hist = (ts = turns) => ts.filter(t => !t.photos).flatMap(t => [{ role: "user", content: t.content }, { role: "assistant", content: t.answer }]);
 const textOf = c => typeof c === "string" ? c : c.filter(p => p.type === "text").map(p => p.text).join("\n");
 const sizeOf = c => typeof c === "string" ? c.length : c.reduce((n, p) => n + (p.type === "text" ? p.text.length : 3000), 0);
 
@@ -240,7 +241,7 @@ function save() { localStorage.setItem("qc", JSON.stringify(state)); }
 function paint() {
   document.querySelectorAll("#model button").forEach(b => b.classList.toggle("on", b.dataset.m === state.model));
   $("web").classList.toggle("on", state.web !== 0);
-  $("webl").textContent = { "-1": "Internet · auto", 0: "Internet", 1: "Internet · rapid", 2: "Internet · profund", 3: "Research" }[state.web] || "Internet";
+  $("webl").textContent = { "-1": "Internet · auto", 0: "Internet", 1: "Internet · rapid", 2: "Internet · profund", 3: "Research", 4: "Doar poze" }[state.web] || "Internet";
   $("docs").classList.toggle("on", state.docs);
   $("think").classList.toggle("on", state.think > 0);
   // nivelul ca 3 bare (ca semnalul): ține butonul la fel de lat ca înainte
@@ -258,10 +259,11 @@ document.querySelectorAll("#model button").forEach(b => b.onclick = () => {
 // apelat din meniul de sus când alegi un model acolo
 window.setModel = m => { state.model = m; save(); paint(); refresh(); };
 $("web").onclick = () => {
-  state.web = state.web >= 3 ? -1 : state.web + 1; save(); paint(); q.focus();
+  state.web = state.web >= 4 ? -1 : state.web + 1; save(); paint(); q.focus();
   flash({ "-1": "Auto: caută pe internet doar când întrebarea cere informații actuale", 0: "Internet oprit",
           1: "Internet rapid: fragmente din rezultate", 2: "Internet profund: citește paginile întregi (mai lent, mai precis)",
-          3: "Research: cercetare în mai mulți pași, raport cu surse (1–3 minute)" }[state.web]);
+          3: "Research: cercetare în mai mulți pași, raport cu surse (1–3 minute)",
+          4: "Doar poze: scrii ce vrei să vezi, primești doar imagini, fără text" }[state.web]);
 };
 $("docs").onclick = async () => {
   state.docs = !state.docs; save(); paint(); q.focus();
@@ -760,9 +762,10 @@ function paintMeta(turn, t) {
   const m = turn.querySelector(".meta");
   m.hidden = false;
   m.innerHTML = `<span>${esc(t.meta || "")}</span><span class="sep"></span>` +
-    (k >= 0 ? `<button data-ins="${k}"${t.sel && t.action ? ' class="primary"' : ""} title="⌘↵ pentru ultimul răspuns"${target ? "" : " hidden"}>${esc(insLabel(t))}</button>` : "") +
-    `<button data-c>Copiază</button>` +
-    (last && t.model === "qwen-9b" ? `<button data-redo title="Pune aceeași întrebare (cu aceleași surse) modelului mare">Refă cu 27B</button>` : "");
+    (k >= 0 && !t.photos ? `<button data-ins="${k}"${t.sel && t.action ? ' class="primary"' : ""} title="⌘↵ pentru ultimul răspuns"${target ? "" : " hidden"}>${esc(insLabel(t))}</button>` : "") +
+    (t.photos ? "" : `<button data-c>Copiază</button>`) +
+    (last && t.model === "qwen-9b" && !t.photos ? `<button data-redo title="Pune aceeași întrebare (cu aceleași surse) modelului mare">Refă cu 27B</button>` : "");
+  if (t.photos) return;
   m.querySelector("[data-c]").onclick = e => { copy(t.answer); e.target.textContent = "Copiat ✓"; };
   m.querySelector("[data-ins]")?.addEventListener("click", () => insertAnswer(t));
   m.querySelector("[data-redo]")?.addEventListener("click", () => redo(t));
@@ -1122,6 +1125,9 @@ function paintSources(turn, src, notes = []) {
 const RE_IMG = reW("cum arat[ăa]|arat[ăa]-mi|poz[ăae]|poza|poze(le)?|imagin(e|i|ea|ile)|fotografi(e|i|a|ile)|foto|logo(ul)?|steag(ul)?|drapel(ul)?|hart[ăa]|diagram[ăa]|schem[ăa]|" +
   "show me|pictures?|photos?|images?|map|what does .+ look like");
 const RE_WHO = /^\s*(cine|who) (e|este|a fost|era|is|was)\b(?! (cel|cea|primul|prima|ultimul|campion))/iu;
+// cerere doar de poze („poze cu tigri”, „arată-mi imagini cu Parisul”) → doar galeria, fără text
+const RE_PICS = /^\s*((arat[ăa]|trimite|d[ăa]|g[ăa]se[sș]te|caut[ăa])-?mi|vreau|show me|caut[ăa])?\s*(o |un |niște |ni[sș]te |c[âa]teva |some )?(poz[ăae]|poza|poze(le)?|imagin(e|i|ea|ile)|fotografi(e|i|a|ile)|pictures?|photos?|images?)\s+(cu|of|de la|din|de)\s/iu;
+const picsOnly = t => RE_PICS.test(t) && t.trim().split(/\s+/).length <= 9 && !/(^|\s)(și|si|and|dar|plus)\s+(spune|zi|explic|descrie|povest|tell|explain)/iu.test(t) && !/\?\s*$/.test(t);
 function imgQuery(t) {
   return t.replace(/[?!.]+$/g, "")
     .replace(reW("arat[ăa]-mi|show me|trimite-mi|da-mi|dă-mi|vreau|o|un|caut[ăa]|g[ăa]se[sș]te|niște|ni[sș]te|c[âa]teva|te rog|please", "giu"), " ")
@@ -1129,9 +1135,10 @@ function imgQuery(t) {
     .replace(/^\s*(cum arat[ăa]|cine (e|este|a fost)|who (is|was)|what does)\s*/iu, "")
     .replace(/\s+/g, " ").trim().slice(0, 120);
 }
-function paintGallery(turn, imgs) {
+function paintGallery(turn, imgs, grid) {
   const g = turn.querySelector(".gal");
   if (!g) return;
+  g.classList.toggle("grid", !!grid);
   imgs = imgs || [];
   g.innerHTML = imgs.map((m, k) =>
     `<img loading="lazy" data-k="${k}" src="${esc(m.thumb || m.img)}" title="${esc(m.title || "")}" referrerpolicy="no-referrer">`).join("");
@@ -1156,7 +1163,7 @@ $("lb").onclick = () => { $("lb").hidden = true; };
 function paintDone(turn, t) {
   const el = n => turn.querySelector(n);
   paintSources(turn, t.src || []);
-  paintGallery(turn, t.imgs || []);
+  paintGallery(turn, t.imgs || [], !!t.photos);
   if (t.reasoning) {
     el(".think").hidden = false; el(".tbody").textContent = t.reasoning;
     if (t.thinkSecs) el(".think summary").textContent = `Gândire · ${t.thinkSecs} s`;
@@ -1226,6 +1233,22 @@ async function sendInner(action, label, opts) {
   // imagini: căutare separată, în paralel cu restul, doar pentru întrebări scrise de tine (nu acțiuni/context)
   const wantImg = !action && !cText && !imgParts.length && !!question &&
     (redoOf ? !!redoOf.imgs?.length : RE_IMG.test(question) || RE_WHO.test(question));
+  // doar poze: modul „Doar poze” sau o cerere scurtă de tipul „poze cu …” → galerie, fără model
+  if (!action && !redoOf && !cText && !imgParts.length && question && (webMode === 4 || picsOnly(question))) {
+    const pq = imgQuery(question) || question, tp0 = performance.now();
+    setStep("img", `Caut poze: „${pq}”…`);
+    const list = (await native("search", { q: pq, cat: "images", n: 16 }).catch(() => null)) || [];
+    if (signal.aborted || myConv !== conv) return bail();
+    setState(null);
+    const t = { ask, title: "🖼 " + ask, ctxLabel: "", content: question, photos: pq, model, src: [], imgs: list, action: false, sel: false,
+                answer: list.length ? "" : `_Nu am găsit poze pentru „${pq}”._`,
+                meta: `doar poze · ${list.length} imagini · ${((performance.now() - tp0) / 1000).toFixed(1)} s · click pe o poză s-o mărești` };
+    turns.push(t); persist();
+    paintDone(turn, t); fit();
+    busy = false; ctrl = null; q.focus();
+    return;
+  }
+  if (webMode === 4) webMode = 0;
   const imgP = redoOf ? Promise.resolve(redoOf.imgs || []) : !wantImg ? Promise.resolve([])
     : native("search", { q: imgQuery(question) || question, cat: "images" }).catch(() => [])
         .then(list => { list = (list || []).slice(0, 8); if (!signal.aborted && myConv === conv) paintGallery(turn, list); return list; });

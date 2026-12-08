@@ -660,6 +660,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if pinned { return }
         // Dacă focusul s-a pierdut printr-un swipe pe alt desktop, panoul rămâne pe desktopul lui
         // (îl găsești acolo când revii). Dacă ai dat click în altă aplicație pe același desktop, se ascunde.
+        // Click în afara panoului (buton de mouse apăsat acum) → dispare instant; swipe-ul nu apasă butoane.
+        if NSEvent.pressedMouseButtons != 0 && panel.isOnActiveSpace { panel.orderOut(nil); return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
             guard self.panel.isVisible, !self.panel.isKeyWindow, self.panel.isOnActiveSpace else { return }
             self.panel.orderOut(nil)
@@ -755,7 +757,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             replyHandler(true, nil)
         case "search":
             if body["cat"] as? String == "images" {
-                searchImages(body["q"] as? String ?? "") { replyHandler($0, nil) }
+                searchImages(body["q"] as? String ?? "", max: body["n"] as? Int ?? 8) { replyHandler($0, nil) }
             } else { search(body["q"] as? String ?? "") { replyHandler($0, nil) } }
         case "stream":
             streamer.start(id: body["id"] as? String ?? "", url: body["url"] as? String ?? "",
@@ -839,7 +841,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     // imagini prin SearXNG (categoria images): miniatură + imaginea mare + pagina sursă
-    func searchImages(_ q: String, done: @escaping ([[String: String]]) -> Void) {
+    func searchImages(_ q: String, max: Int = 8, done: @escaping ([[String: String]]) -> Void) {
         var c = URLComponents(string: "http://127.0.0.1:8081/search")!
         c.queryItems = [URLQueryItem(name: "q", value: q), URLQueryItem(name: "format", value: "json"),
                         URLQueryItem(name: "categories", value: "images"), URLQueryItem(name: "safesearch", value: "1")]
@@ -860,7 +862,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                     seen.insert(img)
                     out.append(["img": img, "thumb": thumb.hasPrefix("http") ? thumb : img,
                                 "url": r["url"] as? String ?? img, "title": r["title"] as? String ?? ""])
-                    if out.count == 8 { break }
+                    if out.count >= max { break }
                 }
             }
             DispatchQueue.main.async { done(out) }
