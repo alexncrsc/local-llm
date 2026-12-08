@@ -137,19 +137,22 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 .meta .sep { flex: 1; }
 .act .n { font-size: 10px; color: var(--muted); margin-right: 4px; }
 /* editorul de acțiuni */
-#acts { border-top: 1px solid var(--line); padding: 10px 14px 14px; }
-#acts .alist { max-height: 400px; overflow-y: auto; }
-#acts .ahead { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); margin: 0 4px 8px; }
-#acts .ahead > span:last-child { white-space: nowrap; flex: none; }
-#acts .arow { display: grid; grid-template-columns: 22px 150px 1fr auto; gap: 8px; align-items: start; padding: 6px 4px; border-radius: 8px; }
-#acts .arow:hover { background: var(--faint); }
-#acts .arow .n { font-size: 11px; color: var(--muted); padding-top: 6px; text-align: right; }
-#acts input[type=text], #acts textarea { border: 0; outline: 0; background: var(--chip); color: var(--fg); border-radius: 7px; padding: 5px 8px; font: 12.5px -apple-system, sans-serif; width: 100%; }
-#acts textarea { resize: none; min-height: 28px; line-height: 1.4; display: block; }
-#acts .ops { display: flex; gap: 2px; align-items: center; padding-top: 3px; }
-#acts .ops button, #acts .ahead button { border: 0; background: transparent; color: var(--muted); font: 500 12px -apple-system, sans-serif; padding: 2px 5px; border-radius: 5px; }
-#acts .ops button:hover, #acts .ahead button:hover { color: var(--accent); }
-#acts label { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 3px; white-space: nowrap; margin-right: 4px; }
+:is(#acts,#memp) { border-top: 1px solid var(--line); padding: 10px 14px 14px; }
+:is(#acts,#memp) .alist { max-height: 400px; overflow-y: auto; }
+:is(#acts,#memp) .ahead { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); margin: 0 4px 8px; }
+:is(#acts,#memp) .ahead > span:last-child { white-space: nowrap; flex: none; }
+:is(#acts,#memp) .arow { display: grid; grid-template-columns: 22px 150px 1fr auto; gap: 8px; align-items: start; padding: 6px 4px; border-radius: 8px; }
+:is(#acts,#memp) .arow:hover { background: var(--faint); }
+:is(#acts,#memp) .arow .n { font-size: 11px; color: var(--muted); padding-top: 6px; text-align: right; }
+:is(#acts,#memp) input[type=text], :is(#acts,#memp) textarea { border: 0; outline: 0; background: var(--chip); color: var(--fg); border-radius: 7px; padding: 5px 8px; font: 12.5px -apple-system, sans-serif; width: 100%; }
+:is(#acts,#memp) textarea { resize: none; min-height: 28px; line-height: 1.4; display: block; }
+:is(#acts,#memp) .ops { display: flex; gap: 2px; align-items: center; padding-top: 3px; }
+:is(#acts,#memp) .ops button, :is(#acts,#memp) .ahead button { border: 0; background: transparent; color: var(--muted); font: 500 12px -apple-system, sans-serif; padding: 2px 5px; border-radius: 5px; }
+:is(#acts,#memp) .ops button:hover, :is(#acts,#memp) .ahead button:hover { color: var(--accent); }
+#memp .arow { grid-template-columns: 1fr auto; }
+#memp .ahead label { display: inline-flex; vertical-align: middle; }
+#memp .mempty { font-size: 12.5px; color: var(--muted); padding: 10px 4px; }
+:is(#acts,#memp) label { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 3px; white-space: nowrap; margin-right: 4px; }
 .err { color: #ff453a; font-size: 13px; }
 #app { position: relative; }
 #app::before { content: ""; position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line); }
@@ -206,6 +209,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
     <span class="spacer"></span>
     <button class="icon" id="mic" title="Dictate: hold ⌥Space anywhere (sends on release), hold ⌥ in the window, or click here"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button class="icon" id="actb" title="Your actions (⌘,): buttons for selected text"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button>
+    <button class="icon" id="memb" title="Memory (⌘M): what I know about you"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3h11v18l-5.5-4-5.5 4z"/></svg></button>
     <button class="icon" id="histb" title="Chat history (⌘Y)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button>
     <button class="icon" id="attach" title="Add images or documents (PDF, Word, text…) · ⌘O; you can also drag them into the window"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     <button class="icon" id="keysb" title="Keyboard shortcuts (⌘/)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h1M10.5 10h1M14.5 10h1M18 10h-.5M7 14h10"/></svg></button>
@@ -213,8 +217,9 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
   <div id="thinkbar" hidden></div>
   <div id="hist" hidden><input id="hq" placeholder="Search saved chats…" spellcheck="false"><div id="hlist"></div></div>
   <div id="acts" hidden></div>
+  <div id="memp" hidden></div>
   <div id="out"></div>
-  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘1 / ⌘2</kbd><span>model 9B / 27B</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
+  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘1 / ⌘2</kbd><span>model 9B / 27B</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
   <div id="tip" hidden></div>
 </div>
 
@@ -234,7 +239,7 @@ state.think = state.think === true ? 2 : +state.think || 0;   // înainte era po
 let turns = [], convId = null, busy = false, ctrl = null, pinned = false, statuses = {}, conv = 0;
 let target = "";                                          // aplicația din față la ⌥Space (acolo se pune răspunsul)
 const ctx = { text: "", from: "", images: [] };          // context atașat următoarei întrebări
-const hist = (ts = turns) => ts.filter(t => !t.photos).flatMap(t => [{ role: "user", content: t.content }, { role: "assistant", content: t.answer }]);
+const hist = (ts = turns) => ts.filter(t => !t.photos && !t.memo).flatMap(t => [{ role: "user", content: t.content }, { role: "assistant", content: t.answer }]);
 const textOf = c => typeof c === "string" ? c : c.filter(p => p.type === "text").map(p => p.text).join("\n");
 const sizeOf = c => typeof c === "string" ? c.length : c.reduce((n, p) => n + (p.type === "text" ? p.text.length : 3000), 0);
 
@@ -298,7 +303,7 @@ document.querySelectorAll(".controls button, #newc, #stopb").forEach(b => {
 let keysOpen = false;
 function toggleKeys(on = !keysOpen) {
   keysOpen = on;
-  if (on) { if (histOpen) closeHist(); if (actsOpen) closeActs(); }
+  if (on) { if (histOpen) closeHist(); if (actsOpen) closeActs(); if (memOpen) closeMem(); }
   $("keys").hidden = !on; out.hidden = on;
   $("keysb").classList.toggle("on", on);
   fit(); q.focus();
@@ -333,6 +338,7 @@ $("think").onclick = () => {
 $("newc").onclick = () => { reset(); q.focus(); };
 $("histb").onclick = () => histOpen ? closeHist() : openHist();
 $("actb").onclick = () => actsOpen ? closeActs() : openActs();
+$("memb").onclick = () => memOpen ? closeMem() : openMem();
 $("attach").onclick = async () => {
   const files = (await native("pickFiles")) || [];
   const texts = [];
@@ -638,6 +644,7 @@ document.addEventListener("keydown", e => {
     else if (keysOpen) toggleKeys(false);
     else if (!$("thinkbar").hidden) { $("thinkbar").hidden = true; fit(); }
     else if (actsOpen) closeActs();
+    else if (memOpen) closeMem();
     else if (histOpen) closeHist();
     else if (busy && ctrl) ctrl.abort();
     else native("hide");
@@ -647,8 +654,9 @@ document.addEventListener("keydown", e => {
   }
   else if (e.key === "Enter" && histOpen && document.activeElement === $("hq")) { e.preventDefault(); if (shown[histSel]) loadConv(shown[histSel].id); }
   else if (e.key === "Enter" && e.metaKey) { e.preventDefault(); if (!busy) insertAnswer(turns[turns.length - 1]); }
-  else if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code) && !actsOpen && !histOpen) { e.preventDefault(); if (!busy) runAction(+e.code.slice(5) - 1); }
+  else if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code) && !actsOpen && !memOpen && !histOpen) { e.preventDefault(); if (!busy) runAction(+e.code.slice(5) - 1); }
   else if (e.metaKey && e.key === ",") { e.preventDefault(); $("actb").click(); }
+  else if (e.metaKey && !e.shiftKey && k === "m") { e.preventDefault(); $("memb").click(); }
   else if (e.key === "Enter" && !e.shiftKey && !e.isComposing && document.activeElement === q) { e.preventDefault(); send(); }
   else if (e.metaKey && e.shiftKey && k === "v") { e.preventDefault(); fromClipboard(); }
   else if (e.metaKey && e.shiftKey && k === "s") { e.preventDefault(); screenshot(); }
@@ -697,6 +705,7 @@ let histOpen = false, histItems = [], histSel = 0, shown = [];
 async function openHist() {
   if (keysOpen) toggleKeys(false);
   if (actsOpen) closeActs();
+  if (memOpen) closeMem();
   histOpen = true; histSel = 0;
   $("hist").hidden = false; out.hidden = true; $("hq").value = "";
   histItems = (await native("histList")) || [];
@@ -757,11 +766,107 @@ function persist() {
   });
 }
 
+/* ---------- memoria personală (⌘M) ---------- */
+// fapte pe care userul a cerut să fie ținute minte; intră în promptul de sistem (nu și la acțiunile pe text)
+let MEM = (() => {
+  try { const a = JSON.parse(localStorage.getItem("qcMemory")); if (Array.isArray(a)) return a.filter(m => m && typeof m.t === "string"); } catch {}
+  return [];
+})();
+const saveMem = () => { MEM = MEM.slice(-60); localStorage.setItem("qcMemory", JSON.stringify(MEM)); };
+// preferințele (stil, lungime, limbă) intră mereu; celelalte fapte doar când cererea e personală
+// (eu/meu/-mi/my/me…) sau are cuvinte comune cu faptul — altfel 9B le pomenește și unde n-au ce căuta
+const RE_PREF = /(?<![\p{L}\d])(prefer\p{L}*|vreau|(îmi|imi|nu-mi) place|like|always|mereu|întotdeauna|intotdeauna|niciodată|niciodata|never|răspuns\p{L}*|raspuns\p{L}*|answers?|replies|ton|tonul|tone|stil\p{L}*|style|scurt\p{L}*|short\p{L}*|concis\p{L}*|detaliat\p{L}*|limba|limbă|language|emoji\p{L}*|format\p{L}*)(?![\p{L}\d])/iu;
+const RE_ME = /(?<![\p{L}\d'])(eu|meu|mea|mei|mele|mie|mi|mă|ma|my|me|mine|myself|i|i'm|i've|i'd|im)(?![\p{L}\d'])|-mi(?!\p{L})|-mă(?!\p{L})|(?<!\p{L})mi-|(?<!\p{L})m-/iu;
+const MEM_STOP = new Set("the and for with that this are was you your have from what how not but can will about into sunt este care din pentru prin cum unde cand mai foarte doar acest aceasta ceva sau iar dar fie".split(" "));
+function memBlock(about = "") {
+  if (state.memOff) return "";
+  const personal = RE_ME.test(about), qw = memWords(about);
+  const lines = [];
+  let n = 0;
+  for (const m of MEM.slice().reverse()) {        // cele mai noi au prioritate dacă sunt prea multe
+    const t = m.t.trim();
+    if (!t) continue;
+    let rel = personal || RE_PREF.test(t);
+    if (!rel) for (const w of memWords(t)) if (!MEM_STOP.has(w) && qw.has(w)) { rel = true; break; }
+    if (!rel) continue;
+    if (n + t.length > 3000) break;
+    lines.unshift("- " + t); n += t.length;
+  }
+  return lines.length ? "\n\nBACKGROUND ABOUT THE USER (saved at their request, written by them in first person):\n" + lines.join("\n") +
+    "\nUse these facts silently and only when the request needs them (e.g. their city for the weather, their name for a signature, " +
+    "their preferences for style and length). For any other request, act as if you did not know them: never mention, hint at, " +
+    "joke about or comment on them." : "";
+}
+// „ține minte că…” / „remember that…” → salvat direct, fără model; „uită…” / „forget…” → scos
+const RE_REMEMBER = /^\s*(?:te rog,?\s+|please,?\s+)?(?:ține minte|tine minte|reține|retine|memorează|memoreaza|nu uita|remember|don'?t forget|save to memory|salvează în memorie|salveaza in memorie)\s*(?:că|ca|that)?[\s:,]+([\s\S]{3,})$/iu;
+const RE_FORGET = /^\s*(?:te rog,?\s+|please,?\s+)?(?:uită(?!-)|uita(?!-)|forget)\s+(?:că\s+|ca\s+|that\s+|about\s+|de\s+)?([\s\S]{3,})$/iu;
+const memWords = t => new Set(t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").match(/[a-z0-9]{3,}/g) || []);
+function memCommand(text) {
+  let m = text.match(RE_REMEMBER);
+  if (m && !/\?\s*$/.test(text)) {
+    let f = m[1].trim().replace(/\s+/g, " ").slice(0, 300);
+    f = f.charAt(0).toUpperCase() + f.slice(1);
+    MEM.push({ t: f, at: Date.now() }); saveMem();
+    return `Saved to memory: “${f}”`;
+  }
+  m = text.match(RE_FORGET);
+  if (m && MEM.length) {
+    const want = memWords(m[1]);
+    let best = -1, score = 0;
+    MEM.forEach((x, k) => { const w = memWords(x.t); let n = 0; want.forEach(v => { if (w.has(v)) n++; }); if (n > score) { score = n; best = k; } });
+    if (best >= 0) { const [x] = MEM.splice(best, 1); saveMem(); return `Removed from memory: “${x.t}”`; }
+  }
+  return null;   // nu e o comandă de memorie (sau nu e nimic de uitat) → mesaj normal către model
+}
+let memOpen = false;
+function openMem() {
+  if (keysOpen) toggleKeys(false);
+  if (histOpen) closeHist();
+  if (actsOpen) closeActs();
+  memOpen = true; $("memp").hidden = false; out.hidden = true; $("memb").classList.add("on");
+  renderMem();
+}
+function closeMem() {
+  memOpen = false; $("memp").hidden = true; out.hidden = false; $("memb").classList.remove("on");
+  if (MEM.some(m => !m.t.trim())) { MEM = MEM.filter(m => m.t.trim()); saveMem(); }
+  q.focus(); fit();
+}
+function renderMem() {
+  $("memp").innerHTML = `<div class="ahead"><span>What I remember about you · used in answers · in chat: “remember that …” / “forget …”</span>` +
+    `<span><label title="Include these facts in answers"><input type="checkbox" data-op="on"${state.memOff ? "" : " checked"}>use</label><button data-op="add">+ Add</button><button data-op="close">Done</button></span></div><div class="alist">` +
+    (MEM.length ? MEM.map((m, k) => `<div class="arow" data-k="${k}"><textarea rows="1" data-f="t" maxlength="300" placeholder="e.g. I'm a lawyer in Bucharest" spellcheck="false">${esc(m.t)}</textarea>` +
+      `<span class="ops"><button data-op="del" title="Delete">×</button></span></div>`).join("")
+      : `<div class="mempty">Nothing saved yet. Type “remember that I prefer short answers” in chat, or click + Add.</div>`) + `</div>`;
+  const sizeAll = () => $("memp").querySelectorAll("textarea").forEach(t => { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 120) + "px"; });
+  sizeAll(); requestAnimationFrame(() => { sizeAll(); fit(); });
+  fit();
+}
+$("memp").addEventListener("input", e => {
+  const row = e.target.closest(".arow");
+  if (!row || e.target.dataset.f !== "t") return;
+  MEM[+row.dataset.k].t = e.target.value.slice(0, 300);
+  e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px"; fit();
+  saveMem();
+});
+$("memp").addEventListener("change", e => {
+  if (e.target.dataset.op === "on") { state.memOff = !e.target.checked; save(); }
+});
+$("memp").addEventListener("click", e => {
+  const b = e.target.closest("button[data-op]"); if (!b) return;
+  const op = b.dataset.op, k = +b.closest(".arow")?.dataset.k;
+  if (op === "close") return closeMem();
+  if (op === "add") MEM.push({ t: "", at: Date.now() });
+  if (op === "del") MEM.splice(k, 1);
+  saveMem(); renderMem();
+  if (op === "add") { const t = [...$("memp").querySelectorAll("textarea")].pop(); t?.focus(); t?.scrollIntoView({ block: "nearest" }); }
+});
+
 /* ---------- editorul de acțiuni (⌘,) ---------- */
 let actsOpen = false;
 function openActs() {
   if (keysOpen) toggleKeys(false);
   if (histOpen) closeHist();
+  if (memOpen) closeMem();
   actsOpen = true; $("acts").hidden = false; out.hidden = true;
   renderActs(); $("acts").querySelector("input")?.focus();
 }
@@ -832,9 +937,9 @@ function paintMeta(turn, t) {
   const m = turn.querySelector(".meta");
   m.hidden = false;
   m.innerHTML = `<span>${esc(t.meta || "")}</span><span class="sep"></span>` +
-    (k >= 0 && !t.photos ? `<button data-ins="${k}"${t.sel && t.action ? ' class="primary"' : ""} title="⌘↵ for the last answer"${target ? "" : " hidden"}>${esc(insLabel(t))}</button>` : "") +
+    (k >= 0 && !t.photos && !t.memo ? `<button data-ins="${k}"${t.sel && t.action ? ' class="primary"' : ""} title="⌘↵ for the last answer"${target ? "" : " hidden"}>${esc(insLabel(t))}</button>` : "") +
     (t.photos ? "" : `<button data-c>Copy</button>`) +
-    (last && t.model === "qwen-9b" && !t.photos ? `<button data-redo title="Ask the large model the same question (same sources)">Redo with 27B</button>` : "");
+    (last && t.model === "qwen-9b" && !t.photos && !t.memo ? `<button data-redo title="Ask the large model the same question (same sources)">Redo with 27B</button>` : "");
   if (t.photos) return;
   m.querySelector("[data-c]").onclick = e => { copy(t.answer); e.target.textContent = "Copied ✓"; };
   m.querySelector("[data-ins]")?.addEventListener("click", () => insertAnswer(t));
@@ -1297,6 +1402,20 @@ async function sendInner(action, label, opts) {
   if (keysOpen) toggleKeys(false);
 
   if (actsOpen) closeActs();
+  if (memOpen) closeMem();
+  if (!redoOf && !action && typed && !hasCtx) {
+    const said = memCommand(typed);
+    if (said) {       // „ține minte…” / „uită…”: răspuns imediat, fără model
+      q.value = ""; grow();
+      const t = { ask, title: ask, ctxLabel: "", content: typed, model: state.model, src: [], imgs: [], action: false, sel: false,
+                  memo: true, answer: said, meta: "memory · ⌘M to see all" };
+      const turn = makeTurn(t);
+      out.classList.add("has");
+      turns.push(t); persist();
+      paintDone(turn, t); fit(); pinTurn(turn);
+      return;
+    }
+  }
   // contextul atașat pleacă cu această întrebare
   const cText = redoOf ? "" : ctx.text, cFrom = redoOf ? "" : ctx.from, cImgs = redoOf ? [] : ctx.images.slice();
   if (!redoOf) { ctx.text = ""; ctx.from = ""; ctx.images = []; paintCtx(); }
@@ -1457,7 +1576,7 @@ async function sendInner(action, label, opts) {
   try {
     const res = await streamFetch(direct + "/v1/chat/completions", {
         model, stream: true,
-        messages: [{ role: "system", content: sys() + (action || !(redoOf ? redoOf.ask : typed) ? "" : langRule(redoOf ? textOf(redoOf.content) : typed)) }, ...trimmed(redoOf ? hist(turns.filter(x => x !== redoOf)) : hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content }],
+        messages: [{ role: "system", content: sys() + (action ? "" : memBlock(question + "\n" + (turns.filter(x => !x.memo).slice(-1)[0]?.ask || ""))) + (action || !(redoOf ? redoOf.ask : typed) ? "" : langRule(redoOf ? textOf(redoOf.content) : typed)) }, ...trimmed(redoOf ? hist(turns.filter(x => x !== redoOf)) : hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content }],
         chat_template_kwargs: { enable_thinking: think },
         // fără limită, 27B poate gândi 10+ minute (testat): oprim gândirea și cerem răspunsul
         ...(think ? { thinking_budget_tokens: THINK[thinkLvl].budget[model] || 1536,

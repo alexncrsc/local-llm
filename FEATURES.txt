@@ -63,6 +63,10 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   (cu Internet pornit, caută automat). În fereastră: ține ⌥ sau 🎤 ca doar să scrii textul.
   Whisper local, română și engleză, ~1 s pe frază
   - instalare o singură dată: ./install-quick.sh --voice (~1.6 GB); memoria se eliberează după 5 min
+- Memorie personală (⌘M sau iconița semn de carte): scrii în chat „ține minte că lucrez ca avocat” / „remember that
+  I prefer short answers” → se salvează instant, fără model; „uită …” / „forget …” scoate faptul. În panou le vezi,
+  editezi, ștergi sau oprești. Preferințele (stil, lungime, limbă) se aplică mereu; celelalte fapte doar când întrebarea
+  e despre tine (eu/meu/-mi/my/me) sau are legătură cu ele, ca să nu apară unde n-au ce căuta. Nu intră în acțiunile pe text.
 - Istoric (⌘Y): conversațiile se salvează singure (ultimele 150), cu căutare; click = continui
 - Buton Gândire: click deschide nivelurile Oprită / Scurtă / Medie / Lungă (⌘T le schimbă pe rând);
   fiecare nivel are o limită de gândire (tokeni) potrivită vitezei modelului:
