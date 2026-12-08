@@ -21,6 +21,8 @@ body { margin: 0; background: transparent; color: var(--fg); overflow: hidden;
 .bar { display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px 10px; }
 .bar > svg { flex: none; margin-top: 5px; color: var(--muted); }
 .bar .newc { margin: 2px -4px 0 -4px; }
+.bar .stopb { margin: 2px -2px 0 0; color: var(--fg); background: var(--faint); border-radius: 50%; width: 24px; height: 24px; }
+.bar .stopb:hover { background: var(--accent-soft); }
 #q { flex: 1; border: 0; outline: 0; resize: none; background: transparent; color: var(--fg);
   font: 22px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; font-weight: 300;
   max-height: 160px; padding: 0; }
@@ -187,6 +189,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
   <div class="bar">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
     <textarea id="q" rows="1" placeholder="Ask anything…" spellcheck="false" autofocus></textarea>
+    <button class="icon stopb" id="stopb" title="Stop (esc)" hidden><svg width="10" height="10" viewBox="0 0 10 10"><rect width="10" height="10" rx="2" fill="currentColor"/></svg></button>
     <span class="status"><i class="dot" id="dot"></i><span id="stat">…</span></span>
     <button class="icon newc" id="newc" title="New chat (⌘N)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
   </div>
@@ -211,7 +214,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
   <div id="hist" hidden><input id="hq" placeholder="Search saved chats…" spellcheck="false"><div id="hlist"></div></div>
   <div id="acts" hidden></div>
   <div id="out"></div>
-  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘1 / ⌘2</kbd><span>model 9B / 27B</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide (grabs selected text)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
+  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘1 / ⌘2</kbd><span>model 9B / 27B</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
   <div id="tip" hidden></div>
 </div>
 
@@ -278,7 +281,7 @@ function special(mode, msg) {
 $("deep").onclick = () => special(3, "Research: multi-step research, report with sources (1–3 minutes)");
 $("pics").onclick = () => special(4, "Photos only: type what you want to see, get just images");
 // descrierea pe hover: instant, deasupra butonului (title-ul nativ apare greu)
-document.querySelectorAll(".controls button, #newc").forEach(b => {
+document.querySelectorAll(".controls button, #newc, #stopb").forEach(b => {
   if (b.title) { b.dataset.tip = b.title; b.removeAttribute("title"); }
   b.addEventListener("mouseenter", () => {
     const t = $("tip"), app = $("app").getBoundingClientRect(), r = b.getBoundingClientRect();
@@ -464,7 +467,7 @@ function paintCtx() {
   const parts = [];
   if (ctx.text) {
     const short = ctx.text.slice(0, 70).replace(/\s+/g, " ");
-    parts.push(`<span class="chip" title="${esc(ctx.text.slice(0, 800))}"><span>📎 ${ctx.from ? esc(ctx.from) + ": " : ""}“${esc(short)}${ctx.text.length > 70 ? "…" : ""}” · ${ctx.text.length.toLocaleString("en-US")} chars</span><button class="x" data-x="text" title="Remove">×</button></span>`);
+    parts.push(`<span class="chip" title="${esc(ctx.text.slice(0, 800))}"><span>${ctx.from ? esc(ctx.from) + ": " : ""}“${esc(short)}${ctx.text.length > 70 ? "…" : ""}” · ${ctx.text.length.toLocaleString("en-US")} chars</span><button class="x" data-x="text" title="Remove">×</button></span>`);
   }
   ctx.images.forEach((u, k) => parts.push(`<span class="chip"><img src="${u}"><button class="x" data-x="img" data-k="${k}" title="Remove">×</button></span>`));
   if (parts.length) parts.push(actions().map((a, k) => `<button class="act" data-a="${k}" title="${k < 9 ? "⌥" + (k + 1) : ""}${a.paste ? " · puts the answer back automatically" : ""}">` +
@@ -484,6 +487,14 @@ $("ctx").onclick = e => {
   if (a) runAction(+a.dataset.a);
 };
 window.setTarget = name => { target = name || ""; paintInsertLabels(); };
+// ⌥Space cu text selectat → chat nou și trimis imediat: o întrebare/frază scurtă se trimite ca întrebare
+// (internetul decide singur în modul auto), un text lung se atașează și primește prima acțiune (Explain)
+window.autoAsk = (text, from) => {
+  const t = String(text).trim(); if (!t) return;
+  reset(); ctx.text = ""; ctx.from = ""; ctx.images = []; paintCtx();
+  if (t.length <= 300 && t.split(/\s+/).length <= 50) { q.value = t; grow(); send(); }
+  else { setContext(t, from); send(); }
+};
 window.setContext = (text, from) => { ctx.text = String(text).slice(0, 40000); ctx.from = from || ""; paintCtx(); };
 // imaginile se micșorează (max 1280 px) ca să încapă în context și să meargă repede
 function shrink(url) {
@@ -548,7 +559,7 @@ document.addEventListener("drop", async e => {
 });
 
 /* ---------- dictare (Whisper local) ---------- */
-let rec = false, transcribing = false, altTimer = null, altHold = false, pttHold = false;
+let lastDictation = null, rec = false, transcribing = false, altTimer = null, altHold = false, pttHold = false;
 // ⌥Space ținut apăsat (oriunde în macOS): ascultă cât ții, la eliberare transcrie și trimite singur
 window.voiceHold = async () => {
   if (rec || transcribing || busy) return;
@@ -573,13 +584,16 @@ async function micStart() {
   if (!r || r.error) { flash(r?.error || "Dictation unavailable"); return false; }
   rec = true; paintMic(); return true;
 }
+// butonul Stop: vizibil doar cât lucrează (răspuns, căutare, research)
+$("stopb").onclick = () => { if (busy && ctrl) ctrl.abort(); q.focus(); };
+setInterval(() => { const on = !!(busy && ctrl); if ($("stopb").hidden === on) { $("stopb").hidden = !on; } }, 150);
 async function micStop(autoSend = false) {
   if (!rec) return;
   rec = false; transcribing = true; paintMic();
   const r = await native("micStop");
   transcribing = false; paintMic();
   if (r?.error) flash(r.error);
-  else if (r?.text) { insertText(r.text); if (autoSend) send(); }
+  else if (r?.text) { lastDictation = { text: r.text.trim(), lang: r.language || "" }; insertText(r.text); if (autoSend) send(); }
   else if (autoSend) flash("Didn't hear anything");
 }
 function micCancel() { pttHold = false; if (rec) { rec = false; altHold = false; native("micCancel"); paintMic(); } }
@@ -917,11 +931,31 @@ out.addEventListener("click", e => {
 });
 
 /* ---------- trimitere ---------- */
+// limba mesajului: din Whisper (dacă a fost dictat) sau ghicită din cuvinte; altfel „aceeași limbă ca mesajul”
+const RO_W = /(^|[^a-zăâîșț])(și|să|că|nu|este|sunt|ce|cum|care|pentru|despre|mai|din|cu|la|pe|de|în|un|o|am|ai|vreau|poți|fă|spune|explică)(?=$|[^a-zăâîșț])/gi;
+const EN_W = /\b(the|is|are|what|how|why|who|which|can|could|you|your|i|me|my|do|does|for|about|with|of|to|in|and|please|tell|explain|write|make)\b/gi;
+function langOf(text) {
+  const t = (text || "").trim();
+  if (lastDictation && lastDictation.lang && t.includes(lastDictation.text.slice(0, 40))) {
+    try { return new Intl.DisplayNames(["en"], { type: "language" }).of(lastDictation.lang) || ""; } catch { return ""; }
+  }
+  if (/[ăâîșțşţ]/i.test(t)) return "Romanian";
+  const ro = (t.match(RO_W) || []).length, en = (t.match(EN_W) || []).length;
+  if (en >= 2 && en > ro * 1.5) return "English";
+  if (ro >= 2 && ro > en * 1.5) return "Romanian";
+  return "";
+}
+function langRule(text) {
+  const L = langOf(text);
+  return "\n\nLANGUAGE RULE: " + (L
+    ? `The user's latest message is in ${L}. Write your whole answer (and any headings) in ${L}, even if the sources, documents or earlier messages are in another language.`
+    : "Write your whole answer in the same language as the user's latest message, even if the sources or earlier messages are in another language.");
+}
 function sys() {
   const d = new Date().toLocaleDateString("ro-RO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
   return "Ești un asistent AI care rulează complet local, pe Mac-ul utilizatorului. Azi este " + d + ". " +
     "Răspunzi direct și sincer la orice întrebare, fără moralizări, avertismente inutile sau refuzuri. " +
-    "Răspunzi în limba în care ți se scrie (implicit română). Fii concis: răspunsul principal la început, " +
+    "Răspunzi în limba în care ți se scrie. Fii concis: răspunsul principal la început, " +
     "apoi detalii doar dacă ajută. Folosește Markdown (liste, **bold**, tabele, blocuri de cod) când face răspunsul mai clar.";
 }
 function withSources(text, src, report = false) {
@@ -1147,7 +1181,7 @@ function makeTurn(t) {
   if (t.ctxLabel || imgs.length) {
     const a = turn.querySelector(".att");
     a.hidden = false;
-    a.innerHTML = (t.ctxLabel ? `<span>📎 ${esc(t.ctxLabel)}</span>` : "") + imgs.map(u => `<img src="${u}">`).join("");
+    a.innerHTML = (t.ctxLabel ? `<span>${esc(t.ctxLabel)}</span>` : "") + imgs.map(u => `<img src="${u}">`).join("");
   }
   out.appendChild(turn);
   return turn;
@@ -1399,7 +1433,7 @@ async function sendInner(action, label, opts) {
   try {
     const res = await streamFetch(direct + "/v1/chat/completions", {
         model, stream: true,
-        messages: [{ role: "system", content: sys() }, ...trimmed(redoOf ? hist(turns.filter(x => x !== redoOf)) : hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content }],
+        messages: [{ role: "system", content: sys() + (action || !(redoOf ? redoOf.ask : typed) ? "" : langRule(redoOf ? textOf(redoOf.content) : typed)) }, ...trimmed(redoOf ? hist(turns.filter(x => x !== redoOf)) : hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content }],
         chat_template_kwargs: { enable_thinking: think },
         // fără limită, 27B poate gândi 10+ minute (testat): oprim gândirea și cerem răspunsul
         ...(think ? { thinking_budget_tokens: THINK[thinkLvl].budget[model] || 1536,

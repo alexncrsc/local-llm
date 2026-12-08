@@ -26,6 +26,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var hotKeyOK = true
     var askItem = NSMenuItem()
     var selItem = NSMenuItem()
+    var autoAskItem = NSMenuItem()
+    var autoAsk: Bool {
+        get { UserDefaults.standard.object(forKey: "autoAskSelection") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "autoAskSelection") }
+    }
     var voice: Voice!
     var targetApp: NSRunningApplication?   // aplicația din față la ⌥Space: aici se pune răspunsul
     var working = false                    // un răspuns e în lucru (iconiță diferită)
@@ -184,6 +189,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         itemServer = add("Stop everything (server + UI)", #selector(toggleServer))
         m.addItem(.separator())
         selItem = add("Grab selected text on ⌥Space", #selector(toggleGrab))
+        autoAskItem = add("…and ask it right away in a new chat", #selector(toggleAutoAsk))
         _ = add("Reset window position and size", #selector(resetPlacement))
         m.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Chat Rapid", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -292,7 +298,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         selItem.state = grabSelection && trusted ? .on : .off
         selItem.title = grabSelection && !trusted ? "Grab selected text on ⌥Space (needs permission…)"
                                                   : "Grab selected text on ⌥Space"
+        autoAskItem.state = autoAsk ? .on : .off
+        autoAskItem.isEnabled = grabSelection
     }
+
+    @objc func toggleAutoAsk() { autoAsk.toggle(); paintMenu() }
 
     @objc func toggleGrab() {
         if grabSelection && !AXIsProcessTrusted() {
@@ -473,7 +483,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         captureSelection { [weak self] text, app in
             guard let self = self else { return }
             self.showPanel()
-            if let text = text { self.callJS("setContext", text, app ?? "") }
+            if let text = text { self.callJS(self.autoAsk ? "autoAsk" : "setContext", text, app ?? "") }
         }
     }
 
