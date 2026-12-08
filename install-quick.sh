@@ -15,6 +15,18 @@ if [[ "${1:-}" == "--remove" ]]; then
   exit 0
 fi
 
+# dictare: Whisper local (mlx-whisper) într-un venv separat + modelul large-v3-turbo (~1.6 GB)
+if [[ "${1:-}" == "--voice" ]]; then
+  VENV="$ROOT/runtime/whisper-venv"
+  [[ -x "$VENV/bin/python" ]] || python3 -m venv "$VENV"
+  "$VENV/bin/pip" install -q --upgrade pip
+  "$VENV/bin/pip" install -q mlx-whisper
+  echo "Descarc modelul Whisper (o singură dată, ~1.6 GB)…"
+  "$VENV/bin/python" -c "from huggingface_hub import snapshot_download; snapshot_download('mlx-community/whisper-large-v3-turbo')"
+  echo "Dictarea e gata: în Chat Rapid ține apăsat ⌥ (Option) sau apasă 🎤."
+  exit 0
+fi
+
 command -v swiftc >/dev/null || { echo "Lipsește swiftc. Rulează: xcode-select --install"; exit 1; }
 
 osascript -e "tell application \"$NAME\" to quit" >/dev/null 2>&1 || true
@@ -24,7 +36,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$ROOT/logs"
 echo "Compilez…"
 swiftc -O -swift-version 5 "$ROOT/quick/QuickChat.swift" -o "$APP/Contents/MacOS/ChatRapid" \
-  -framework Cocoa -framework WebKit -framework Carbon
+  -framework Cocoa -framework WebKit -framework Carbon -framework PDFKit -framework AVFoundation -lsqlite3
 cp "$ROOT/quick/index.html" "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -36,11 +48,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>local.llm.chatrapid</string>
   <key>CFBundleExecutable</key><string>ChatRapid</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleShortVersionString</key><string>2.0</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>LLMRoot</key><string>$ROOT</string>
+  <key>NSMicrophoneUsageDescription</key><string>Pentru dictare: vocea e transcrisă local, pe Mac, cu Whisper.</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
 </dict></plist>
 PLIST
@@ -57,4 +70,5 @@ OSA
 
 open "$APP"
 echo "Gata. Iconița ✨ e în bara de sus, dreapta. Apasă ⌥Space (Option+Space) pentru întrebări rapide."
+[[ -x "$ROOT/runtime/whisper-venv/bin/python" ]] || echo "Pentru dictare (opțional): ./install-quick.sh --voice"
 echo "Dezinstalare: ./install-quick.sh --remove"

@@ -31,17 +31,18 @@ html, body { margin: 0; background: transparent; color: var(--fg); overflow: hid
 #q::placeholder { color: var(--muted); opacity: .7; }
 
 /* controale */
-.controls { display: flex; align-items: center; gap: 8px; padding: 0 16px 12px; flex-wrap: wrap; }
+.controls { display: flex; align-items: center; gap: 6px; padding: 0 14px 12px; flex-wrap: wrap; }
 .seg { display: inline-flex; background: var(--chip); border-radius: 9px; padding: 2px; }
 .seg button, .tog, .icon { border: 0; background: transparent; color: var(--muted); font: 500 12px -apple-system, sans-serif;
   padding: 5px 10px; border-radius: 7px; cursor: default; display: inline-flex; align-items: center; gap: 6px; }
 .seg button.on { background: var(--accent); color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
-.tog { background: var(--chip); border-radius: 9px; padding: 6px 11px; }
+.tog { background: var(--chip); border-radius: 9px; padding: 6px 10px; }
 .tog.on { background: var(--accent-soft); color: var(--accent); }
-.icon { padding: 6px 8px; border-radius: 8px; }
+.icon { padding: 6px 6px; border-radius: 8px; }
 .icon:hover, .tog:hover { filter: brightness(1.1); }
 .icon.on { color: var(--accent); }
-.status { font-size: 11.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; }
+.status { flex: none; max-width: 300px; font-size: 11.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; }
+.status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--off); }
 .dot.ok { background: var(--ok); } .dot.busy { background: var(--warn); animation: pulse 1s infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
@@ -101,8 +102,39 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 .meta button { border: 0; background: transparent; color: var(--muted); font: 500 11px -apple-system, sans-serif; padding: 0; }
 .meta button:hover { color: var(--accent); }
 .err { color: #ff453a; font-size: 13px; }
-.hint { padding: 0 18px 12px; font-size: 11px; color: var(--muted); display: flex; gap: 14px; }
+.hint { padding: 0 18px 12px; font-size: 11px; color: var(--muted); display: flex; gap: 4px 14px; flex-wrap: wrap; }
 #out.has ~ .hint { display: none; }
+#app { position: relative; }
+#app::before { content: ""; position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line); }
+.drop #app { outline: 2px dashed var(--accent); outline-offset: -6px; border-radius: 18px; }
+
+/* context: text selectat, imagini */
+.ctx { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 0 18px 10px 50px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; background: var(--accent-soft); border-radius: 8px; padding: 4px 4px 4px 9px; font-size: 12px; max-width: 330px; }
+.chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip img { height: 34px; border-radius: 5px; display: block; margin-left: -5px; }
+.chip .x, .hrow .x { border: 0; background: transparent; color: var(--muted); font-size: 14px; line-height: 1; padding: 0 4px; }
+.chip .x:hover, .hrow .x:hover { color: var(--fg); }
+.act { border: 0; background: var(--chip); color: var(--fg); border-radius: 8px; padding: 5px 10px; font: 500 12px -apple-system, sans-serif; }
+.act:hover { background: var(--accent-soft); color: var(--accent); }
+.icon.rec { color: #ff453a; animation: pulse 1s infinite; }
+.icon.wait { color: var(--warn); animation: pulse 1s infinite; }
+.att { display: flex; gap: 8px; margin: -4px 0 8px; font-size: 11.5px; color: var(--muted); align-items: center; flex-wrap: wrap; }
+.att img { height: 52px; border-radius: 6px; }
+.src.doc b::before { content: "📄 "; }
+.src.note { cursor: default; }
+
+/* istoric */
+#hist { border-top: 1px solid var(--line); padding: 10px 14px 14px; }
+#hq { width: 100%; border: 0; outline: 0; background: var(--chip); color: var(--fg); border-radius: 8px; padding: 7px 10px; font: 13px -apple-system, sans-serif; margin-bottom: 6px; }
+#hlist { max-height: 380px; overflow-y: auto; }
+.hrow { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: default; }
+.hrow.sel { background: var(--accent-soft); }
+.hrow .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.hrow .d { font-size: 11px; color: var(--muted); flex: none; }
+.hrow .x { visibility: hidden; }
+.hrow:hover .x, .hrow.sel .x { visibility: visible; }
+.empty { color: var(--muted); font-size: 12.5px; padding: 8px; }
 </style>
 </head>
 <body>
@@ -110,18 +142,27 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
   <div class="bar">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
     <textarea id="q" rows="1" placeholder="Întreabă orice…" spellcheck="false" autofocus></textarea>
+    <span class="status"><i class="dot" id="dot"></i><span id="stat">…</span></span>
   </div>
+  <div class="ctx" id="ctx" hidden></div>
   <div class="controls">
     <div class="seg" id="model">
       <button data-m="qwen-9b" title="Model mic: rapid, ~9 GB">Rapid · 9B</button>
       <button data-m="qwen-27b" title="Model mare: mai deștept, vede imagini, ~16 GB">Deștept · 27B</button>
     </div>
-    <button class="tog" id="web" title="Caută pe internet înainte să răspundă (⌘I)">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Internet</button>
+    <button class="tog" id="web" title="Internet (⌘I): click o dată = rapid (fragmente), de două ori = profund (citește paginile întregi)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span id="webl">Internet</span></button>
+    <button class="tog" id="docs" title="Caută în documentele tale (⌘D)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>Documente</button>
     <button class="tog" id="think" title="Raționează pas cu pas înainte de răspuns (⌘T)">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Gândire</button>
-    <span class="status"><i class="dot" id="dot"></i><span id="stat">…</span></span>
     <span class="spacer"></span>
+    <button class="icon" id="mic" title="Dictează: ține apăsat ⌥ (Option) sau click aici">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button class="icon" id="shot" title="Arată-i modelului o zonă de ecran (⌘⇧S)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button class="icon" id="histb" title="Istoric conversații (⌘Y)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button>
     <button class="icon" id="newc" title="Conversație nouă (⌘N)">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     <button class="icon" id="full" title="Deschide chatul complet (localhost:3000)">
@@ -129,8 +170,9 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
     <button class="icon" id="pin" title="Fixează fereastra (nu se ascunde la click în altă parte)">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 16v5"/></svg></button>
   </div>
+  <div id="hist" hidden><input id="hq" placeholder="Caută în conversațiile salvate…" spellcheck="false"><div id="hlist"></div></div>
   <div id="out"></div>
-  <div class="hint"><span><kbd>↵</kbd> trimite</span><span><kbd>⇧↵</kbd> rând nou</span><span><kbd>⌘I</kbd> internet</span><span><kbd>⌘T</kbd> gândire</span><span><kbd>⌘N</kbd> nou</span><span><kbd>esc</kbd> ascunde</span></div>
+  <div class="hint"><span><kbd>↵</kbd> trimite</span><span><kbd>⌘I</kbd> internet</span><span><kbd>⌘D</kbd> documente</span><span><kbd>⌘T</kbd> gândire</span><span><kbd>⌘Y</kbd> istoric</span><span><kbd>⌥</kbd> ține apăsat = dictare</span><span><kbd>⌘⇧V</kbd> clipboard</span><span><kbd>esc</kbd> ascunde</span></div>
 </div>
 
 <script>
@@ -140,15 +182,22 @@ const q = $("q"), out = $("out");
 const native = (cmd, data = {}) => window.webkit?.messageHandlers?.app
   ? window.webkit.messageHandlers.app.postMessage({ cmd, ...data }) : Promise.resolve(null);
 
-const state = Object.assign({ model: "qwen-9b", web: false, think: false },
+const state = Object.assign({ model: "qwen-9b", web: 0, docs: false, think: false },
   JSON.parse(localStorage.getItem("qc") || "{}"));
-let history = [], busy = false, ctrl = null, pinned = false, statuses = {}, conv = 0;
+state.web = state.web === true ? 1 : +state.web || 0;   // versiunea veche ținea true/false
+let turns = [], convId = null, busy = false, ctrl = null, pinned = false, statuses = {}, conv = 0;
+const ctx = { text: "", from: "", images: [] };          // context atașat următoarei întrebări
+const hist = () => turns.flatMap(t => [{ role: "user", content: t.content }, { role: "assistant", content: t.answer }]);
+const textOf = c => typeof c === "string" ? c : c.filter(p => p.type === "text").map(p => p.text).join("\n");
+const sizeOf = c => typeof c === "string" ? c.length : c.reduce((n, p) => n + (p.type === "text" ? p.text.length : 3000), 0);
 
 /* ---------- preferințe ---------- */
 function save() { localStorage.setItem("qc", JSON.stringify(state)); }
 function paint() {
   document.querySelectorAll("#model button").forEach(b => b.classList.toggle("on", b.dataset.m === state.model));
-  $("web").classList.toggle("on", state.web);
+  $("web").classList.toggle("on", state.web > 0);
+  $("webl").textContent = state.web === 2 ? "Internet · profund" : "Internet";
+  $("docs").classList.toggle("on", state.docs);
   $("think").classList.toggle("on", state.think);
   $("pin").classList.toggle("on", pinned);
   paintStatus();
@@ -159,15 +208,28 @@ document.querySelectorAll("#model button").forEach(b => b.onclick = () => {
 });
 // apelat din meniul de sus când alegi un model acolo
 window.setModel = m => { state.model = m; save(); paint(); refresh(); };
-$("web").onclick =() => { state.web = !state.web; save(); paint(); q.focus(); };
+$("web").onclick = () => {
+  state.web = (state.web + 1) % 3; save(); paint(); q.focus();
+  if (state.web) flash(state.web === 2 ? "Internet profund: citește paginile întregi (mai lent, mai precis)" : "Internet rapid: fragmente din rezultate");
+};
+$("docs").onclick = async () => {
+  state.docs = !state.docs; save(); paint(); q.focus();
+  if (state.docs) {
+    const s = await native("docsStatus");
+    if (s) flash(s.files ? `${s.files} documente în ${s.folder}` : `Folderul ${s.folder} e gol: pune acolo PDF-uri, Word, text`);
+  }
+};
 $("think").onclick = () => { state.think = !state.think; save(); paint(); q.focus(); };
 $("newc").onclick = () => { reset(); q.focus(); };
 $("full").onclick = () => native("open", { url: "http://localhost:3000" });
 $("pin").onclick = async () => { pinned = !pinned; await native("pin", { on: pinned }); paint(); q.focus(); };
+$("histb").onclick = () => histOpen ? closeHist() : openHist();
+$("shot").onclick = () => screenshot();
+$("mic").onclick = () => rec ? micStop() : micStart();
 
 /* ---------- starea modelelor ---------- */
 const LABEL = { "qwen-9b": "9B", "qwen-27b": "27B" };
-let serverUp = null, ports = {};
+let serverUp = null, ports = {}, flashMsg = null, flashT = null;
 async function refresh() {
   try {
     const r = await fetch(API + "/v1/models", { signal: AbortSignal.timeout(2500) });
@@ -184,9 +246,16 @@ async function refresh() {
   paintStatus();
   return serverUp;
 }
+function flash(msg) {
+  flashMsg = msg; paintStatus(); fit();
+  clearTimeout(flashT); flashT = setTimeout(() => { flashMsg = null; paintStatus(); }, 5000);
+}
 function paintStatus() {
   const dot = $("dot"), st = $("stat"), s = statuses[state.model];
   dot.className = "dot";
+  if (rec) { dot.classList.add("busy"); st.textContent = altHold ? "ascult… eliberează ⌥ când termini" : "ascult… click pe 🎤 când termini"; return; }
+  if (transcribing) { dot.classList.add("busy"); st.textContent = "transcriu…"; return; }
+  if (flashMsg) { st.textContent = flashMsg; return; }
   if (serverUp === false) { dot.classList.add("busy"); st.textContent = "pornesc serverul…"; return; }
   if (serverUp === null) { st.textContent = "…"; return; }
   if (!(state.model in statuses)) { st.textContent = `${LABEL[state.model]} nu e instalat`; return; }
@@ -217,24 +286,190 @@ function startPolling() {
 
 /* ---------- la deschiderea ferestrei (⌥Space) ---------- */
 window.onShow = async () => {
-  q.focus(); q.select();
+  if (!histOpen) { q.focus(); q.select(); }
   startPolling();
   if (!(await refresh())) { native("startBackend"); return; }
   const anyLoaded = Object.values(statuses).some(v => v === "loaded" || v === "loading");
   if (!anyLoaded) warm();   // nimic în memorie → pregătește modelul ales
 };
-document.addEventListener("visibilitychange", () => { if (document.hidden) clearInterval(poll); });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) return;
+  clearInterval(poll);
+  if (rec) { rec = false; altHold = false; native("micCancel"); paintMic(); }
+});
+
+/* ---------- context: text selectat, clipboard, imagini, fișiere ---------- */
+const TEXT_ACTIONS = [
+  ["Explică", "Explică pe scurt și clar textul de mai sus."],
+  ["Tradu", "Tradu textul în română; dacă e deja în română, tradu-l în engleză. Dă doar traducerea."],
+  ["Rezumă", "Rezumă textul în câteva puncte esențiale."],
+  ["Corectează", "Corectează greșelile de gramatică, ortografie și punctuație, păstrând limba, tonul și sensul. Dă doar textul corectat."],
+  ["Răspunde", "Scrie un răspuns potrivit la acest mesaj, în limba lui."],
+];
+const IMG_ACTIONS = [
+  ["Descrie", "Descrie ce se vede în imagine."],
+  ["Extrage textul", "Transcrie exact tot textul din imagine, păstrând structura."],
+  ["Explică", "Explică ce arată imaginea și ce înseamnă."],
+];
+const actions = () => ctx.images.length && !ctx.text ? IMG_ACTIONS : TEXT_ACTIONS;
+function paintCtx() {
+  const parts = [];
+  if (ctx.text) {
+    const short = ctx.text.slice(0, 70).replace(/\s+/g, " ");
+    parts.push(`<span class="chip" title="${esc(ctx.text.slice(0, 800))}"><span>📎 ${ctx.from ? esc(ctx.from) + ": " : ""}„${esc(short)}${ctx.text.length > 70 ? "…" : ""}” · ${ctx.text.length.toLocaleString("ro-RO")} caractere</span><button class="x" data-x="text" title="Scoate">×</button></span>`);
+  }
+  ctx.images.forEach((u, k) => parts.push(`<span class="chip"><img src="${u}"><button class="x" data-x="img" data-k="${k}" title="Scoate">×</button></span>`));
+  if (parts.length) parts.push(actions().map(([l], k) => `<button class="act" data-a="${k}">${l}</button>`).join(""));
+  $("ctx").innerHTML = parts.join("");
+  $("ctx").hidden = !parts.length;
+  q.placeholder = parts.length ? "Întreabă ceva despre asta sau alege o acțiune…" : "Întreabă orice…";
+  fit();
+}
+$("ctx").onclick = e => {
+  const x = e.target.closest("[data-x]");
+  if (x) {
+    if (x.dataset.x === "text") { ctx.text = ""; ctx.from = ""; } else ctx.images.splice(+x.dataset.k, 1);
+    paintCtx(); q.focus(); return;
+  }
+  const a = e.target.closest("[data-a]");
+  if (a) { const [label, prompt] = actions()[+a.dataset.a]; send(prompt, label); }
+};
+window.setContext = (text, from) => { ctx.text = String(text).slice(0, 40000); ctx.from = from || ""; paintCtx(); };
+// imaginile se micșorează (max 1280 px) ca să încapă în context și să meargă repede
+function shrink(url) {
+  return new Promise(res => {
+    const im = new Image();
+    im.onload = () => {
+      const s = Math.min(1, 1280 / Math.max(im.width, im.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(im, 0, 0, c.width, c.height);
+      res(c.toDataURL("image/jpeg", 0.85));
+    };
+    im.onerror = () => res(null);
+    im.src = url;
+  });
+}
+async function addImage(url) {
+  const s = url && await shrink(url);
+  if (!s) { flash("Imaginea nu s-a putut citi"); return; }
+  ctx.images.push(s);
+  if (ctx.images.length > 4) ctx.images.shift();
+  paintCtx(); q.focus();
+  if (state.model !== "qwen-27b") flash("Imaginile le vede doar 27B: comut automat la trimitere");
+}
+const readFile = f => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(null); fr.readAsDataURL(f); });
+async function addFile(f) {
+  if (f.type.startsWith("image/")) return addImage(await readFile(f));
+  if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
+    const data = ((await readFile(f)) || "").split(",")[1] || "";
+    const t = await native("pdfText", { data });
+    return t ? setContext(t, f.name) : flash("PDF-ul nu are text (e scanat?)");
+  }
+  if (f.size > 3e6) return flash("Fișier prea mare: pune-l în folderul de documente (⌘D)");
+  setContext(await f.text(), f.name);
+}
+async function fromClipboard() {
+  const r = await native("clipboard");
+  if (r?.image) addImage(r.image);
+  else if (r?.text) setContext(r.text, r.name || "clipboard");
+  else flash("Clipboardul e gol");
+}
+async function screenshot() {
+  const d = await native("screenshot");
+  if (d) addImage(d);
+}
+document.addEventListener("paste", e => {
+  const items = [...(e.clipboardData?.items || [])];
+  const imgs = items.filter(i => i.type.startsWith("image/"));
+  if (imgs.length) { e.preventDefault(); imgs.forEach(async i => addImage(await readFile(i.getAsFile()))); return; }
+  const t = e.clipboardData?.getData("text/plain") || "";
+  if (t.length > 2500 && document.activeElement === q) { e.preventDefault(); setContext(t, "text lipit"); }
+});
+document.addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drop"); });
+document.addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("drop"); });
+document.addEventListener("drop", async e => {
+  e.preventDefault(); document.body.classList.remove("drop");
+  const files = [...(e.dataTransfer?.files || [])];
+  for (const f of files) await addFile(f);
+  const t = e.dataTransfer?.getData("text/plain");
+  if (!files.length && t) setContext(t, "text tras");
+});
+
+/* ---------- dictare (Whisper local) ---------- */
+let rec = false, transcribing = false, altTimer = null, altHold = false;
+function paintMic() {
+  $("mic").classList.toggle("rec", rec);
+  $("mic").classList.toggle("wait", transcribing);
+  paintStatus();
+}
+async function micStart() {
+  if (rec || transcribing) return false;
+  const r = await native("micStart");
+  if (!r || r.error) { flash(r?.error || "Dictarea nu e disponibilă"); return false; }
+  rec = true; paintMic(); return true;
+}
+async function micStop() {
+  if (!rec) return;
+  rec = false; transcribing = true; paintMic();
+  const r = await native("micStop");
+  transcribing = false; paintMic();
+  if (r?.error) flash(r.error);
+  else if (r?.text) insertText(r.text);
+}
+function micCancel() { if (rec) { rec = false; altHold = false; native("micCancel"); paintMic(); } }
+function insertText(t) {
+  const s = q.selectionStart, e = q.selectionEnd, before = q.value.slice(0, s), after = q.value.slice(e);
+  const sep = before && !/\s$/.test(before) ? " " : "";
+  q.value = before + sep + t + after;
+  q.selectionStart = q.selectionEnd = (before + sep + t).length;
+  grow(); q.focus();
+}
 
 /* ---------- tastatură ---------- */
 q.addEventListener("input", grow);
 function grow() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 160) + "px"; fit(); }
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape") { e.preventDefault(); if (busy && ctrl) ctrl.abort(); else native("hide"); }
+  // ține apăsat ⌥ singur ≥ 0,35 s = dictare; orice altă tastă anulează (⌥ se folosește și pentru diacritice)
+  if (e.key === "Alt") {
+    if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.shiftKey && !rec && !altTimer) {
+      altTimer = setTimeout(async () => {
+        altTimer = null; altHold = true; paintStatus();
+        const ok = await micStart();
+        if (!ok) altHold = false; else if (!altHold) micStop();
+      }, 350);
+    }
+    return;
+  }
+  if (altTimer) { clearTimeout(altTimer); altTimer = null; }
+  if (altHold && rec) { micCancel(); }
+  const k = e.key.toLowerCase();
+  if (e.key === "Escape") {
+    e.preventDefault();
+    if (rec) micCancel();
+    else if (histOpen) closeHist();
+    else if (busy && ctrl) ctrl.abort();
+    else native("hide");
+  }
+  else if (histOpen && document.activeElement === $("hq") && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    e.preventDefault(); histSel = Math.max(0, Math.min(shown.length - 1, histSel + (e.key === "ArrowDown" ? 1 : -1))); renderHist(true);
+  }
+  else if (e.key === "Enter" && histOpen && document.activeElement === $("hq")) { e.preventDefault(); if (shown[histSel]) loadConv(shown[histSel].id); }
   else if (e.key === "Enter" && !e.shiftKey && !e.isComposing && document.activeElement === q) { e.preventDefault(); send(); }
-  else if (e.metaKey && e.key.toLowerCase() === "n") { e.preventDefault(); reset(); }
-  else if (e.metaKey && e.key.toLowerCase() === "i") { e.preventDefault(); $("web").click(); }
-  else if (e.metaKey && e.key.toLowerCase() === "t") { e.preventDefault(); $("think").click(); }
+  else if (e.metaKey && e.shiftKey && k === "v") { e.preventDefault(); fromClipboard(); }
+  else if (e.metaKey && e.shiftKey && k === "s") { e.preventDefault(); screenshot(); }
+  else if (e.metaKey && k === "n") { e.preventDefault(); reset(); }
+  else if (e.metaKey && k === "i") { e.preventDefault(); $("web").click(); }
+  else if (e.metaKey && k === "d") { e.preventDefault(); $("docs").click(); }
+  else if (e.metaKey && k === "t") { e.preventDefault(); $("think").click(); }
+  else if (e.metaKey && k === "y") { e.preventDefault(); $("histb").click(); }
   else if (e.metaKey && (e.key === "1" || e.key === "2")) { e.preventDefault(); document.querySelectorAll("#model button")[+e.key - 1].click(); }
+});
+document.addEventListener("keyup", e => {
+  if (e.key !== "Alt") return;
+  if (altTimer) { clearTimeout(altTimer); altTimer = null; }
+  if (altHold) { altHold = false; if (rec) micStop(); else paintStatus(); }
 });
 
 /* ---------- înălțimea ferestrei urmează conținutul ---------- */
@@ -244,14 +479,79 @@ function fit() {
   requestAnimationFrame(() => {
     fitQueued = false;
     const fixed = $("app").scrollHeight - out.clientHeight;
-    const want = fixed + (out.classList.contains("has") ? out.scrollHeight : 0);
+    const want = fixed + (out.classList.contains("has") && !out.hidden ? out.scrollHeight : 0);
     native("resize", { h: Math.ceil(want) });
   });
 }
+window.addEventListener("resize", fit);
 function reset() {
   if (ctrl) ctrl.abort();
-  conv++; busy = false; ctrl = null;
-  history = []; out.innerHTML = ""; out.classList.remove("has"); q.value = ""; grow(); fit();
+  if (histOpen) closeHist();
+  conv++; busy = false; ctrl = null; convId = null; turns = [];
+  out.innerHTML = ""; out.classList.remove("has"); q.value = ""; grow(); fit();
+}
+
+/* ---------- istoric ---------- */
+let histOpen = false, histItems = [], histSel = 0, shown = [];
+async function openHist() {
+  histOpen = true; histSel = 0;
+  $("hist").hidden = false; out.hidden = true; $("hq").value = "";
+  histItems = (await native("histList")) || [];
+  renderHist(); $("hq").focus();
+}
+function closeHist() { histOpen = false; $("hist").hidden = true; out.hidden = false; q.focus(); fit(); }
+function ago(ms) {
+  const d = (Date.now() - ms) / 1000;
+  if (d < 60) return "acum";
+  if (d < 3600) return Math.floor(d / 60) + " min";
+  if (d < 86400) return Math.floor(d / 3600) + " h";
+  if (d < 86400 * 7) return Math.floor(d / 86400) + (d < 172800 ? " zi" : " zile");
+  return new Date(ms).toLocaleDateString("ro-RO", { day: "numeric", month: "short" });
+}
+function renderHist(keepScroll) {
+  const f = $("hq").value.trim().toLowerCase();
+  shown = histItems.filter(h => !f || (h.title || "").toLowerCase().includes(f) || (h.text || "").toLowerCase().includes(f));
+  histSel = Math.max(0, Math.min(histSel, shown.length - 1));
+  $("hlist").innerHTML = shown.length ? shown.map((h, k) =>
+    `<div class="hrow${k === histSel ? " sel" : ""}" data-id="${esc(h.id)}"><span class="t">${esc(h.title || "(fără titlu)")}</span>` +
+    `<span class="d">${LABEL[h.model] || ""} · ${h.n || 1} ${h.n === 1 ? "mesaj" : "mesaje"} · ${ago(h.updated || 0)}</span>` +
+    `<button class="x" data-del title="Șterge">×</button></div>`).join("")
+    : `<div class="empty">${histItems.length ? "Nimic găsit." : "Încă nu ai conversații salvate. Se salvează singure după fiecare răspuns."}</div>`;
+  if (keepScroll) $("hlist").querySelector(".sel")?.scrollIntoView({ block: "nearest" });
+  fit();
+}
+$("hq").addEventListener("input", () => { histSel = 0; renderHist(); });
+$("hlist").addEventListener("click", async e => {
+  const row = e.target.closest(".hrow"); if (!row) return;
+  if (e.target.closest("[data-del]")) {
+    await native("histDelete", { id: row.dataset.id });
+    histItems = histItems.filter(h => h.id !== row.dataset.id);
+    if (convId === row.dataset.id) convId = null;
+    renderHist(); $("hq").focus(); return;
+  }
+  loadConv(row.dataset.id);
+});
+async function loadConv(id) {
+  const s = await native("histLoad", { id });
+  if (!s) { flash("Conversația nu mai există"); return; }
+  const c = JSON.parse(s);
+  reset();
+  convId = c.id; turns = c.turns || [];
+  for (const t of turns) paintDone(makeTurn(t), t);
+  if (turns.length) out.classList.add("has");
+  fit();
+  requestAnimationFrame(() => { out.scrollTop = out.scrollHeight; });
+  q.focus();
+}
+function persist() {
+  if (!turns.length) return;
+  if (!convId) convId = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  native("histSave", {
+    id: convId,
+    data: JSON.stringify({ id: convId, turns }),
+    meta: { title: (turns[0].title || turns[0].ask).slice(0, 100), updated: Date.now(), model: turns[turns.length - 1].model,
+            n: turns.length, text: turns.map(t => t.ask).join(" · ").slice(0, 2000) },
+  });
 }
 
 /* ---------- markdown (fără dependențe, totul escapat) ---------- */
@@ -353,25 +653,35 @@ function sys() {
     "Răspunzi în limba în care ți se scrie (implicit română). Fii concis: răspunsul principal la început, " +
     "apoi detalii doar dacă ajută. Folosește Markdown (liste, **bold**, tabele, blocuri de cod) când face răspunsul mai clar.";
 }
-function withSources(question, src) {
-  const lines = src.map((r, k) => `[${k + 1}] ${r.title}\n${r.url}\n${(r.content || "").slice(0, 500)}`).join("\n\n");
-  return `Rezultate de pe internet pentru întrebarea mea (căutate acum):\n\n${lines}\n\n` +
-    `Folosește-le ca să răspunzi. Citează sursele cu [1], [2] etc. imediat după afirmațiile care se bazează pe ele. ` +
-    `Dacă rezultatele nu conțin răspunsul, spune asta și răspunde din ce știi.\n\nÎntrebarea: ${question}`;
+function withSources(text, src) {
+  const hasDoc = src.some(r => r.kind === "doc"), hasWeb = src.some(r => r.kind !== "doc");
+  const lines = src.map((r, k) => {
+    const body = r.full || r.content || "", lim = r.full ? 6000 : r.kind === "doc" ? 1600 : 500;
+    const head = r.kind === "doc" ? `Din documentul meu „${r.title}”` : `${r.title}\n${r.url}${r.full ? "\n(textul paginii)" : ""}`;
+    return `[${k + 1}] ${head}\n${body.slice(0, lim)}`;
+  }).join("\n\n");
+  const what = hasDoc && hasWeb ? "Fragmente din documentele mele și rezultate de pe internet"
+    : hasDoc ? "Fragmente găsite în documentele mele (fișiere de pe Mac)" : "Rezultate de pe internet (căutate acum)";
+  return `${what}:\n\n${lines}\n\nFolosește-le ca să răspunzi. Citează sursele cu [1], [2] etc. imediat după afirmațiile ` +
+    `care se bazează pe ele. Dacă sursele nu conțin răspunsul, spune asta și răspunde din ce știi.\n\nCererea mea:\n${text}`;
 }
 // modelul transformă întrebarea (și contextul conversației) într-o interogare scurtă de căutare
-async function searchQuery(question, model, signal) {
-  const prev = history.slice(-2).map(m => `${m.role === "user" ? "Utilizator" : "Asistent"}: ${m.content.slice(-400)}`).join("\n");
+async function searchQuery(question, model, signal, mode = "web") {
+  const prev = hist().slice(-2).map(m => `${m.role === "user" ? "Utilizator" : "Asistent"}: ${textOf(m.content).slice(-400)}`).join("\n");
+  const prompt = mode === "docs"
+    ? "Extragi din întrebarea utilizatorului 3-8 cuvinte cheie pentru a căuta în documentele lui personale (PDF-uri, notițe). " +
+      "Păstrează limba întrebării, numele proprii, numerele și termenii tehnici exact cum sunt; adaugă 1-2 sinonime utile. " +
+      "Fără cuvinte de legătură, fără ghilimele, fără explicații. Răspunde DOAR cu cuvintele."
+    : "Transformi întrebarea utilizatorului într-o interogare pentru un motor de căutare: 2-8 cuvinte cheie, fără ghilimele, fără explicații. " +
+      "Dacă subiectul e internațional sau tehnic, scrie interogarea în engleză; dacă e despre România, în română. " +
+      "Păstrează exact numele, numerele și anii din întrebare. Doar dacă întrebarea NU conține un an și cere ceva recent (noutăți, ultima versiune), " +
+      "adaugă anul " + new Date().getFullYear() + ". Răspunde DOAR cu interogarea.";
   try {
     const r = await fetch(API + "/v1/chat/completions", {
       method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
       body: JSON.stringify({
-        model, max_tokens: 32, temperature: 0, chat_template_kwargs: { enable_thinking: false },
-        messages: [{ role: "system", content:
-          "Transformi întrebarea utilizatorului într-o interogare pentru un motor de căutare: 2-8 cuvinte cheie, fără ghilimele, fără explicații. " +
-          "Dacă subiectul e internațional sau tehnic, scrie interogarea în engleză; dacă e despre România, în română. " +
-          "Păstrează exact numele, numerele și anii din întrebare. Doar dacă întrebarea NU conține un an și cere ceva recent (noutăți, ultima versiune), " +
-          "adaugă anul " + new Date().getFullYear() + ". Răspunde DOAR cu interogarea." },
+        model, max_tokens: 40, temperature: 0, chat_template_kwargs: { enable_thinking: false },
+        messages: [{ role: "system", content: prompt },
           { role: "user", content: (prev ? "Conversația de până acum:\n" + prev + "\n\n" : "") + "Întrebare: " + question }],
       }),
     });
@@ -386,10 +696,23 @@ async function searchQuery(question, model, signal) {
     return fixed;
   } catch { return question; }
 }
-function trimmed(h) {
+// textul principal al unei pagini web (fără meniuri, reclame, subsol)
+function extract(html) {
+  const d = new DOMParser().parseFromString(html, "text/html");
+  d.querySelectorAll("script,style,noscript,svg,iframe,nav,footer,header,aside,form,button,figure,[role=navigation],[aria-hidden=true]").forEach(n => n.remove());
+  const root = d.querySelector("article") || d.querySelector("main,[role=main]") || d.body;
+  if (!root) return "";
+  const blocks = "h1,h2,h3,h4,p,li,td,th,pre,blockquote,dd";
+  const parts = [...root.querySelectorAll(blocks)].filter(n => !n.querySelector(blocks))
+    .map(n => n.textContent.replace(/\s+/g, " ").trim()).filter(t => t.length > 2);
+  let text = parts.join("\n");
+  if (text.length < 400) text = root.textContent.replace(/\s+/g, " ");
+  return text.trim();
+}
+function trimmed(h, budget = 60000) {
   let total = 0, k = h.length;
-  while (k >= 2 && total + h[k - 1].content.length + h[k - 2].content.length < 60000) {
-    total += h[k - 1].content.length + h[k - 2].content.length; k -= 2;
+  while (k >= 2 && total + sizeOf(h[k - 1].content) + sizeOf(h[k - 2].content) < budget) {
+    total += sizeOf(h[k - 1].content) + sizeOf(h[k - 2].content); k -= 2;
   }
   return h.slice(k);
 }
@@ -427,44 +750,118 @@ function streamFetch(url, body, signal) {
 }
 const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
-async function send() {
-  const question = q.value.trim();
-  if (!question || busy) return;
+function makeTurn(t) {
+  const turn = document.createElement("div");
+  turn.className = "turn";
+  turn.innerHTML = `<div class="ask"></div><div class="att" hidden></div><div class="sources" hidden></div>` +
+    `<div class="state" hidden><i class="spin"></i><span></span></div>` +
+    `<details class="think" hidden><summary>Gândire</summary><div class="tbody"></div></details><div class="ans"></div><div class="meta" hidden></div>`;
+  turn.querySelector(".ask").textContent = t.ask;
+  const imgs = Array.isArray(t.content) ? t.content.filter(p => p.type === "image_url").map(p => p.image_url.url) : [];
+  if (t.ctxLabel || imgs.length) {
+    const a = turn.querySelector(".att");
+    a.hidden = false;
+    a.innerHTML = (t.ctxLabel ? `<span>📎 ${esc(t.ctxLabel)}</span>` : "") + imgs.map(u => `<img src="${u}">`).join("");
+  }
+  out.appendChild(turn);
+  return turn;
+}
+function paintSources(turn, src, notes = []) {
+  const box = turn.querySelector(".sources");
+  const chips = src.map((r, k) => r.kind === "doc"
+    ? `<a class="src doc" href="${esc(r.url)}" title="${esc(r.title)}"><b>${k + 1}. ${esc(r.title)}</b><span>documentul tău</span></a>`
+    : `<a class="src" href="${esc(r.url)}" title="${esc(r.title)}"><b>${k + 1}. ${esc(r.title)}</b><span>${esc(host(r.url))}${r.full ? " · citită" : ""}</span></a>`);
+  for (const [title, sub, open] of notes)
+    chips.push(`<span class="src note"${open ? ' data-docs' : ""}><b>${esc(title)}</b><span>${esc(sub)}</span></span>`);
+  box.innerHTML = chips.join("");
+  box.hidden = !chips.length;
+  box.querySelector("[data-docs]")?.addEventListener("click", () => native("docsOpen"));
+}
+function paintDone(turn, t) {
+  const el = n => turn.querySelector(n);
+  paintSources(turn, t.src || []);
+  if (t.reasoning) { el(".think").hidden = false; el(".tbody").textContent = t.reasoning; }
+  el(".ans").innerHTML = md(t.answer, t.src || []);
+  el(".meta").hidden = false;
+  el(".meta").innerHTML = `<span>${esc(t.meta || "")}</span><button data-c>Copiază răspunsul</button>`;
+  el(".meta [data-c]").onclick = e => { copy(t.answer); e.target.textContent = "Copiat ✓"; };
+}
+
+async function send(action, label) {
+  if (busy) return;
+  const typed = q.value.trim(), hasCtx = !!(ctx.text || ctx.images.length);
+  let question, ask;
+  if (action) { question = action + (typed ? "\nIndicații suplimentare: " + typed : ""); ask = label + (typed ? " · " + typed : ""); }
+  else if (typed) { question = typed; ask = typed; }
+  else if (hasCtx) { [ask, question] = actions()[0]; }
+  else return;
+  if (histOpen) closeHist();
+
+  // contextul atașat pleacă cu această întrebare
+  const cText = ctx.text, cFrom = ctx.from, cImgs = ctx.images.slice();
+  ctx.text = ""; ctx.from = ""; ctx.images = []; paintCtx();
   busy = true; q.value = ""; grow();
   const myConv = conv;
   ctrl = new AbortController();
   const signal = ctrl.signal;
   out.classList.add("has");
-  const turn = document.createElement("div");
-  turn.className = "turn";
-  turn.innerHTML = `<div class="ask"></div><div class="sources" hidden></div><div class="state"><i class="spin"></i><span></span></div>` +
-    `<details class="think" hidden><summary>Gândire</summary><div class="tbody"></div></details><div class="ans"></div><div class="meta" hidden></div>`;
-  turn.querySelector(".ask").textContent = question;
-  out.appendChild(turn);
+
+  let model = state.model, switched = false;
+  if (cImgs.length && model !== "qwen-27b") { state.model = model = "qwen-27b"; save(); paint(); switched = true; }
+  const ctxLabel = cText ? `${cFrom ? cFrom + " · " : ""}${cText.length.toLocaleString("ro-RO")} caractere` : "";
+  const userText = cText ? `Text${cFrom ? " (din " + cFrom + ")" : ""}:\n"""\n${cText}\n"""\n\n${question}` : question;
+  const imgParts = cImgs.map(u => ({ type: "image_url", image_url: { url: u } }));
+  const turn = makeTurn({ ask, ctxLabel, content: imgParts.length ? imgParts : "" });
   const el = n => turn.querySelector(n);
   const setState = t => { el(".state").hidden = !t; if (t) el(".state span").textContent = t; fit(); out.scrollTop = out.scrollHeight; };
+  const bail = () => { if (myConv === conv) { busy = false; ctrl = null; setState(null); } };
 
-  const model = state.model, think = state.think;
-  let src = [], content = question;
-  if (state.web) {
-    setState("Pregătesc căutarea…");
-    const sq = await searchQuery(question, model, signal);
-    setState(`Caut pe internet: „${sq}”…`);
-    src = (await native("search", { q: sq }).catch(() => null)) || [];
-    if (signal.aborted) { if (myConv === conv) { busy = false; ctrl = null; setState(null); } return; }
-    if (!src.length) {
-      el(".sources").hidden = false;
-      el(".sources").innerHTML = `<span class="src"><b>Căutarea nu a găsit nimic</b><span>răspund din ce știe modelul</span></span>`;
-    }
-    if (src.length) {
-      el(".sources").hidden = false;
-      el(".sources").innerHTML = src.map((r, k) =>
-        `<a class="src" href="${esc(r.url)}" title="${esc(r.title)}"><b>${k + 1}. ${esc(r.title)}</b><span>${esc(host(r.url))}</span></a>`).join("");
-      content = withSources(question, src);
+  // acțiunile rapide (Tradu, Rezumă…) lucrează doar pe textul atașat, fără căutări
+  const think = state.think, webMode = action ? 0 : state.web, useDocs = action ? false : state.docs;
+  const qbase = question + (cText ? "\n" + cText.slice(0, 400) : "");
+  const src = [], notes = [];
+  if (useDocs) {
+    setState("Caut în documentele tale…");
+    const kq = await searchQuery(qbase, model, signal, "docs");
+    if (signal.aborted) return bail();
+    const ds = (await native("docsSearch", { q: kq, raw: qbase }).catch(() => null)) || [];
+    src.push(...ds);
+    if (!ds.length) {
+      const s = await native("docsStatus");
+      notes.push(s && !s.files ? ["Nu ai documente încă", `pune fișiere în ${s.folder} (click)`, true]
+                               : ["Nimic găsit în documente", `căutat: ${kq}`, false]);
     }
   }
+  if (webMode) {
+    setState("Pregătesc căutarea…");
+    const sq = await searchQuery(qbase, model, signal, "web");
+    if (signal.aborted) return bail();
+    setState(`Caut pe internet: „${sq}”…`);
+    const ws = ((await native("search", { q: sq }).catch(() => null)) || []).map(r => ({ ...r, kind: "web" }));
+    if (signal.aborted) return bail();
+    if (webMode === 2 && ws.length) {
+      const social = /(^|\.)(youtube|youtu|facebook|instagram|tiktok|x|twitter|reddit|linkedin|pinterest)\.[a-z]+$/;
+      const top = ws.filter(r => !social.test(host(r.url))).slice(0, 4);
+      let n = 0;
+      setState(`Citesc paginile: 0 din ${top.length}…`);
+      await Promise.all(top.map(async r => {
+        const p = await native("fetchPage", { url: r.url }).catch(() => null);
+        const t = p?.text ? p.text.replace(/\s+/g, " ").trim() : p?.html ? extract(p.html) : "";
+        if (t.length > 300) r.full = t.slice(0, 6000);
+        n++;
+        if (!signal.aborted && myConv === conv) setState(`Citesc paginile: ${n} din ${top.length}…`);
+      }));
+      if (signal.aborted) return bail();
+    }
+    src.push(...ws);
+    if (!ws.length) notes.push(["Căutarea nu a găsit nimic", "răspund din ce știe modelul", false]);
+  }
+  paintSources(turn, src, notes);
+  const text0 = src.length ? withSources(userText, src) : userText;
+  const content = imgParts.length ? [{ type: "text", text: text0 }, ...imgParts] : text0;
+
   const s = statuses[model];
-  setState(s === "loaded" ? "Scrie…" : s === "sleeping" ? `Trezesc ${LABEL[model]}…` : `Încarc ${LABEL[model]} (câteva secunde)…`);
+  setState(s === "loaded" ? (imgParts.length ? "Mă uit la imagine…" : "Scrie…") : s === "sleeping" ? `Trezesc ${LABEL[model]}…` : `Încarc ${LABEL[model]} (câteva secunde)…`);
 
   let text = "", reasoning = "", timings = null, t0 = performance.now(), queued = false, folded = false, finished = false;
   const render = (final) => {
@@ -493,7 +890,7 @@ async function send() {
   try {
     const res = await streamFetch(direct + "/v1/chat/completions", {
         model, stream: true,
-        messages: [{ role: "system", content: sys() }, ...trimmed(history), { role: "user", content }],
+        messages: [{ role: "system", content: sys() }, ...trimmed(hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content }],
         chat_template_kwargs: { enable_thinking: think },
         temperature: think ? 0.6 : 0.7, top_p: think ? 0.95 : 0.8,
     }, signal);
@@ -522,8 +919,10 @@ async function send() {
   } catch (e) {
     if (e.name !== "AbortError") {
       setState(null);
-      el(".ans").insertAdjacentHTML("beforeend", `<p class="err">Eroare: ${esc(String(e.message || e))}</p>`);
-      if (serverUp === false || /fetch|load failed|connect/i.test(String(e.message))) native("startBackend");
+      let msg = String(e.message || e);
+      if (/image|mmproj|multimodal/i.test(msg) && imgParts.length) msg = "Modelul nu a putut citi imaginea. " + msg;
+      el(".ans").insertAdjacentHTML("beforeend", `<p class="err">Eroare: ${esc(msg)}</p>`);
+      if (serverUp === false || /fetch|load failed|connect/i.test(msg)) native("startBackend");
     } else if (!text) text = "_(oprit)_";
   }
   if (myConv !== conv) return;   // între timp s-a început o conversație nouă
@@ -531,11 +930,18 @@ async function send() {
   finished = true;
   render(true);
   if (text && !(signal.aborted && text === "_(oprit)_")) {
-    history.push({ role: "user", content }, { role: "assistant", content: text });
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
     const tps = timings?.predicted_per_second ? ` · ${timings.predicted_per_second.toFixed(0)} tok/s` : "";
+    const meta = `${LABEL[model]}${switched ? " (ales automat pentru imagine)" : ""}${think ? " · gândire" : ""}` +
+      `${src.length ? " · " + src.length + " surse" : ""}${webMode === 2 ? " · profund" : ""} · ${secs} s${tps}`;
+    const title = cText && action ? `${label}: „${cText.slice(0, 60).replace(/\s+/g, " ")}…”`
+      : imgParts.length && action ? `${label} (imagine)` : ask;
+    const t = { ask, title, ctxLabel, content, answer: text, reasoning, model, meta,
+                src: src.map(({ title, url, kind }) => ({ title, url, kind })) };
+    turns.push(t);
+    persist();
     el(".meta").hidden = false;
-    el(".meta").innerHTML = `<span>${LABEL[model]}${think ? " · gândire" : ""}${src.length ? " · " + src.length + " surse" : ""} · ${secs} s${tps}</span><button data-c>Copiază răspunsul</button>`;
+    el(".meta").innerHTML = `<span>${esc(meta)}</span><button data-c>Copiază răspunsul</button>`;
     el(".meta [data-c]").onclick = e => { copy(text); e.target.textContent = "Copiat ✓"; };
     fit();
   }

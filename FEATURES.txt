@@ -19,15 +19,32 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
 - Instalare o singură dată: ./install-quick.sh (pornește apoi singur la login)
 - ⌥Space (Option+Space) oriunde în macOS: fereastră tip Spotlight pentru întrebări rapide
 - Alegi din fereastră: Rapid · 9B sau Deștept · 27B (⌘1 / ⌘2)
-- Buton Internet (⌘I): modelul scrie singur interogarea, caută și răspunde cu surse [1] pe care dai click
+- Fereastra se mută trăgând de marginea de sus; se micșorează/mărește din colțul dreapta-jos
+  (își ține minte poziția și mărimea; dublu-click sus sau meniul ✨ o readuc la mijloc)
+- Internet (⌘I), 3 trepte: oprit → rapid (fragmente din rezultate) → profund (citește paginile întregi)
+  Modelul scrie singur interogarea și răspunde cu surse [1] pe care dai click
+- Documente (⌘D): întrebi despre fișierele tale (PDF, Word, text, Markdown, RTF, HTML)
+  - pune-le în ~/Documents/Chat Rapid Docs (sau alege alt folder din meniul ✨)
+  - indexare locală, automată, doar ce s-a schimbat; răspunsul arată fișierul și pagina
+- Text selectat: selectezi text în orice aplicație, apeși ⌥Space și apare atașat, cu butoane
+  Explică · Tradu · Rezumă · Corectează · Răspunde (prima dată: meniul ✨ → „Preia textul selectat”,
+  apoi permiți Chat Rapid în System Settings › Privacy › Accessibility)
+- ⌘⇧V: atașează ce e în clipboard (text, imagine sau fișier); text lung lipit devine atașament
+- Imagini: lipești (⌘V), tragi în fereastră sau ⌘⇧S / butonul de captură pentru o zonă de ecran;
+  merg automat pe 27B (singurul care vede imagini): Descrie · Extrage textul · Explică
+- Fișiere trase în fereastră: PDF / text / Markdown devin context pentru întrebare
+- Dictare (ține apăsat ⌥ sau butonul 🎤): Whisper local, română și engleză, ~1 s pe frază
+  - instalare o singură dată: ./install-quick.sh --voice (~1.6 GB); memoria se eliberează după 5 min
+- Istoric (⌘Y): conversațiile se salvează singure (ultimele 150), cu căutare; click = continui
 - Buton Gândire (⌘T): raționează înainte, gândirea apare pliată deasupra răspunsului
 - Răspuns formatat frumos: liste, tabele, cod cu buton „Copiază”, temă light/dark automată
-- Poți continua conversația; ⌘N începe una nouă; Esc ascunde (sau oprește răspunsul în curs)
+- ⌘N conversație nouă; Esc ascunde (sau oprește răspunsul în curs, pe loc)
 - Pin: fereastra rămâne deschisă cât lucrezi în altă aplicație
 - Iconița ✨ din bara de sus (dreapta), ca la Docker: arată ce model e în memorie și câtă memorie e ocupată
   - Pornește modelul rapid (9B) / deștept (27B)
   - Oprește modelul (eliberează memoria imediat)
   - Oprește tot / Pornește serverul
+  - Folderul cu documente, preluarea textului selectat, readucerea ferestrei la mijloc
   - ✨ = model în memorie, 🌙 = memorie liberă, ⏳ = se încarcă
 - Dacă serverul e oprit, ⌥Space îl pornește singur
 - Dezinstalare: ./install-quick.sh --remove

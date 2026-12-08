@@ -3,6 +3,10 @@
 import Cocoa
 import WebKit
 import Carbon.HIToolbox
+import ApplicationServices
+import AVFoundation
+import PDFKit
+import SQLite3
 
 final class Panel: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -20,19 +24,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var streamer: Streamer!
     var hotKeyOK = true
     var askItem = NSMenuItem()
+    var selItem = NSMenuItem()
+    var docsItem = NSMenuItem()
+    var docs: DocIndex!
+    var voice: Voice!
+    let support: URL = {
+        let u = ProcessInfo.processInfo.environment["CHATRAPID_SUPPORT"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("Chat Rapid", isDirectory: true)
+        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        return u
+    }()
+    var grabSelection: Bool {
+        get { UserDefaults.standard.object(forKey: "grabSelection") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "grabSelection") }
+    }
 
     func menuWillOpen(_ menu: NSMenu) {
         memLine.title = String(format: "   Memorie rezervată (model + sistem): %.1f GB", wiredGB())
         paintMenu(); refreshModels()
     }
-    let width: CGFloat = 760
-    let root = Bundle.main.object(forInfoDictionaryKey: "LLMRoot") as? String ?? ""
+    // mărimea și poziția alese de utilizator (trage de sus / din colțul dreapta-jos)
+    var width: CGFloat = CGFloat(UserDefaults.standard.object(forKey: "panelWidth") as? Double ?? 760)
+    var userMaxH: CGFloat? = (UserDefaults.standard.object(forKey: "panelMaxH") as? Double).map { CGFloat($0) }
+    var savedTopLeft: NSPoint? {
+        get { guard let a = UserDefaults.standard.array(forKey: "panelTopLeft") as? [Double], a.count == 2 else { return nil }
+              return NSPoint(x: a[0], y: a[1]) }
+        set { UserDefaults.standard.set(newValue.map { [Double($0.x), Double($0.y)] }, forKey: "panelTopLeft") }
+    }
+    var movingProgrammatically = false
+    let root = Bundle.main.object(forInfoDictionaryKey: "LLMRoot") as? String
+        ?? ProcessInfo.processInfo.environment["LLMROOT"] ?? ""
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        docs = DocIndex(db: support.appendingPathComponent("docs.sqlite"))
+        voice = Voice(root: root)
         buildMenu()
         buildPanel()
         buildStatusItem()
         registerHotKey()
+        docs.scan(force: true)
     }
 
     // ⌘C/⌘V/⌘A/⌘Z funcționează doar dacă există un meniu Edit.
@@ -91,6 +122,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         blur.addSubview(web)
         streamer = Streamer(web: web)
 
+        // bandă invizibilă sus pentru mutat fereastra (dublu-click = înapoi la mijloc)
+        let strip = DragStrip(frame: NSRect(x: 0, y: blur.bounds.height - 14, width: blur.bounds.width, height: 14))
+        strip.autoresizingMask = [.width, .minYMargin]
+        strip.onDouble = { [weak self] in self?.resetPlacement() }
+        blur.addSubview(strip)
+        // colț dreapta-jos pentru lățime / înălțime maximă
+        let grip = ResizeGrip(frame: NSRect(x: blur.bounds.width - 18, y: 0, width: 18, height: 18))
+        grip.autoresizingMask = [.minXMargin, .maxYMargin]
+        grip.onResize = { [weak self] start, dw, dh in self?.userResize(start: start, dw: dw, dh: dh) }
+        grip.onEnd = { [weak self] in self?.saveSize() }
+        blur.addSubview(grip)
+
         if let url = Bundle.main.url(forResource: "index", withExtension: "html") {
             web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         }
@@ -129,6 +172,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         itemUnload = add("Oprește modelul (eliberează memoria)", #selector(unloadAll))
         m.addItem(.separator())
         itemServer = add("Oprește tot (server + interfață)", #selector(toggleServer))
+        m.addItem(.separator())
+        selItem = add("Preia textul selectat la ⌥Space", #selector(toggleGrab))
+        docsItem = add("Documente…", #selector(openDocsFolder))
+        _ = add("Alege folderul cu documente…", #selector(chooseDocsFolder))
+        _ = add("Readu fereastra la mijloc (mărime inițială)", #selector(resetPlacement))
         m.addItem(.separator())
         let quit = NSMenuItem(title: "Ieșire din Chat Rapid", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.target = NSApp
@@ -231,6 +279,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         itemUnload.isEnabled = !busy && serverUp && models.values.contains { $0 == "loaded" || $0 == "loading" }
         itemServer.title = serverUp ? "Oprește tot (server + interfață)" : "Pornește serverul (fără model)"
         itemServer.isEnabled = !busy
+
+        let trusted = AXIsProcessTrusted()
+        selItem.state = grabSelection && trusted ? .on : .off
+        selItem.title = grabSelection && !trusted ? "Preia textul selectat la ⌥Space (cere permisiune…)"
+                                                  : "Preia textul selectat la ⌥Space"
+        let st = docs.status()
+        docsItem.title = "Deschide folderul cu documente (\(st["files"] as? Int ?? 0) fișiere)"
+    }
+
+    @objc func toggleGrab() {
+        if grabSelection && !AXIsProcessTrusted() {
+            askAccessibility()
+        } else {
+            grabSelection.toggle()
+            if grabSelection && !AXIsProcessTrusted() { askAccessibility() }
+        }
+        paintMenu()
+    }
+
+    func askAccessibility() {
+        let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(opts)
+    }
+
+    @objc func openDocsFolder() {
+        NSWorkspace.shared.open(docs.folder)
+    }
+
+    @objc func chooseDocsFolder() {
+        let p = NSOpenPanel()
+        p.canChooseDirectories = true
+        p.canChooseFiles = false
+        p.canCreateDirectories = true
+        p.prompt = "Folosește folderul"
+        p.message = "Alege folderul cu documentele despre care vrei să întrebi (PDF, Word, text, Markdown)"
+        p.directoryURL = docs.folder
+        NSApp.activate(ignoringOtherApps: true)
+        if p.runModal() == .OK, let u = p.url { docs.setFolder(u); paintMenu() }
     }
 
     func post(_ path: String, _ model: String) {
@@ -302,22 +388,94 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     // MARK: fereastra
 
     func toggle() {
-        if panel.isVisible && panel.isKeyWindow { hidePanel() } else { showPanel() }
+        if panel.isVisible && panel.isKeyWindow { hidePanel(); return }
+        captureSelection { [weak self] text, app in
+            guard let self = self else { return }
+            self.showPanel()
+            if let text = text { self.callJS("setContext", text, app ?? "") }
+        }
+    }
+
+    func callJS(_ fn: String, _ args: Any...) {
+        guard let data = try? JSONSerialization.data(withJSONObject: args),
+              let a = String(data: data, encoding: .utf8) else { return }
+        web.evaluateJavaScript("window.\(fn) && \(fn)(...\(a))")
+    }
+
+    // Textul selectat în aplicația din față: întâi prin Accessibility, altfel cu un ⌘C simulat
+    // (clipboardul de dinainte e pus la loc). Necesită permisiunea Accessibility.
+    func captureSelection(done: @escaping (String?, String?) -> Void) {
+        guard grabSelection, AXIsProcessTrusted(),
+              let front = NSWorkspace.shared.frontmostApplication,
+              front.processIdentifier != getpid() else { done(nil, nil); return }
+        let appName = front.localizedName
+        let finish: (String?) -> Void = { s in
+            let t = s?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            done(t.isEmpty ? nil : String(t.prefix(40000)), appName)
+        }
+        let axApp = AXUIElementCreateApplication(front.processIdentifier)
+        var focused: CFTypeRef?
+        if AXUIElementCopyAttributeValue(axApp, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
+           let el = focused, CFGetTypeID(el) == AXUIElementGetTypeID() {
+            var sel: CFTypeRef?
+            let r = AXUIElementCopyAttributeValue(el as! AXUIElement, kAXSelectedTextAttribute as CFString, &sel)
+            if r == .success, let s = sel as? String {
+                finish(s)       // "" = nimic selectat, nu mai încercăm ⌘C
+                return
+            }
+        }
+        // aplicația nu expune selecția (Chrome, Electron…): ⌘C
+        let pb = NSPasteboard.general
+        let saved: [[NSPasteboard.PasteboardType: Data]] = (pb.pasteboardItems ?? []).map { item in
+            var d: [NSPasteboard.PasteboardType: Data] = [:]
+            for t in item.types { if let v = item.data(forType: t) { d[t] = v } }
+            return d
+        }
+        let before = pb.changeCount
+        let src = CGEventSource(stateID: .hidSystemState)
+        for down in [true, false] {
+            let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(kVK_ANSI_C), keyDown: down)
+            e?.flags = .maskCommand
+            e?.postToPid(front.processIdentifier)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            guard pb.changeCount != before else { finish(nil); return }
+            let s = pb.string(forType: .string)
+            pb.clearContents()
+            if !saved.isEmpty {
+                pb.writeObjects(saved.map { dict -> NSPasteboardItem in
+                    let it = NSPasteboardItem()
+                    for (t, v) in dict { it.setData(v, forType: t) }
+                    return it
+                })
+            }
+            finish(s)
+        }
     }
 
     @objc func showPanel() {
         if !panel.isVisible {
-            let screen = NSScreen.screens.first { NSPointInRect(NSEvent.mouseLocation, $0.frame) }
-                ?? NSScreen.main!
-            let vf = screen.visibleFrame
             let h = panel.frame.height
-            let top = vf.maxY - vf.height * 0.18
-            panel.setFrame(NSRect(x: vf.midX - width / 2, y: top - h, width: width, height: h), display: true)
+            var origin: NSPoint
+            if let tl = savedTopLeft,
+               NSScreen.screens.contains(where: { NSPointInRect(NSPoint(x: tl.x + 40, y: tl.y - 10), $0.visibleFrame) }) {
+                origin = NSPoint(x: tl.x, y: tl.y - h)
+            } else {
+                let screen = NSScreen.screens.first { NSPointInRect(NSEvent.mouseLocation, $0.frame) }
+                    ?? NSScreen.main!
+                let vf = screen.visibleFrame
+                let top = vf.maxY - vf.height * 0.18
+                origin = NSPoint(x: vf.midX - width / 2, y: top - h)
+            }
+            movingProgrammatically = true
+            panel.setFrame(NSRect(origin: origin, size: NSSize(width: width, height: h)), display: true)
+            movingProgrammatically = false
         }
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(web)
         web.evaluateJavaScript("window.onShow && onShow()")
+        docs.scan(force: false)
     }
 
     @objc func hidePanel() {
@@ -333,15 +491,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if !pinned { panel.orderOut(nil) }
     }
 
+    var lastWanted: CGFloat = 120
     func resize(to h: CGFloat) {
+        lastWanted = h
         let screen = panel.screen ?? NSScreen.main!
-        let maxH = screen.visibleFrame.height * 0.8
+        let maxH = min(screen.visibleFrame.height * 0.8, userMaxH ?? .greatestFiniteMagnitude)
         let newH = min(max(h, 60), maxH)
         var f = panel.frame
         let top = f.maxY
         f.size.height = newH
         f.origin.y = top - newH
+        movingProgrammatically = true
         panel.setFrame(f, display: true, animate: false)
+        movingProgrammatically = false
+    }
+
+    func windowDidMove(_ notification: Notification) {
+        if !movingProgrammatically { savedTopLeft = NSPoint(x: panel.frame.minX, y: panel.frame.maxY) }
+    }
+
+    func userResize(start: NSRect, dw: CGFloat, dh: CGFloat) {
+        width = min(max(start.width + dw, 440), 1600)
+        userMaxH = max(start.height + dh, 150)
+        var f = panel.frame
+        f.size.width = width
+        movingProgrammatically = true
+        panel.setFrame(f, display: true, animate: false)
+        movingProgrammatically = false
+        resize(to: lastWanted)
+    }
+
+    func saveSize() {
+        UserDefaults.standard.set(Double(width), forKey: "panelWidth")
+        if let m = userMaxH { UserDefaults.standard.set(Double(m), forKey: "panelMaxH") }
+    }
+
+    @objc func resetPlacement() {
+        savedTopLeft = nil
+        width = 760; userMaxH = nil
+        UserDefaults.standard.removeObject(forKey: "panelWidth")
+        UserDefaults.standard.removeObject(forKey: "panelMaxH")
+        if panel.isVisible { panel.orderOut(nil); showPanel() }
     }
 
     // MARK: punte JS ↔ Swift
@@ -376,6 +566,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             replyHandler(true, nil)
         case "startBackend":
             startBackend(); replyHandler(true, nil)
+        case "clipboard":
+            replyHandler(readClipboard(), nil)
+        case "screenshot":
+            screenshot { replyHandler($0, nil) }
+        case "pdfText":
+            let d = Data(base64Encoded: body["data"] as? String ?? "") ?? Data()
+            replyHandler(PDFDocument(data: d)?.string ?? "", nil)
+        case "fetchPage":
+            fetchPage(body["url"] as? String ?? "") { replyHandler($0, nil) }
+        case "histList":
+            replyHandler(History.list(in: support), nil)
+        case "histLoad":
+            replyHandler(History.load(body["id"] as? String ?? "", in: support), nil)
+        case "histSave":
+            History.save(id: body["id"] as? String ?? "", data: body["data"] as? String ?? "",
+                         meta: body["meta"] as? [String: Any] ?? [:], in: support)
+            replyHandler(true, nil)
+        case "histDelete":
+            History.delete(body["id"] as? String ?? "", in: support); replyHandler(true, nil)
+        case "docsSearch":
+            docs.search(body["q"] as? String ?? "", fallback: body["raw"] as? String ?? "") { replyHandler($0, nil) }
+        case "docsStatus":
+            replyHandler(docs.status(), nil)
+        case "docsOpen":
+            openDocsFolder(); replyHandler(true, nil)
+        case "micStart":
+            voice.start { replyHandler($0, nil) }
+        case "micStop":
+            voice.stop { replyHandler($0, nil) }
+        case "micCancel":
+            voice.cancel(); replyHandler(true, nil)
         default:
             replyHandler(nil, "unknown command")
         }
@@ -424,6 +645,487 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let u = action.request.url { NSWorkspace.shared.open(u) }
         return nil
+    }
+}
+
+// MARK: clipboard, captură de ecran, pagini web
+
+extension AppDelegate {
+    func readClipboard() -> [String: Any] {
+        let pb = NSPasteboard.general
+        if let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
+           let u = urls.first {
+            let ext = u.pathExtension.lowercased()
+            if ["png", "jpg", "jpeg", "gif", "heic", "tiff", "webp", "bmp"].contains(ext),
+               let img = NSImage(contentsOf: u), let png = pngData(img) {
+                return ["image": "data:image/png;base64," + png.base64EncodedString()]
+            }
+            if let t = DocIndex.extract(u).map({ $0.text }).joined(separator: "\n\n") as String?, !t.isEmpty {
+                return ["text": String(t.prefix(40000)), "name": u.lastPathComponent]
+            }
+        }
+        if pb.types?.contains(where: { $0 == .png || $0 == .tiff }) == true,
+           let img = NSImage(pasteboard: pb), let png = pngData(img) {
+            return ["image": "data:image/png;base64," + png.base64EncodedString()]
+        }
+        if let s = pb.string(forType: .string), !s.isEmpty { return ["text": String(s.prefix(40000))] }
+        return [:]
+    }
+
+    func pngData(_ img: NSImage) -> Data? {
+        guard let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) else { return nil }
+        return rep.representation(using: .png, properties: [:])
+    }
+
+    func screenshot(done: @escaping (String?) -> Void) {
+        let path = NSTemporaryDirectory() + "chatrapid-\(UUID().uuidString).png"
+        let wasPinned = pinned
+        pinned = true                // să nu se închidă panoul cât facem captura
+        panel.orderOut(nil)
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        p.arguments = ["-i", "-x", path]
+        p.terminationHandler = { [weak self] _ in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.pinned = wasPinned
+                self.showPanel()
+                let d = FileManager.default.contents(atPath: path)
+                try? FileManager.default.removeItem(atPath: path)
+                done(d.map { "data:image/png;base64," + $0.base64EncodedString() })
+            }
+        }
+        do { try p.run() } catch { pinned = wasPinned; showPanel(); done(nil) }
+    }
+
+    // descarcă o pagină pentru modul „Internet profund” (textul îl extrage pagina, cu DOMParser)
+    func fetchPage(_ s: String, done: @escaping ([String: Any]) -> Void) {
+        guard let u = URL(string: s), ["http", "https"].contains(u.scheme ?? "") else { done(["error": "URL invalid"]); return }
+        var req = URLRequest(url: u)
+        req.timeoutInterval = 8
+        req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+                     forHTTPHeaderField: "User-Agent")
+        req.setValue("ro,en;q=0.8", forHTTPHeaderField: "Accept-Language")
+        URLSession.shared.dataTask(with: req) { data, resp, err in
+            var out: [String: Any] = [:]
+            if let data = data, data.count <= 3_000_000, let http = resp as? HTTPURLResponse, http.statusCode < 400 {
+                let type = (http.mimeType ?? "").lowercased()
+                if type.contains("pdf") {
+                    out["text"] = String((PDFDocument(data: data)?.string ?? "").prefix(20000))
+                } else if type.contains("html") || type.hasPrefix("text/") || type.isEmpty {
+                    var enc = String.Encoding.utf8
+                    if let n = http.textEncodingName {
+                        let cf = CFStringConvertIANACharSetNameToEncoding(n as CFString)
+                        if cf != kCFStringEncodingInvalidId { enc = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(cf)) }
+                    }
+                    let html = String(data: data, encoding: enc) ?? String(decoding: data, as: UTF8.self)
+                    out[type.contains("html") || type.isEmpty ? "html" : "text"] = html
+                } else { out["error"] = "tip nesuportat: \(type)" }
+            } else {
+                out["error"] = err?.localizedDescription ?? "pagina nu s-a putut citi"
+            }
+            DispatchQueue.main.async { done(out) }
+        }.resume()
+    }
+}
+
+// MARK: istoricul conversațiilor (~/Library/Application Support/Chat Rapid/history)
+
+enum History {
+    static func dir(_ base: URL) -> URL {
+        let d = base.appendingPathComponent("history", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }
+    static func safe(_ id: String) -> String? {
+        let ok = id.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
+        return ok && !id.isEmpty && id.count < 64 ? id : nil
+    }
+    static func indexURL(_ base: URL) -> URL { dir(base).appendingPathComponent("index.json") }
+    static func readIndex(_ base: URL) -> [[String: Any]] {
+        guard let d = try? Data(contentsOf: indexURL(base)),
+              let a = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]] else { return [] }
+        return a
+    }
+    static func writeIndex(_ a: [[String: Any]], _ base: URL) {
+        if let d = try? JSONSerialization.data(withJSONObject: a) { try? d.write(to: indexURL(base), options: .atomic) }
+    }
+    static func list(in base: URL) -> [[String: Any]] {
+        readIndex(base).sorted { ($0["updated"] as? Double ?? 0) > ($1["updated"] as? Double ?? 0) }
+    }
+    static func load(_ id: String, in base: URL) -> String? {
+        guard let id = safe(id) else { return nil }
+        return try? String(contentsOf: dir(base).appendingPathComponent(id + ".json"), encoding: .utf8)
+    }
+    static func save(id: String, data: String, meta: [String: Any], in base: URL) {
+        guard let id = safe(id) else { return }
+        try? data.write(to: dir(base).appendingPathComponent(id + ".json"), atomically: true, encoding: .utf8)
+        var idx = readIndex(base).filter { $0["id"] as? String != id }
+        var m = meta; m["id"] = id
+        idx.append(m)
+        idx.sort { ($0["updated"] as? Double ?? 0) > ($1["updated"] as? Double ?? 0) }
+        for old in idx.dropFirst(150) {
+            if let oid = old["id"] as? String { try? FileManager.default.removeItem(at: dir(base).appendingPathComponent(oid + ".json")) }
+        }
+        writeIndex(Array(idx.prefix(150)), base)
+    }
+    static func delete(_ id: String, in base: URL) {
+        guard let id = safe(id) else { return }
+        try? FileManager.default.removeItem(at: dir(base).appendingPathComponent(id + ".json"))
+        writeIndex(readIndex(base).filter { $0["id"] as? String != id }, base)
+    }
+}
+
+// MARK: documentele tale: index full-text local (SQLite FTS5), fără model de embedding
+
+final class DocIndex {
+    private var db: OpaquePointer?
+    private let q = DispatchQueue(label: "chatrapid.docs")
+    private(set) var folder: URL
+    private var scanning = false
+    private var lastScan = Date.distantPast
+    private var counts = (files: 0, chunks: 0)
+    static let exts: Set<String> = ["pdf", "txt", "md", "markdown", "rtf", "docx", "doc", "odt", "html", "htm", "csv", "tex", "org"]
+    private let TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+    init(db path: URL) {
+        let saved = UserDefaults.standard.string(forKey: "docsFolder")
+        folder = saved.map { URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents/Chat Rapid Docs", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        q.sync {
+            if sqlite3_open(path.path, &db) != SQLITE_OK { db = nil; return }
+            exec("PRAGMA journal_mode=WAL")
+            exec("CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, mtime REAL, size INTEGER)")
+            exec("CREATE VIRTUAL TABLE IF NOT EXISTS chunks USING fts5(path UNINDEXED, page UNINDEXED, text, tokenize='unicode61 remove_diacritics 2')")
+            countRows()
+        }
+    }
+
+    func setFolder(_ u: URL) {
+        UserDefaults.standard.set(u.path, forKey: "docsFolder")
+        q.async {
+            self.folder = u
+            self.exec("DELETE FROM chunks"); self.exec("DELETE FROM files")
+            self.countRows()
+        }
+        scan(force: true)
+    }
+
+    func status() -> [String: Any] {
+        q.sync {
+            let home = FileManager.default.homeDirectoryForCurrentUser.path
+            return ["folder": folder.path.replacingOccurrences(of: home, with: "~"),
+                    "files": counts.files, "chunks": counts.chunks, "indexing": scanning]
+        }
+    }
+
+    @discardableResult private func exec(_ sql: String) -> Bool {
+        sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK
+    }
+
+    private func countRows() {
+        func one(_ sql: String) -> Int {
+            var st: OpaquePointer?; defer { sqlite3_finalize(st) }
+            guard sqlite3_prepare_v2(db, sql, -1, &st, nil) == SQLITE_OK, sqlite3_step(st) == SQLITE_ROW else { return 0 }
+            return Int(sqlite3_column_int64(st, 0))
+        }
+        counts = (one("SELECT count(*) FROM files"), one("SELECT count(*) FROM chunks"))
+    }
+
+    // reindexează doar ce s-a schimbat (după data modificării și mărime)
+    func scan(force: Bool) {
+        q.async {
+            guard self.db != nil, !self.scanning, force || Date().timeIntervalSince(self.lastScan) > 30 else { return }
+            self.scanning = true
+            defer { self.scanning = false; self.lastScan = Date(); self.countRows() }
+            let fm = FileManager.default
+            var present: [String: (Double, Int)] = [:]
+            let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey]
+            if let en = fm.enumerator(at: self.folder, includingPropertiesForKeys: keys,
+                                      options: [.skipsHiddenFiles, .skipsPackageDescendants]) {
+                for case let u as URL in en {
+                    guard DocIndex.exts.contains(u.pathExtension.lowercased()),
+                          let v = try? u.resourceValues(forKeys: Set(keys)), v.isRegularFile == true,
+                          let size = v.fileSize, size < 80_000_000 else { continue }
+                    present[u.path] = (v.contentModificationDate?.timeIntervalSince1970 ?? 0, size)
+                    if present.count >= 5000 { break }
+                }
+            }
+            var known: [String: (Double, Int)] = [:]
+            var st: OpaquePointer?
+            if sqlite3_prepare_v2(self.db, "SELECT path, mtime, size FROM files", -1, &st, nil) == SQLITE_OK {
+                while sqlite3_step(st) == SQLITE_ROW {
+                    known[String(cString: sqlite3_column_text(st, 0))] = (sqlite3_column_double(st, 1), Int(sqlite3_column_int64(st, 2)))
+                }
+            }
+            sqlite3_finalize(st)
+            for path in known.keys where present[path] == nil { self.remove(path) }
+            for (path, meta) in present {
+                if let k = known[path], k.0 == meta.0, k.1 == meta.1 { continue }
+                let parts = DocIndex.extract(URL(fileURLWithPath: path))
+                self.exec("BEGIN")
+                self.remove(path)
+                var ins: OpaquePointer?
+                sqlite3_prepare_v2(self.db, "INSERT INTO chunks(path, page, text) VALUES(?,?,?)", -1, &ins, nil)
+                var n = 0
+                for part in parts {
+                    for chunk in DocIndex.chunks(part.text) {
+                        sqlite3_bind_text(ins, 1, path, -1, self.TRANSIENT)
+                        sqlite3_bind_int(ins, 2, Int32(part.page))
+                        sqlite3_bind_text(ins, 3, chunk, -1, self.TRANSIENT)
+                        sqlite3_step(ins); sqlite3_reset(ins)
+                        n += 1
+                        if n >= 4000 { break }
+                    }
+                }
+                sqlite3_finalize(ins)
+                var up: OpaquePointer?
+                sqlite3_prepare_v2(self.db, "INSERT OR REPLACE INTO files(path, mtime, size) VALUES(?,?,?)", -1, &up, nil)
+                sqlite3_bind_text(up, 1, path, -1, self.TRANSIENT)
+                sqlite3_bind_double(up, 2, meta.0)
+                sqlite3_bind_int64(up, 3, Int64(meta.1))
+                sqlite3_step(up); sqlite3_finalize(up)
+                self.exec("COMMIT")
+            }
+        }
+    }
+
+    private func remove(_ path: String) {
+        for sql in ["DELETE FROM chunks WHERE path = ?", "DELETE FROM files WHERE path = ?"] {
+            var st: OpaquePointer?
+            sqlite3_prepare_v2(db, sql, -1, &st, nil)
+            sqlite3_bind_text(st, 1, path, -1, TRANSIENT)
+            sqlite3_step(st); sqlite3_finalize(st)
+        }
+    }
+
+    // textul unui fișier, pe pagini (PDF) sau dintr-o bucată
+    static func extract(_ u: URL) -> [(page: Int, text: String)] {
+        let ext = u.pathExtension.lowercased()
+        switch ext {
+        case "pdf":
+            guard let pdf = PDFDocument(url: u) else { return [] }
+            return (0..<min(pdf.pageCount, 2000)).compactMap { i in
+                guard let s = pdf.page(at: i)?.string, !s.isEmpty else { return nil }
+                return (i + 1, s)
+            }
+        case "rtf", "docx", "doc", "odt":
+            let type: NSAttributedString.DocumentType = ext == "rtf" ? .rtf : ext == "docx" ? .officeOpenXML : ext == "doc" ? .docFormat : .openDocument
+            guard let a = try? NSAttributedString(url: u, options: [.documentType: type], documentAttributes: nil) else { return [] }
+            return [(0, a.string)]
+        case "html", "htm":
+            guard let d = try? Data(contentsOf: u) else { return [] }
+            var s = String(decoding: d, as: UTF8.self)
+            for pat in ["(?is)<(script|style)[^>]*>.*?</\\1>", "(?s)<[^>]+>"] {
+                s = s.replacingOccurrences(of: pat, with: " ", options: .regularExpression)
+            }
+            s = s.replacingOccurrences(of: "&nbsp;", with: " ").replacingOccurrences(of: "&amp;", with: "&")
+            return [(0, s)]
+        default:
+            guard let d = try? Data(contentsOf: u) else { return [] }
+            return [(0, String(data: d, encoding: .utf8) ?? String(data: d, encoding: .isoLatin1) ?? "")]
+        }
+    }
+
+    // bucăți de ~1500 de caractere, tăiate la paragrafe
+    static func chunks(_ text: String) -> [String] {
+        var out: [String] = [], cur = ""
+        let paras = text.replacingOccurrences(of: "\r", with: "")
+            .components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        for p in paras {
+            var p = Substring(p)
+            while p.count > 1500 {
+                if !cur.isEmpty { out.append(cur); cur = "" }
+                out.append(String(p.prefix(1500))); p = p.dropFirst(1500)
+            }
+            if cur.count + p.count > 1500 { out.append(cur); cur = "" }
+            cur += (cur.isEmpty ? "" : "\n") + p
+        }
+        if cur.trimmingCharacters(in: .whitespacesAndNewlines).count > 20 { out.append(cur) }
+        return out
+    }
+
+    // cuvinte cheie → interogare FTS5: fiecare cuvânt OR, cu prefix pentru flexiuni (casa/casei/caselor)
+    static func ftsQuery(_ s: String) -> String {
+        let stop: Set<String> = ["care", "este", "sunt", "pentru", "despre", "the", "and", "what", "with", "din", "the", "unde", "cand", "când", "cum", "ce", "mai", "sau"]
+        var seen = Set<String>(), terms: [String] = []
+        let words = s.lowercased().split { !($0.isLetter || $0.isNumber) }.map(String.init)
+        for w in words where (w.count >= 3 || w.allSatisfy(\.isNumber)) && !stop.contains(w) && !seen.contains(w) {
+            seen.insert(w)
+            terms.append(w.count >= 6 ? "\"\(w.prefix(max(4, w.count - 2)))\"*" : "\"\(w)\"")
+            if terms.count >= 12 { break }
+        }
+        return terms.joined(separator: " OR ")
+    }
+
+    func search(_ query: String, fallback: String, done: @escaping ([[String: Any]]) -> Void) {
+        q.async {
+            var out: [[String: Any]] = []
+            for text in [query, fallback] where out.isEmpty {
+                let fts = DocIndex.ftsQuery(text)
+                guard !fts.isEmpty, self.db != nil else { continue }
+                var st: OpaquePointer?
+                let sql = "SELECT path, page, text FROM chunks WHERE chunks MATCH ? ORDER BY bm25(chunks) LIMIT 6"
+                guard sqlite3_prepare_v2(self.db, sql, -1, &st, nil) == SQLITE_OK else { continue }
+                sqlite3_bind_text(st, 1, fts, -1, self.TRANSIENT)
+                while sqlite3_step(st) == SQLITE_ROW {
+                    let path = String(cString: sqlite3_column_text(st, 0))
+                    let page = Int(sqlite3_column_int(st, 1))
+                    let name = (path as NSString).lastPathComponent
+                    out.append(["title": page > 0 ? "\(name) · pag. \(page)" : name,
+                                "url": URL(fileURLWithPath: path).absoluteString,
+                                "content": String(cString: sqlite3_column_text(st, 2)),
+                                "kind": "doc"])
+                }
+                sqlite3_finalize(st)
+            }
+            DispatchQueue.main.async { done(out) }
+        }
+    }
+}
+
+// MARK: dictare: Whisper local (mlx-whisper, src/transcribe.py) pornit la nevoie
+
+final class Voice: NSObject {
+    let root: String
+    var recorder: AVAudioRecorder?
+    var file: URL?
+    let port = 8082
+    var python: String { root + "/runtime/whisper-venv/bin/python" }
+
+    init(root: String) { self.root = root }
+
+    var installed: Bool {
+        FileManager.default.isExecutableFile(atPath: python)
+            && FileManager.default.fileExists(atPath: root + "/src/transcribe.py")
+    }
+
+    func start(reply: @escaping ([String: Any]) -> Void) {
+        guard installed else {
+            reply(["error": "Dictarea nu e instalată. Rulează în Terminal: ./install-quick.sh --voice"]); return
+        }
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: break
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .audio) { ok in
+                DispatchQueue.main.async {
+                    if ok { self.start(reply: reply) }
+                    else { reply(["error": "Fără acces la microfon."]) }
+                }
+            }
+            return
+        default:
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
+            reply(["error": "Microfonul e blocat pentru Chat Rapid: permite-l în System Settings › Privacy › Microphone."]); return
+        }
+        ensureServer()
+        let u = URL(fileURLWithPath: NSTemporaryDirectory() + "chatrapid-voice.wav")
+        try? FileManager.default.removeItem(at: u)
+        let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000,
+                                       AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16,
+                                       AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false]
+        do {
+            let r = try AVAudioRecorder(url: u, settings: settings)
+            guard r.record() else { reply(["error": "Nu pot porni înregistrarea."]); return }
+            recorder = r; file = u
+            reply(["ok": true])
+        } catch { reply(["error": "Microfon: \(error.localizedDescription)"]) }
+    }
+
+    func cancel() { recorder?.stop(); recorder = nil }
+
+    func stop(reply: @escaping ([String: Any]) -> Void) {
+        guard let r = recorder, let u = file else { reply(["error": "Nu înregistrez."]); return }
+        let secs = r.currentTime
+        r.stop(); recorder = nil
+        if secs < 0.4 { reply(["text": ""]); return }
+        guard let audio = try? Data(contentsOf: u) else { reply(["error": "Înregistrare goală."]); return }
+        waitReady(deadline: Date().addingTimeInterval(90)) { ok in
+            guard ok else { reply(["error": "Serverul de dictare nu a pornit (vezi logs/whisper.log)."]); return }
+            var req = URLRequest(url: URL(string: "http://127.0.0.1:\(self.port)/transcribe")!)
+            req.httpMethod = "POST"
+            req.httpBody = audio
+            req.timeoutInterval = 120
+            URLSession.shared.dataTask(with: req) { data, _, err in
+                var out: [String: Any] = ["error": err?.localizedDescription ?? "Transcriere eșuată."]
+                if let d = data, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
+                    out = j["text"] != nil ? ["text": j["text"]!, "language": j["language"] ?? ""] : ["error": j["error"] ?? "eroare"]
+                }
+                DispatchQueue.main.async { reply(out) }
+            }.resume()
+        }
+    }
+
+    func health(_ done: @escaping (Bool) -> Void) {
+        var req = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/health")!)
+        req.timeoutInterval = 1
+        URLSession.shared.dataTask(with: req) { _, resp, _ in
+            done((resp as? HTTPURLResponse)?.statusCode == 200)
+        }.resume()
+    }
+
+    var starting = false
+    func ensureServer() {
+        health { up in
+            DispatchQueue.main.async {
+                guard !up, !self.starting else { return }
+                self.starting = true
+                let p = Process()
+                p.executableURL = URL(fileURLWithPath: "/bin/bash")
+                p.arguments = ["-c", "cd \"$0\" && exec \"$1\" src/transcribe.py --port \"$2\" >> logs/whisper.log 2>&1",
+                               self.root, self.python, String(self.port)]
+                p.terminationHandler = { _ in DispatchQueue.main.async { self.starting = false } }
+                do { try p.run() } catch { self.starting = false }
+            }
+        }
+    }
+
+    func waitReady(deadline: Date, done: @escaping (Bool) -> Void) {
+        health { up in
+            if up { DispatchQueue.main.async { done(true) }; return }
+            if Date() > deadline { DispatchQueue.main.async { done(false) }; return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                if !self.starting { self.ensureServer() }
+                self.waitReady(deadline: deadline, done: done)
+            }
+        }
+    }
+}
+
+// bandă de sus: trage ca să muți fereastra
+final class DragStrip: NSView {
+    var onDouble: (() -> Void)?
+    override func mouseDown(with e: NSEvent) {
+        if e.clickCount == 2 { onDouble?(); return }
+        window?.performDrag(with: e)
+    }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+// colțul dreapta-jos: trage ca să schimbi lățimea și înălțimea maximă
+final class ResizeGrip: NSView {
+    var onResize: ((NSRect, CGFloat, CGFloat) -> Void)?
+    var onEnd: (() -> Void)?
+    private var start = NSPoint.zero, startFrame = NSRect.zero
+    override func mouseDown(with e: NSEvent) { start = NSEvent.mouseLocation; startFrame = window?.frame ?? .zero }
+    override func mouseDragged(with e: NSEvent) {
+        let p = NSEvent.mouseLocation
+        onResize?(startFrame, p.x - start.x, start.y - p.y)
+    }
+    override func mouseUp(with e: NSEvent) { onEnd?() }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .crosshair) }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func draw(_ r: NSRect) {
+        NSColor.secondaryLabelColor.withAlphaComponent(0.5).setStroke()
+        for k in [5.0, 9.0, 13.0] {
+            let p = NSBezierPath()
+            p.move(to: NSPoint(x: bounds.maxX - 4, y: 4 + 13 - k + 0))
+            p.line(to: NSPoint(x: bounds.maxX - 4 - k, y: 4))
+            p.lineWidth = 1.2
+            p.stroke()
+        }
     }
 }
 

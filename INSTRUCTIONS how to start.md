@@ -36,6 +36,14 @@ Instalare (o singură dată, pornește apoi singur la login):
   Enter trimite, Esc ascunde, ⌘N conversație nouă, ⌘I internet, ⌘T gândire, ⌘1/⌘2 model.
 - **Iconița ✨ din dreapta-sus** (lângă Docker): pornești modelul 9B sau 27B, îl oprești ca să
   eliberezi memoria, sau oprești/pornești tot serverul.
+- **Fereastra** se mută trăgând de marginea de sus și se micșorează din colțul dreapta-jos.
+- **Internet** (⌘I) are 3 trepte: oprit → rapid (fragmente) → profund (citește paginile întregi).
+- **Documente** (⌘D): pune PDF-uri, Word, text în `~/Documents/Chat Rapid Docs` și întreabă despre ele.
+- **Text selectat**: selectezi text oriunde, apeși ⌥Space → Explică / Tradu / Rezumă / Corectează.
+  Prima dată: meniul ✨ → „Preia textul selectat” și permiți Chat Rapid la Privacy › Accessibility.
+- **Imagini**: ⌘V, trage în fereastră sau ⌘⇧S (captură de ecran); le citește modelul 27B.
+- **Dictare**: `./install-quick.sh --voice` o dată, apoi ține apăsat ⌥ (sau 🎤) și vorbește.
+- **Istoric** (⌘Y): conversațiile se salvează singure; le cauți și le continui.
 - După ce modifici `quick/`, rulează din nou `./install-quick.sh`. Dezinstalare: `./install-quick.sh --remove`.
 
 ## 2. Alegerea modelului (din interfață, fără Terminal)
