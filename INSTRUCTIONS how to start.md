@@ -37,7 +37,8 @@ Instalare (o singură dată, pornește apoi singur la login):
 - **Iconița ✨ din dreapta-sus** (lângă Docker): pornești modelul 9B sau 27B, îl oprești ca să
   eliberezi memoria, sau oprești/pornești tot serverul.
 - **Fereastra** se mută trăgând de marginea de sus și se micșorează din colțul dreapta-jos.
-- **Internet** (⌘I) are 3 trepte: oprit → rapid (fragmente) → profund (citește paginile întregi).
+- **Internet** (⌘I) are 4 trepte: oprit → rapid (fragmente) → profund (pagini întregi) → **Research**
+  (cercetare în mai mulți pași, ~10 pagini citite, raport structurat cu surse, 1–3 minute).
 - **Documente** (⌘D): pune PDF-uri, Word, text în `~/Documents/Chat Rapid Docs` și întreabă despre ele.
 - **Text selectat**: selectezi text oriunde, apeși ⌥Space → Explică / Tradu / Rezumă / Corectează.
   Prima dată: meniul ✨ → „Preia textul selectat” și permiți Chat Rapid la Privacy › Accessibility.
