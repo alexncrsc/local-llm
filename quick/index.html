@@ -53,6 +53,7 @@ kbd { font: 500 10.5px -apple-system, sans-serif; color: var(--muted); backgroun
 #out { overflow-y: auto; min-height: 0; border-top: 1px solid var(--line); padding: 4px 22px 18px; display: none; }
 #out.has { display: block; }
 .turn { padding-top: 14px; }
+.mdimg { display: block; max-width: 100%; max-height: 280px; border-radius: 8px; margin: 6px 0; }
 .gal { display: flex; gap: 6px; overflow-x: auto; margin: 8px 0 2px; padding-bottom: 2px; }
 .gal img { height: 104px; max-width: 180px; flex: none; object-fit: cover; border-radius: 8px; cursor: zoom-in;
   background: var(--accent-soft); border: 0.5px solid var(--line); }
@@ -360,6 +361,13 @@ const actions = () => ctx.images.length && !ctx.text ? IMG_ACTIONS.map(([name, p
 function runAction(k) {
   const a = actions()[k];
   if (!a) return false;
+  // text selectat chiar în fereastră (ex. o bucată dintr-un răspuns) → acțiunea lucrează pe el
+  const sel = window.getSelection(), st = sel && !sel.isCollapsed ? sel.toString().trim() : "";
+  if (st && out.contains(sel.anchorNode)) {
+    ctx.text = st; ctx.from = "răspuns"; ctx.images = []; sel.removeAllRanges();
+    send(a.prompt, a.name, {});          // fără „↩ auto”: textul nu vine din altă aplicație
+    return true;
+  }
   if (!ctx.text && !ctx.images.length) {
     // fără context: acțiunea lucrează pe textul scris în câmp
     const t = q.value.trim();
@@ -369,6 +377,7 @@ function runAction(k) {
   send(a.prompt, a.name, { paste: !!a.paste });
   return true;
 }
+document.addEventListener("mousedown", e => { if (e.target.closest?.(".act")) e.preventDefault(); });
 function paintCtx() {
   const parts = [];
   if (ctx.text) {
@@ -726,6 +735,9 @@ function inline(s, src) {
   const codes = [];
   s = s.replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
   s = esc(s);
+  // imagini în markdown ![alt](url): le arătăm; dacă linkul e inventat și nu se încarcă, dispar
+  s = s.replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)/g, (_, t, u) =>
+    `<img class="mdimg" src="${u}" alt="${t}" referrerpolicy="no-referrer" onerror="this.remove()" onload="fit()">`);
   s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t, u) => `<a href="${u}">${t}</a>`);
   s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]*[^\s<).,;:!?'"])/g, '$1<a href="$2">$2</a>');
   s = s.replace(/\*\*(?=\S)(.+?)\*\*/g, "<strong>$1</strong>");
@@ -1063,13 +1075,13 @@ function paintSources(turn, src, notes = []) {
   box.querySelector("[data-docs]")?.addEventListener("click", () => native("docsOpen"));
 }
 // imagini în răspuns: când întrebarea cere ceva de văzut (cum arată, poze, logo, hartă…)
-const RE_IMG = reW("cum arat[ăa]|arat[ăa]-mi|poz[ăae]|poza|poze(le)?|imagin(i|ea|ile)|fotografi(e|i|a|ile)|foto|logo(ul)?|steag(ul)?|drapel(ul)?|hart[ăa]|diagram[ăa]|schem[ăa]|" +
+const RE_IMG = reW("cum arat[ăa]|arat[ăa]-mi|poz[ăae]|poza|poze(le)?|imagin(e|i|ea|ile)|fotografi(e|i|a|ile)|foto|logo(ul)?|steag(ul)?|drapel(ul)?|hart[ăa]|diagram[ăa]|schem[ăa]|" +
   "show me|pictures?|photos?|images?|map|what does .+ look like");
 const RE_WHO = /^\s*(cine|who) (e|este|a fost|era|is|was)\b(?! (cel|cea|primul|prima|ultimul|campion))/iu;
 function imgQuery(t) {
   return t.replace(/[?!.]+$/g, "")
-    .replace(reW("arat[ăa]-mi|show me|trimite-mi|da-mi|dă-mi|caut[ăa]|g[ăa]se[sș]te|niște|ni[sș]te|c[âa]teva|te rog|please", "giu"), " ")
-    .replace(new RegExp(reW("poze(le)?|poz[ăae]|imagini(le)?|imaginea|fotografii(le)?|fotografie|pictures?|photos?|images?").source + "\\s*(cu|of|de la)?", "giu"), " ")
+    .replace(reW("arat[ăa]-mi|show me|trimite-mi|da-mi|dă-mi|vreau|o|un|caut[ăa]|g[ăa]se[sș]te|niște|ni[sș]te|c[âa]teva|te rog|please", "giu"), " ")
+    .replace(new RegExp(reW("poze(le)?|poz[ăae]|imagini(le)?|imaginea|imagine|fotografii(le)?|fotografie|pictures?|photos?|images?").source + "\\s*(cu|of|de la)?", "giu"), " ")
     .replace(/^\s*(cum arat[ăa]|cine (e|este|a fost)|who (is|was)|what does)\s*/iu, "")
     .replace(/\s+/g, " ").trim().slice(0, 120);
 }
@@ -1227,7 +1239,7 @@ async function sendInner(action, label, opts) {
     if (!ws.length) notes.push(["Căutarea nu a găsit nimic", "răspund din ce știe modelul", false]);
   }
   paintSources(turn, src, notes);
-  const imgNote = wantImg && !redoOf ? "\n\n(Notă: interfața afișează automat câteva imagini găsite pe internet lângă răspunsul tău; nu spune că nu poți arăta imagini.)" : "";
+  const imgNote = wantImg && !redoOf ? "\n\n(Notă: interfața afișează deja, deasupra răspunsului tău, câteva imagini reale găsite pe internet. Nu spune că nu poți arăta imagini, nu scrie linkuri de imagini și nu inventa descrierea unei imagini anume; răspunde scurt, cu 2–4 informații utile și reale despre subiect.)" : "";
   const text0 = redoOf ? question : (src.length ? withSources(userText, src, webMode === 3) : userText) + imgNote;
   const content = imgParts.length ? [{ type: "text", text: text0 }, ...imgParts] : text0;
 
