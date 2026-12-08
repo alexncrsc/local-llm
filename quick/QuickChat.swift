@@ -73,6 +73,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         buildStatusItem()
         registerHotKey()
         docs.scan(force: true)
+        // pune aplicația (cu semnătura curentă) în lista Accessibility și cere aprobarea
+        if grabSelection && !AXIsProcessTrusted() { askAccessibility() }
     }
 
     // ⌘C/⌘V/⌘A/⌘Z funcționează doar dacă există un meniu Edit.

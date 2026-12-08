@@ -688,7 +688,7 @@ function paintInsertLabels() {
 async function insertAnswer(t) {
   if (!t?.answer) return;
   const r = await native("insert", { text: plain(t.answer) });
-  if (r === "noaccess") flash("Copiat · dă voie la Accessibility ca să-l pun singur; acum lipește cu ⌘V");
+  if (r === "noaccess") flash("Copiat · lipește cu ⌘V. Pentru lipire automată: Settings › Accessibility › Chat Rapid (dacă e deja bifat, scoate-l cu − și adaugă-l din nou)");
   else if (r !== "pasted") flash("Copiat · lipește cu ⌘V");
 }
 // butoanele de sub răspuns: copiază, pune în aplicație, refă cu 27B
