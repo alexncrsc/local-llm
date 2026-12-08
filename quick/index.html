@@ -1359,7 +1359,7 @@ async function sendInner(action, label, opts) {
   if (s === "loaded") setStep("write", imgParts.length ? "Looking at the image…" : think ? "Thinking…" : "Writing…");
   else setStep("load", s === "sleeping" ? `Waking ${LABEL[model]}…` : `Loading ${LABEL[model]} (a few seconds)…`, LABEL[model] + " ready");
 
-  let text = "", reasoning = "", timings = null, t0 = performance.now(), queued = false, folded = false, finished = false;
+  let text = "", reasoning = "", timings = null, t0 = performance.now(), queued = false, finished = false;
   let thinkT0 = 0, thinkSecs = 0;
   const render = (final) => {
     if (reasoning) {
@@ -1367,10 +1367,9 @@ async function sendInner(action, label, opts) {
       const secs = thinkSecs || Math.round((performance.now() - thinkT0) / 1000);
       el(".think summary").textContent = text || final ? `Thought for ${secs} s` : `Thinking… ${secs} s`;
       el(".tbody").textContent = reasoning;
-      if (!text && !final) { el(".think").open = true; el(".tbody").scrollTop = 1e9; }
+      if (!text && !final && el(".think").open) el(".tbody").scrollTop = 1e9;
     }
     if (text) {
-      if (!folded && reasoning) { el(".think").open = false; folded = true; }
       el(".ans").innerHTML = md(final ? text : text.slice(0, shownLen), src);
       el(".ans").classList.toggle("caret", !final);
     }
