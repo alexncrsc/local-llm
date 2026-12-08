@@ -12,3 +12,4 @@ searxng/settings.yml
 searxng/limiter.toml
 __pycache__/
 .DS_Store
+backups/

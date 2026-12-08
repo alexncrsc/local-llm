@@ -24,7 +24,7 @@ This is a local research agent: the model runs through `llama.cpp`; Python gives
 2. Download the Q6_K GGUF:
 
    ```bash
-   ./download-model.sh
+   ./download-model.sh 9b
    ```
 
    This uses the public `mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF` Q6_K build and puts it at:

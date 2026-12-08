@@ -10,16 +10,11 @@ cd ~/Documents/local-llm
 
 ## 1. Pornire
 
-**Cel mai simplu:** dublu-click pe `Chat Local.command` în Finder. Pornește modelul mare.
+**Cel mai simplu:** dublu-click pe `Chat Local.command` în Finder.
 
-**Din Terminal, cu modelul mare (27B, implicit):**
+**Din Terminal:**
 ```
 ./start-chat.sh
-```
-
-**Din Terminal, cu modelul mic (9B, mai rapid):**
-```
-MODEL=9b ./start-chat.sh
 ```
 
 Chatul se deschide singur în browser la **http://localhost:3000**.
@@ -29,85 +24,94 @@ Dacă nu se deschide, intră manual la adresa de mai sus.
 
 ---
 
-## 2. Oprire
+## 2. Alegerea modelului (din interfață, fără Terminal)
 
-```
-./stop-chat.sh
-```
+Sus, în lista de modele, alegi:
 
-Eliberează memoria ocupată de model (~16 GB pentru 27B).
-
----
-
-## 3. Schimbare model
-
-```
-./stop-chat.sh
-MODEL=9b ./start-chat.sh      # trece pe modelul mic
-```
-
-```
-./stop-chat.sh
-./start-chat.sh               # înapoi pe modelul mare
-```
-
-Conversațiile și setările rămân salvate. Reîncarcă pagina din browser.
-
-| Model | Viteză | Memorie | Imagini | Calitate |
+| În listă | Model | Viteză | Memorie | Imagini |
 |---|---|---|---|---|
-| 27B (implicit) | ~13 tokeni/s | ~16 GB | da | foarte bună |
-| 9B (`MODEL=9b`) | ~33 tokeni/s | ~9 GB | nu | bună |
+| **Asistent** / Povestitor / Critic sincer | 27B | ~17–29 tokeni/s | ~16 GB | da |
+| **Asistent rapid (9B)** | 9B | ~33 tokeni/s | ~9 GB | nu |
+
+Când schimbi modelul, cel vechi iese singur din memorie (durează ~5–10 secunde).
+După **15 minute fără mesaje**, modelul eliberează memoria; la următorul mesaj revine în ~3 secunde.
 
 ---
 
-## 4. Setări opționale
+## 3. Oprire și stare
 
-**Context mai mare, pentru documente lungi** (folosește mai multă memorie):
 ```
-./stop-chat.sh
-CTX_SIZE=65536 ./start-chat.sh
+./stop-chat.sh      # oprește tot și eliberează memoria
+./status.sh         # ce model e încărcat, câtă memorie e folosită
 ```
 
 ---
 
-## 5. Prima instalare (doar pe un Mac nou, după `git clone`)
+## 4. Pornire automată la login (opțional)
 
 ```
-./install.sh             # descarcă llama.cpp și pregătește SearXNG
-./download-model.sh      # descarcă modelul 27B (~13 GB); se reia singur dacă pică netul
+./install-autostart.sh      # activează
+./uninstall-autostart.sh    # dezactivează
+```
+
+Chatul pornește singur la login, dar modelul nu ocupă memorie până nu scrii primul mesaj.
+Doar intri la **http://localhost:3000** (poți pune un bookmark).
+Prima dată macOS poate întreba dacă „Chat Local Autostart” are voie la folderul Documente → **Permite**.
+
+---
+
+## 5. Backup și actualizări
+
+```
+./backup.sh                                  # salvează conversațiile în backups/
+./backup.sh --restore backups/<fișier>.tgz   # restaurează
+./update.sh --check                          # vezi dacă există versiuni noi
+./update.sh                                  # actualizează tot (face backup înainte)
+```
+
+---
+
+## 6. Setări opționale la pornire
+
+```
+MODEL=9b ./start-chat.sh         # pregătește modelul mic în loc de 27B
+CTX_SIZE=65536 ./start-chat.sh   # context mai lung, pentru documente mari (mai multă memorie)
+IDLE_MIN=30 ./start-chat.sh      # eliberează memoria după 30 min în loc de 15
+```
+
+(Dacă chatul rulează deja, dă întâi `./stop-chat.sh`.)
+
+---
+
+## 7. Prima instalare (doar pe un Mac nou, după `git clone`)
+
+```
+./install.sh               # descarcă llama.cpp și pregătește căutarea
+./download-model.sh        # modelul 27B (~13 GB); se reia singur dacă pică netul
+./download-model.sh 9b     # opțional: modelul mic (~7.4 GB)
 ./start-chat.sh
 ```
 
 ---
 
-## 6. Dacă ceva nu merge
+## 8. Dacă ceva nu merge
 
-**Vezi ce face modelul (log):**
 ```
-tail -f logs/llama-server.log
-```
-
-**Verifică dacă serverul modelului rulează:**
-```
-curl http://127.0.0.1:8080/health
+./status.sh                       # ce rulează
+tail -f logs/llama-server.log     # ce face modelul
+./stop-chat.sh && ./start-chat.sh # repornire completă
 ```
 
-**Repornire completă:**
-```
-./stop-chat.sh
-docker compose restart open-webui searxng
-./start-chat.sh
-```
-
-**Mac-ul merge greu / memorie plină:** închide aplicațiile grele sau treci pe `MODEL=9b`.
+**Mac-ul merge greu / memorie plină:** închide aplicațiile grele sau alege **Asistent rapid (9B)**.
 
 ---
 
 ## În interfață
 
-- **Personaje** (sus, lângă numele modelului): *asistent*, *povestitor*, *critic*.
-- **Gândire**: din meniul de lângă mesaj alegi *rapid* sau *gândește* (mai lent, dar mai atent la probleme grele).
-- **Căutare pe internet**: butonul 🌐 de sub caseta de mesaj.
-- **Documente și imagini**: butonul **+** sau trage fișierul în chat. Imaginile merg doar cu modelul 27B.
+- **Gândire**: din meniul de lângă numele modelului alegi *Rapid* sau *Gândește* (mai lent, mai atent la probleme grele).
+- **Căutare pe internet**: butonul de căutare de sub caseta de mesaj.
+- **Documente și imagini**: butonul **+** sau trage fișierul în chat (imaginile doar cu 27B).
+- **Voce**: 🎤 dictezi mesajul, 🔊 asculți răspunsul, 📞 conversație vocală.
+  Voce românească: Settings → Audio → TTS Voice → **Ioana**.
 
-Ghidul complet e în `CHAT.md`.
+Ghidul complet e în `CHAT.md`, lista funcțiilor în `FEATURES.txt`.

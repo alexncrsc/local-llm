@@ -1,0 +1,55 @@
+LOCAL LLM CHAT - FUNCȚII
+========================
+
+CE O FACE SPECIALĂ
+- 100% local: nimic nu pleacă de pe Mac (doar căutarea pe internet, când o pornești tu)
+- Necenzurat: modele „abliterated”, fără refuzuri, moralizări sau disclaimere
+- Fără cont, fără abonament, fără telemetrie; merge și fără internet
+- Model de 27 de miliarde de parametri pe un laptop cu 24 GB RAM
+- Viteză ~1.6x mai mare la 27B prin MTP (modelul își ghicește singur următorii tokeni)
+- Memoria se eliberează singură când nu folosești chatul
+- Voce offline: dictezi și asculți răspunsurile fără servicii cloud
+
+MODELE
+- Qwen3.8-27B abliterated (i1-IQ3_M): calitate maximă, vede imagini, ~17-29 tokeni/s, ~16 GB
+- Qwen3.5-9B abliterated (Q6_K): rapid (~33 tokeni/s), ~9 GB, ideal când Mac-ul e ocupat
+- Schimbare model direct din interfață, fără Terminal
+- Un singur model în memorie; celălalt iese automat la schimbare (~5-10 s)
+- Eliberare automată a memoriei după 15 min fără mesaje, revenire în ~3 s
+- Context de 32.000 tokeni (configurabil până la 65k+)
+
+PERSONAJE
+- Asistent: general, direct, fără refuzuri (implicit)
+- Asistent rapid (9B): același, pe modelul mic
+- Povestitor: scriere creativă și roleplay, fără limite de conținut
+- Critic sincer: feedback brutal pe idei, texte, planuri
+- Poți crea oricâte personaje noi din Workspace -> Models
+
+CONVERSAȚIE
+- Buton „Gândire” per mesaj: Rapid (răspuns imediat) sau Gândește (raționează pas cu pas)
+- Căutare pe internet prin SearXNG local (privat, fără Google API), cu surse citate
+- Documente atașate (PDF, text, cod): trimise întregi modelului
+- Imagini: descriere, analiză, citire text din poze (cu 27B)
+- Istoric conversații salvat local, căutare în conversații, foldere, export
+- Interfață în română
+
+VOCE (OFFLINE)
+- Dictare cu Whisper local (înțelege româna, ~2 s pentru o propoziție)
+- Citire cu voce a răspunsurilor (vocile macOS, inclusiv româna „Ioana”)
+- Mod „Call”: conversație vocală continuă, ca la telefon
+
+PORNIRE ȘI ÎNTREȚINERE
+- Dublu-click pe „Chat Local.command” și gata
+- Pornire automată la login, fără să ocupe memorie până la primul mesaj
+- ./status.sh: ce model rulează și câtă memorie folosește
+- ./backup.sh: backup conversații (ultimele 10) + restaurare
+- ./update.sh: actualizare llama.cpp + interfață, cu backup și versiune de rezervă
+- Avertizare la pornire dacă memoria liberă e prea puțină pentru 27B
+- Descărcare modele rezistentă la căderi de internet (se reia de unde a rămas, verifică dimensiunea)
+
+TEHNIC
+- llama.cpp cu Metal (GPU Apple Silicon), router mode cu preset-uri per model
+- Speculative decoding MTP, flash attention, KV cache q8_0
+- Open WebUI + SearXNG în Docker, porturi legate doar de 127.0.0.1
+- Fără secrete în git; cheia SearXNG se generează local la instalare
+- Agent de research separat (research.sh) pentru rapoarte cu citări

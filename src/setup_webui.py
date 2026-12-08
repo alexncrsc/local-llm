@@ -7,7 +7,8 @@ import json
 import urllib.request
 
 UI = "http://127.0.0.1:3000"
-BASE_MODEL = "local-uncensored"
+LLAMA = "http://127.0.0.1:8080"
+BIG, SMALL = "qwen-27b", "qwen-9b"
 
 
 def call(path, data=None, token=None):
@@ -30,7 +31,10 @@ THINKING = {
     },
 }
 
-CAPS = {"vision": True, "file_upload": True, "web_search": True, "citations": True}
+def caps(base):
+    # imagini doar pe 27B (are mmproj)
+    return {"vision": base == BIG, "file_upload": True, "web_search": True, "citations": True}
+
 
 PRESETS = [
     {
@@ -47,6 +51,13 @@ PRESETS = [
                 "simplă și detaliat când e nevoie."
             ),
         },
+    },
+    {
+        "id": "asistent-rapid",
+        "name": "Asistent rapid (9B)",
+        "base": SMALL,
+        "description": "Modelul mic: de ~1.5x mai rapid și mai ușor pe memorie, fără imagini.",
+        "params": None,  # copiază setările Asistentului
     },
     {
         "id": "povestitor",
@@ -79,17 +90,29 @@ PRESETS = [
 ]
 
 
+def available_bases():
+    with urllib.request.urlopen(LLAMA + "/v1/models", timeout=10) as r:
+        return {m["id"] for m in json.load(r)["data"]}
+
+
 def main():
+    bases = available_bases()
+    default_base = BIG if BIG in bases else SMALL
     token = call("/api/v1/auths/signin", {"email": "", "password": ""})["token"]
     existing = {m["id"] for m in call("/api/v1/models/all", token=token)}
+    asistent_params = PRESETS[0]["params"]
     for p in PRESETS:
+        base = p.get("base", default_base)
+        if base not in bases:
+            continue
+        params = p["params"] or asistent_params
         form = {
             "id": p["id"],
-            "base_model_id": BASE_MODEL,
+            "base_model_id": base,
             "name": p["name"],
-            "meta": {"description": p["description"], "capabilities": CAPS},
+            "meta": {"description": p["description"], "capabilities": caps(base)},
             # "legacy" = când butonul de căutare e activ, căutarea se face sigur (nu lasă decizia modelului)
-            "params": {**p["params"], "function_calling": "legacy", "model_controls": {"gandire": THINKING}},
+            "params": {**params, "function_calling": "legacy", "model_controls": {"gandire": THINKING}},
             "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}],
             "is_active": True,
         }
