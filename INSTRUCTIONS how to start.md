@@ -33,7 +33,7 @@ Instalare (o singură dată, pornește apoi singur la login):
 ```
 
 - **⌥Space** (Option+Space) oriunde: fereastră de întrebări rapide. Alegi 9B/27B, Internet, Gândire.
-  Enter trimite, Esc ascunde, ⌘N conversație nouă, ⌘I internet, ⌘T gândire, ⌘1/⌘2 model.
+  Enter trimite, Esc ascunde, ⌘N conversație nouă, ⌘I internet, ⌘T nivel gândire (oprită/scurtă/medie/lungă; click pe Gândire le arată), ⌘1/⌘2 model.
 - **Iconița ✨ din dreapta-sus** (lângă Docker): pornești modelul 9B sau 27B, îl oprești ca să
   eliberezi memoria, sau oprești/pornești tot serverul.
 - **Fereastra** se mută trăgând de marginea de sus și se micșorează din colțul dreapta-jos.

@@ -51,8 +51,12 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   Whisper local, română și engleză, ~1 s pe frază
   - instalare o singură dată: ./install-quick.sh --voice (~1.6 GB); memoria se eliberează după 5 min
 - Istoric (⌘Y): conversațiile se salvează singure (ultimele 150), cu căutare; click = continui
-- Buton Gândire (⌘T): raționează înainte, gândirea apare pliată deasupra răspunsului, cu cronometru;
-  gândirea are o limită (~1,5 min pe 27B) ca să nu se lungească la nesfârșit
+- Buton Gândire: click deschide nivelurile Oprită / Scurtă / Medie / Lungă (⌘T le schimbă pe rând);
+  fiecare nivel are o limită de gândire (tokeni) potrivită vitezei modelului:
+    Scurtă  ~20–25 s  (9B 768 tokeni, 27B 512)
+    Medie   ~1–1,5 min (9B 2560, 27B 1536)
+    Lungă   ~3 min    (9B 6144, 27B 4096) — pentru matematică, cod, logică
+  gândirea apare pliată deasupra răspunsului, cu cronometru; barele de pe buton arată nivelul
 - Progres vizibil: pașii apar pe rând (internet: da ✓ · caut (6) ✓ · citesc 3/4…)
 - Lucrează și cu fereastra ascunsă: iconița din bara de sus arată 💬 cât scrie, iar la final
   primești o notificare macOS (click → redeschide fereastra)

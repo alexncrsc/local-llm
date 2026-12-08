@@ -38,6 +38,14 @@ html, body { margin: 0; background: transparent; color: var(--fg); overflow: hid
 .seg button.on { background: var(--accent); color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
 .tog { background: var(--chip); border-radius: 9px; padding: 6px 9px; }
 .tog.on { background: var(--accent-soft); color: var(--accent); }
+#thinkbar { display: flex; align-items: center; gap: 6px; padding: 0 12px 12px; flex-wrap: wrap; }
+#thinkbar[hidden] { display: none; }
+#thinkbar .lbl { font: 500 11px -apple-system, sans-serif; color: var(--muted); margin-right: 2px; }
+#thinkbar button { border: 0; background: var(--chip); color: var(--fg); border-radius: 9px; padding: 5px 10px; cursor: pointer;
+  font: 500 12px -apple-system, sans-serif; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+#thinkbar button small { font-size: 10.5px; color: var(--muted); font-weight: 400; }
+#thinkbar button.on { background: var(--accent); color: #fff; }
+#thinkbar button.on small { color: rgba(255,255,255,.8); }
 .icon { padding: 6px 5px; border-radius: 8px; }
 .icon:hover, .tog:hover { filter: brightness(1.1); }
 .icon.on { color: var(--accent); }
@@ -182,8 +190,8 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span id="webl">Internet</span></button>
     <button class="tog" id="docs" title="Caută în documentele tale (⌘D)">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>Documente</button>
-    <button class="tog" id="think" title="Raționează pas cu pas înainte de răspuns (⌘T)">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Gândire</button>
+    <button class="tog" id="think" title="Cât să gândească înainte de răspuns: oprit / scurt / mediu / lung (⌘T schimbă nivelul)">
+      <span id="thinki"></span><span id="thinkl">Gândire</span></button>
     <span class="spacer"></span>
     <button class="icon" id="mic" title="Dictează: ține apăsat ⌥Space oriunde (trimite singur), ⌥ în fereastră sau click aici">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
@@ -200,6 +208,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
     <button class="icon" id="pin" title="Fixează fereastra (nu se ascunde la click în altă parte)">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 16v5"/></svg></button>
   </div>
+  <div id="thinkbar" hidden></div>
   <div id="hist" hidden><input id="hq" placeholder="Caută în conversațiile salvate…" spellcheck="false"><div id="hlist"></div></div>
   <div id="acts" hidden></div>
   <div id="out"></div>
@@ -218,6 +227,7 @@ const state = Object.assign({ model: "qwen-9b", web: -1, docs: false, think: fal
   JSON.parse(localStorage.getItem("qc") || "{}"));
 state.web = state.web === true ? 1 : +state.web || 0;   // versiunea veche ținea true/false
 if (!state.v3) { state.web = -1; state.v3 = true; }      // v3: internetul pornește pe Auto
+state.think = state.think === true ? 2 : +state.think || 0;   // înainte era pornit/oprit → acum nivel 0–3
 let turns = [], convId = null, busy = false, ctrl = null, pinned = false, statuses = {}, conv = 0;
 let target = "";                                          // aplicația din față la ⌥Space (acolo se pune răspunsul)
 const ctx = { text: "", from: "", images: [] };          // context atașat următoarei întrebări
@@ -232,7 +242,12 @@ function paint() {
   $("web").classList.toggle("on", state.web !== 0);
   $("webl").textContent = { "-1": "Internet · auto", 0: "Internet", 1: "Internet · rapid", 2: "Internet · profund", 3: "Research" }[state.web] || "Internet";
   $("docs").classList.toggle("on", state.docs);
-  $("think").classList.toggle("on", state.think);
+  $("think").classList.toggle("on", state.think > 0);
+  // nivelul ca 3 bare (ca semnalul): ține butonul la fel de lat ca înainte
+  $("thinki").innerHTML = `<svg width="13" height="13" viewBox="0 0 13 13">${[0, 1, 2].map(i =>
+    `<rect x="${i * 4.5}" y="${9 - i * 3.5}" width="3.2" height="${4 + i * 3.5}" rx="1" fill="currentColor" opacity="${i < state.think ? 1 : .3}"/>`).join("")}</svg>`;
+  $("think").title = (state.think ? `Gândire ${THINK[state.think].short} (${thinkEta(state.think)})` : "Gândire oprită") + " · click pentru nivel, ⌘T schimbă";
+  if (!$("thinkbar").hidden) paintThinkbar();
   $("pin").classList.toggle("on", pinned);
   paintStatus();
 }
@@ -255,7 +270,32 @@ $("docs").onclick = async () => {
     if (s) flash(s.files ? `${s.files} documente în ${s.folder}` : `Folderul ${s.folder} e gol: pune acolo PDF-uri, Word, text`);
   }
 };
-$("think").onclick = () => { state.think = !state.think; save(); paint(); q.focus(); };
+// Nivelurile de gândire: buget de tokeni de raționament per model (după viteza măsurată pe M4 Pro:
+// 9B ≈ 32 tok/s, 27B ≈ 23 tok/s). La buget atins, llama.cpp oprește gândirea și modelul scrie răspunsul.
+const THINK = {
+  1: { name: "Scurtă", short: "scurtă", tip: "verificare rapidă, pentru întrebări simple", budget: { "qwen-9b": 768, "qwen-27b": 512 } },
+  2: { name: "Medie", short: "medie", tip: "bun pentru cele mai multe întrebări", budget: { "qwen-9b": 2560, "qwen-27b": 1536 } },
+  3: { name: "Lungă", short: "lungă", tip: "probleme grele: matematică, cod, logică", budget: { "qwen-9b": 6144, "qwen-27b": 4096 } },
+};
+const TPS = { "qwen-9b": 32, "qwen-27b": 23 };
+const thinkEta = (lvl, m = state.model) => {
+  const s = Math.round(THINK[lvl].budget[m] / TPS[m] / 5) * 5;
+  return s < 60 ? `până la ~${s} s` : `până la ~${Math.round(s / 60 * 2) / 2} min`.replace(".5", ",5");
+};
+function paintThinkbar() {
+  const opts = [[0, "Oprită", "răspunde direct"], ...[1, 2, 3].map(l => [l, THINK[l].name, thinkEta(l)])];
+  $("thinkbar").innerHTML = `<span class="lbl">Gândire · ${LABEL[state.model]}</span>` + opts.map(([l, n, sub]) =>
+    `<button data-l="${l}" class="${state.think === l ? "on" : ""}" title="${l ? esc(THINK[l].tip) : "fără raționament, cel mai rapid"}">${n}<small>${sub}</small></button>`).join("");
+  $("thinkbar").querySelectorAll("button").forEach(b => b.onclick = () => {
+    state.think = +b.dataset.l; save(); $("thinkbar").hidden = true; paint(); fit(); q.focus();
+  });
+}
+$("think").onclick = () => {
+  const bar = $("thinkbar");
+  bar.hidden = !bar.hidden;
+  if (!bar.hidden) paintThinkbar();
+  fit(); q.focus();
+};
 $("newc").onclick = () => { reset(); q.focus(); };
 $("full").onclick = () => native("open", { url: "http://localhost:3000" });
 $("pin").onclick = async () => { pinned = !pinned; await native("pin", { on: pinned }); paint(); q.focus(); };
@@ -531,6 +571,7 @@ document.addEventListener("keydown", e => {
     e.preventDefault();
     if (rec) micCancel();
     else if (!$("lb").hidden) $("lb").hidden = true;
+    else if (!$("thinkbar").hidden) { $("thinkbar").hidden = true; fit(); }
     else if (actsOpen) closeActs();
     else if (histOpen) closeHist();
     else if (busy && ctrl) ctrl.abort();
@@ -549,7 +590,10 @@ document.addEventListener("keydown", e => {
   else if (e.metaKey && k === "n") { e.preventDefault(); reset(); }
   else if (e.metaKey && k === "i") { e.preventDefault(); $("web").click(); }
   else if (e.metaKey && k === "d") { e.preventDefault(); $("docs").click(); }
-  else if (e.metaKey && k === "t") { e.preventDefault(); $("think").click(); }
+  else if (e.metaKey && k === "t") {
+    e.preventDefault(); state.think = (state.think + 1) % 4; save(); paint();
+    flash(state.think ? `Gândire ${THINK[state.think].short} (${thinkEta(state.think)})` : "Gândire oprită");
+  }
   else if (e.metaKey && k === "y") { e.preventDefault(); $("histb").click(); }
   else if (e.metaKey && (e.key === "1" || e.key === "2")) { e.preventDefault(); document.querySelectorAll("#model button")[+e.key - 1].click(); }
 });
@@ -1174,7 +1218,7 @@ async function sendInner(action, label, opts) {
   const bail = () => { if (myConv === conv) { busy = false; ctrl = null; setState(null); } };
 
   // acțiunile rapide (Tradu, Rezumă…) lucrează doar pe textul atașat, fără căutări
-  const think = state.think, useDocs = action || redoOf ? false : state.docs;
+  const thinkLvl = state.think || 0, think = thinkLvl > 0, useDocs = action || redoOf ? false : state.docs;
   let webMode = action || redoOf ? 0 : state.web, autoNote = "";
   const qbase = question + (cText ? "\n" + cText.slice(0, 400) : "");
   const src = redoOf ? (redoOf.src || []).map(r => ({ ...r })) : [], notes = [];
@@ -1280,7 +1324,7 @@ async function sendInner(action, label, opts) {
         messages: [{ role: "system", content: sys() }, ...trimmed(redoOf ? hist(turns.filter(x => x !== redoOf)) : hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content }],
         chat_template_kwargs: { enable_thinking: think },
         // fără limită, 27B poate gândi 10+ minute (testat): oprim gândirea și cerem răspunsul
-        ...(think ? { thinking_budget_tokens: model === "qwen-27b" ? 1536 : 3072,
+        ...(think ? { thinking_budget_tokens: THINK[thinkLvl].budget[model] || 1536,
                       reasoning_budget_message: "\n\nTimpul de gândire s-a terminat; acum scriu răspunsul final, în limba întrebării.\n" } : {}),
         temperature: think ? 0.6 : 0.7, top_p: think ? 0.95 : 0.8,
     }, signal);
@@ -1323,7 +1367,7 @@ async function sendInner(action, label, opts) {
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
     const tps = timings?.predicted_per_second ? ` · ${timings.predicted_per_second.toFixed(0)} tok/s` : "";
     if (reasoning && !thinkSecs) thinkSecs = Math.max(1, Math.round((performance.now() - thinkT0) / 1000));
-    const meta = `${LABEL[model]}${switched ? " (ales automat pentru imagine)" : ""}${think ? " · gândire" : ""}${autoNote}` +
+    const meta = `${LABEL[model]}${switched ? " (ales automat pentru imagine)" : ""}${think ? " · gândire " + THINK[thinkLvl].short : ""}${autoNote}` +
       `${src.length ? " · " + src.length + " surse" : ""}${webMode === 2 ? " · profund" : ""}${webMode === 3 ? " · research " + researchSecs + " s" : ""} · ${secs} s${tps}`;
     const title = redoOf ? redoOf.title : cText && action ? `${label}: „${cText.slice(0, 60).replace(/\s+/g, " ")}…”`
       : imgParts.length && action ? `${label} (imagine)` : ask;
