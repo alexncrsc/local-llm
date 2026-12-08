@@ -582,6 +582,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             movingProgrammatically = false
             anchorTopLeft = NSPoint(x: origin.x, y: origin.y + h)
         }
+        panel.alphaValue = 1
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(web)
@@ -598,8 +599,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         NSWorkspace.shared.open(URL(string: "http://localhost:3000")!)
     }
 
+    func windowDidBecomeKey(_ notification: Notification) { panel.alphaValue = 1 }
+
     func windowDidResignKey(_ notification: Notification) {
         if pinned { return }
+        // Invizibil imediat: în timpul swipe-ului macOS altfel îl arată o clipă în colțul stânga-jos
+        // al desktopului nou. Redevine vizibil când revii pe desktopul lui sau îl redeschizi.
+        panel.alphaValue = 0
         // Dacă focusul s-a pierdut printr-un swipe pe alt desktop, panoul rămâne pe desktopul lui
         // (îl găsești acolo când revii). Dacă ai dat click în altă aplicație pe același desktop, se ascunde.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
@@ -632,7 +638,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if NSEvent.pressedMouseButtons & 1 != 0 {      // mutat de utilizator (drag)
             anchorTopLeft = tl
             savedTopLeft = tl
-        } else if panel.isVisible {                     // mutat de sistem → înapoi
+        } else if panel.isVisible && panel.isOnActiveSpace {   // mutat de sistem → înapoi
             DispatchQueue.main.async { self.restoreAnchor() }
         }
     }
@@ -649,6 +655,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     @objc func spaceChanged() {
         if !panel.isOnActiveSpace { return }
         restoreAnchor()
+        panel.alphaValue = 1
         // după animația de swipe sistemul mai poate muta fereastra o dată
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { self.restoreAnchor() }
     }
