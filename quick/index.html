@@ -1298,7 +1298,7 @@ function paintMeta(turn, t) {
   const m = turn.querySelector(".meta");
   m.hidden = false;
   m.innerHTML = `<span>${esc(t.meta || "")}</span><span class="sep"></span>` +
-    (k >= 0 && !t.photos && !t.memo ? `<button data-ins="${k}"${t.sel && t.action ? ' class="primary"' : ""} title="⌘↵ for the last answer"${target ? "" : " hidden"}>${esc(insLabel(t))}</button>` : "") +
+    (k >= 0 && !t.photos && !t.memo ? `<button data-ins="${k}"${(t.sel && t.action) || t.draft ? ' class="primary"' : ""} title="⌘↵ for the last answer"${target ? "" : " hidden"}>${esc(insLabel(t))}</button>` : "") +
     (t.photos ? "" : `<button data-c>Copy</button>`) +
     (last && t.model === "qwen-9b" && !t.photos && !t.memo ? `<button data-redo title="Ask the large model the same question (same sources)">Redo with 27B</button>` : "");
   if (t.photos) return;
@@ -1432,7 +1432,8 @@ const RE_REPLY = /r[ăa]spunde-?i\b|r[ăa]spunde(-i)? la (mesaj|e-?mail|mail)|(s
 function draftRule(text) {
   const L = langOf(text);
   return "\n\nREPLY RULE: The user wants a message they can send as it is. Output ONLY that message: no introduction, no comments or explanations, " +
-    "no headings, no quotes, no code block, no alternatives, no placeholders like [Name]. Write it in the language of the message being answered " +
+    "no headings, no quotes, no code block, no alternatives, no placeholders like [Name], and do not start with a name and a colon (like “Mama:” or “Me:”). " +
+    "Write it in the language of the message being answered " +
     `(the attached text)${L ? `; if there is no such message, in ${L}` : ""}, unless the user asks for another language.`;
 }
 function sys() {
@@ -2028,6 +2029,12 @@ async function sendInner(action, label, opts) {
   if (pumping) await new Promise(r => { drained = r; });
   if (myConv !== conv) return;   // între timp s-a început o conversație nouă
   setState(null);
+  // ciornă de trimis: fără „Mama:” / „Tu:” copiat din conversație, fără ghilimele în jur
+  if (drafting && text) {
+    const who = (cFrom.split(" – ")[1] || "").trim();
+    text = text.trim().replace(/^["„“«]([^"„“”«»]+)["”»]$/u, "$1")
+      .replace(new RegExp("^(?:tu|eu|me|you|r[ăa]spuns|reply|mesaj|message|draft" + (who ? "|" + who.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : "") + ")\\s*:\\s*", "iu"), "");
+  }
   finished = true;
   render(true);
   if (text && !(signal.aborted && text === "_(stopped)_")) {
@@ -2040,6 +2047,7 @@ async function sendInner(action, label, opts) {
       : imgParts.length && action ? `${label} (image)` : ask;
     const t = { ask, title, ctxLabel, ctxUrl: cUrl, content: redoOf ? redoOf.content : content, answer: text, reasoning, thinkSecs, model, meta,
                 action: redoOf ? redoOf.action : !!action, sel: redoOf ? redoOf.sel : cKind !== "win" && !!cText && !!cFrom && cFrom === target,
+                ...(drafting || redoOf?.draft ? { draft: true } : {}),
                 src: src.map(({ title, url, kind, read }) => ({ title, url, kind, read })),
                 imgs: await imgP.catch(() => []) };
     turns.push(t);
