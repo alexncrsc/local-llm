@@ -38,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var dictItem = NSMenuItem(), cleanItem = NSMenuItem()
     var targetApp: NSRunningApplication?   // aplicația din față la ⌥Space: aici se pune răspunsul
     var working = false                    // un răspuns e în lucru (iconiță diferită)
+    var workActivity: NSObjectProtocol?    // cât lucrează: fără App Nap (panoul ascuns nu încetinește răspunsul / sarcina)
     lazy var notes: UNUserNotificationCenter? = Bundle.main.bundleIdentifier == nil ? nil : {
         let c = UNUserNotificationCenter.current(); c.delegate = self; return c
     }()
@@ -78,6 +79,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         buildPanel()
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(spaceChanged),
             name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+        // sarcinile programate (⌘J): pagina verifică în fiecare minut dacă are ceva de rulat; după trezire, imediat ce e rețea
+        let tick = Timer(timeInterval: 60, repeats: true) { [weak self] _ in self?.callJS("tick") }
+        tick.tolerance = 10
+        RunLoop.main.add(tick, forMode: .common)
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20) { self?.callJS("tick") }
+        }
         buildStatusItem()
         registerHotKey()
         // pune aplicația (cu semnătura curentă) în lista Accessibility și cere aprobarea
@@ -1093,18 +1101,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     // notificare când un răspuns se termină cu panoul ascuns; click → redeschide panoul
-    func notify(title: String, body: String) {
+    func notify(title: String, body: String, open: String? = nil) {
         guard let c = notes else { return }
         c.requestAuthorization(options: [.alert, .sound]) { ok, _ in
             guard ok else { return }
             let n = UNMutableNotificationContent()
             n.title = title; n.body = body; n.sound = .default
+            if let id = open { n.userInfo = ["hist": id] }      // click → se deschide conversația cu rezultatul
             c.add(UNNotificationRequest(identifier: UUID().uuidString, content: n, trigger: nil))
         }
     }
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
-        DispatchQueue.main.async { self.showPanel() }
+        let id = response.notification.request.content.userInfo["hist"] as? String
+        DispatchQueue.main.async {
+            self.showPanel()
+            if let id = id { self.callJS("openChat", id) }
+        }
         completionHandler()
     }
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
@@ -1312,10 +1325,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             insert(body["text"] as? String ?? "") { replyHandler($0, nil) }
         case "busy":
             working = body["on"] as? Bool ?? false
+            if working, workActivity == nil {
+                workActivity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Chat Rapid answer")
+            } else if !working, let a = workActivity { ProcessInfo.processInfo.endActivity(a); workActivity = nil }
             if statusItem != nil { paintMenu() }
             replyHandler(true, nil)
         case "notify":
-            if !panel.isVisible { notify(title: body["title"] as? String ?? "Chat Rapid", body: body["body"] as? String ?? "") }
+            if !panel.isVisible { notify(title: body["title"] as? String ?? "Chat Rapid", body: body["body"] as? String ?? "",
+                                         open: body["open"] as? String) }
             replyHandler(panel.isVisible, nil)
         case "startBackend":
             startBackend(); replyHandler(true, nil)

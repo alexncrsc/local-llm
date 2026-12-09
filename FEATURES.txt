@@ -85,6 +85,13 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
     la care răspunzi (email în engleză → răspuns în engleză)
 - Linkuri în întrebare: „ce zice aici? https://…” → pagina e citită și devine sursa [1] (până la 3 linkuri);
   în modul Auto nu mai caută pe internet, răspunde din link.
+- Sarcini programate (⌘J sau iconița ceas): scrii în chat „în fiecare dimineață la 8 trimite-mi 5 știri despre AI”,
+  „de luni până vineri la 7 spune-mi traficul spre centru”, „la fiecare 3 ore verifică dacă prețul la X pe emag e sub Y lei
+  și anunță-mă” sau „remind me every day at 9 to drink water” → se programează instant (fără model). Rulează singure cât
+  Mac-ul e treaz (dacă era în sleep la ora aleasă, rulează la trezire), caută pe internet și citesc paginile când e nevoie,
+  iar rezultatul vine ca notificare (click → conversația cu sursele) și rămâne în istoric (⌘Y). „Only if true” = anunță
+  doar când condiția e îndeplinită (preț sub o limită, ceva nou). În panou: pornești/oprești, schimbi ora sau zilele,
+  ▶ Run = rulează acum; exemple gata făcute (știrile de dimineață, urmărire de preț, rezumatul săptămânal AI).
 - Memorie personală (⌘M sau iconița semn de carte): scrii în chat „ține minte că lucrez ca avocat” / „remember that
   I prefer short answers” → se salvează instant, fără model; „uită …” / „forget …” scoate faptul. În panou le vezi,
   editezi, ștergi sau oprești. Preferințele (stil, lungime, limbă) se aplică mereu; celelalte fapte doar când întrebarea

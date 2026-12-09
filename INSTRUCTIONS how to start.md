@@ -46,6 +46,8 @@ Instalare (o singură dată, pornește apoi singur la login):
 - **Orice fereastră (⌘L)**: ⌥Space din WhatsApp, Mail, Terminal, VS Code… → „+ window: …” → „răspunde la mesajul ăsta”,
   „ce înseamnă eroarea asta?” (se atașează singur), apoi ⌘↵ pune răspunsul înapoi. Când Accessibility nu ajunge, folosește OCR
   local (o dată: Settings › Privacy & Security › Screen & System Audio Recording › Chat Rapid). Parolele nu se citesc niciodată.
+- **Sarcini programate (⌘J)**: „în fiecare dimineață la 8 trimite-mi 5 știri despre AI” sau „la fiecare 3 ore verifică prețul la X
+  și anunță-mă dacă e sub Y” → rulează singure, rezultatul vine ca notificare și rămâne în istoric (⌘Y).
 - **Memorie (⌘M)**: „ține minte că …” în chat salvează un fapt despre tine; „uită …” îl scoate; panoul ⌘M le arată pe toate.
   Prima dată: meniul ✨ → „Preia textul selectat” și permiți Chat Rapid la Privacy › Accessibility.
 - **Răspunsul înapoi**: butonul „Înlocuiește în …” sau **⌘↵** pune răspunsul direct în aplicația de unde

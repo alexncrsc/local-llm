@@ -137,22 +137,40 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 .meta .sep { flex: 1; }
 .act .n { font-size: 10px; color: var(--muted); margin-right: 4px; }
 /* editorul de acțiuni */
-:is(#acts,#memp) { border-top: 1px solid var(--line); padding: 10px 14px 14px; }
-:is(#acts,#memp) .alist { max-height: 400px; overflow-y: auto; }
-:is(#acts,#memp) .ahead { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); margin: 0 4px 8px; }
-:is(#acts,#memp) .ahead > span:last-child { white-space: nowrap; flex: none; }
-:is(#acts,#memp) .arow { display: grid; grid-template-columns: 22px 150px 1fr auto; gap: 8px; align-items: start; padding: 6px 4px; border-radius: 8px; }
-:is(#acts,#memp) .arow:hover { background: var(--faint); }
-:is(#acts,#memp) .arow .n { font-size: 11px; color: var(--muted); padding-top: 6px; text-align: right; }
-:is(#acts,#memp) input[type=text], :is(#acts,#memp) textarea { border: 0; outline: 0; background: var(--chip); color: var(--fg); border-radius: 7px; padding: 5px 8px; font: 12.5px -apple-system, sans-serif; width: 100%; }
-:is(#acts,#memp) textarea { resize: none; min-height: 28px; line-height: 1.4; display: block; }
-:is(#acts,#memp) .ops { display: flex; gap: 2px; align-items: center; padding-top: 3px; }
-:is(#acts,#memp) .ops button, :is(#acts,#memp) .ahead button { border: 0; background: transparent; color: var(--muted); font: 500 12px -apple-system, sans-serif; padding: 2px 5px; border-radius: 5px; }
-:is(#acts,#memp) .ops button:hover, :is(#acts,#memp) .ahead button:hover { color: var(--accent); }
+:is(#acts,#memp,#tasksp) { border-top: 1px solid var(--line); padding: 10px 14px 14px; }
+:is(#acts,#memp,#tasksp) .alist { max-height: 400px; overflow-y: auto; }
+:is(#acts,#memp,#tasksp) .ahead { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); margin: 0 4px 8px; }
+:is(#acts,#memp,#tasksp) .ahead > span:last-child { white-space: nowrap; flex: none; }
+:is(#acts,#memp,#tasksp) .arow { display: grid; grid-template-columns: 22px 150px 1fr auto; gap: 8px; align-items: start; padding: 6px 4px; border-radius: 8px; }
+:is(#acts,#memp,#tasksp) .arow:hover { background: var(--faint); }
+:is(#acts,#memp,#tasksp) .arow .n { font-size: 11px; color: var(--muted); padding-top: 6px; text-align: right; }
+:is(#acts,#memp,#tasksp) input[type=text], :is(#acts,#memp,#tasksp) textarea { border: 0; outline: 0; background: var(--chip); color: var(--fg); border-radius: 7px; padding: 5px 8px; font: 12.5px -apple-system, sans-serif; width: 100%; }
+:is(#acts,#memp,#tasksp) textarea { resize: none; min-height: 28px; line-height: 1.4; display: block; }
+:is(#acts,#memp,#tasksp) .ops { display: flex; gap: 2px; align-items: center; padding-top: 3px; }
+:is(#acts,#memp,#tasksp) .ops button, :is(#acts,#memp,#tasksp) .ahead button { border: 0; background: transparent; color: var(--muted); font: 500 12px -apple-system, sans-serif; padding: 2px 5px; border-radius: 5px; }
+:is(#acts,#memp,#tasksp) .ops button:hover, :is(#acts,#memp,#tasksp) .ahead button:hover { color: var(--accent); }
 #memp .arow { grid-template-columns: 1fr auto; }
 #memp .ahead label { display: inline-flex; vertical-align: middle; }
 #memp .mempty { font-size: 12.5px; color: var(--muted); padding: 10px 4px; }
-:is(#acts,#memp) label { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 3px; white-space: nowrap; margin-right: 4px; }
+#tasksp .trow { display: grid; grid-template-columns: 18px 1fr auto; gap: 5px 8px; align-items: start; padding: 7px 4px; border-radius: 8px; }
+#tasksp .trow:hover { background: var(--faint); }
+#tasksp .trow.off textarea, #tasksp .trow.off .tsched { opacity: .5; }
+#tasksp .trow > input[type=checkbox] { margin: 7px 0 0 2px; }
+#tasksp .tsched, #tasksp .tlast { grid-column: 2 / 4; font-size: 11.5px; color: var(--muted); }
+#tasksp .tsched { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#tasksp .tsched select, #tasksp .tsched input[type=time], #tasksp .tsched input[type=number] { border: 0; outline: 0; background: var(--chip); color: var(--fg);
+  border-radius: 6px; padding: 3px 6px; font: 11.5px -apple-system, sans-serif; }
+#tasksp .tsched input[type=number] { width: 44px; }
+#tasksp .tnext { margin-left: auto; }
+#tasksp .tlast { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tasksp .tlast[data-open] { cursor: pointer; }
+#tasksp .tlast[data-open]:hover { color: var(--fg); }
+#tasksp .ops button[disabled] { opacity: .45; }
+#tasksp .mempty { font-size: 12.5px; color: var(--muted); padding: 10px 4px 4px; }
+#tasksp .ttpl { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 4px 0; }
+#tasksp .ttpl button { border: 1px dashed var(--line); background: transparent; color: var(--muted); border-radius: 7px; padding: 3px 8px; font: 12px -apple-system, sans-serif; }
+#tasksp .ttpl button:hover { color: var(--fg); border-color: var(--muted); }
+:is(#acts,#memp,#tasksp) label { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 3px; white-space: nowrap; margin-right: 4px; }
 .err { color: #ff453a; font-size: 13px; }
 #app { position: relative; }
 #app::before { content: ""; position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line); }
@@ -213,6 +231,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
     <span class="spacer"></span>
     <button class="icon" id="mic" title="Dictate: hold ⌥ in the window or click here · hold ⌥Space anywhere to ask by voice · hold right ⌥ in any app to type by voice"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button class="icon" id="actb" title="Your actions (⌘,): buttons for selected text"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button>
+    <button class="icon" id="taskb" title="Scheduled tasks (⌘J): morning news, price watch…"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg></button>
     <button class="icon" id="memb" title="Memory (⌘M): what I know about you"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3h11v18l-5.5-4-5.5 4z"/></svg></button>
     <button class="icon" id="histb" title="Chat history (⌘Y)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button>
     <button class="icon" id="attach" title="Add images or documents (PDF, Word, text…) · ⌘O; you can also drag them into the window"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -222,8 +241,9 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
   <div id="hist" hidden><input id="hq" placeholder="Search saved chats…" spellcheck="false"><div id="hlist"></div></div>
   <div id="acts" hidden></div>
   <div id="memp" hidden></div>
+  <div id="tasksp" hidden></div>
   <div id="out"></div>
-  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘1 / ⌘2</kbd><span>model 9B / 27B</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌘L</kbd><span>use the window you came from (page, email, chat, terminal…)</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>hold right ⌥</kbd><span>dictate into any app (types at the cursor)</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
+  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘1 / ⌘2</kbd><span>model 9B / 27B</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌘J</kbd><span>scheduled tasks (news, price watch…)</span><kbd>⌘L</kbd><span>use the window you came from (page, email, chat, terminal…)</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>hold right ⌥</kbd><span>dictate into any app (types at the cursor)</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
   <div id="tip" hidden></div>
 </div>
 
@@ -307,7 +327,7 @@ document.querySelectorAll(".controls button, #newc, #stopb").forEach(b => {
 let keysOpen = false;
 function toggleKeys(on = !keysOpen) {
   keysOpen = on;
-  if (on) { if (histOpen) closeHist(); if (actsOpen) closeActs(); if (memOpen) closeMem(); }
+  if (on) { if (histOpen) closeHist(); if (actsOpen) closeActs(); if (memOpen) closeMem(); if (tasksOpen) closeTasks(); }
   $("keys").hidden = !on; out.hidden = on;
   $("keysb").classList.toggle("on", on);
   fit(); q.focus();
@@ -343,6 +363,7 @@ $("newc").onclick = () => { reset(); q.focus(); };
 $("histb").onclick = () => histOpen ? closeHist() : openHist();
 $("actb").onclick = () => actsOpen ? closeActs() : openActs();
 $("memb").onclick = () => memOpen ? closeMem() : openMem();
+$("taskb").onclick = () => tasksOpen ? closeTasks() : openTasks();
 $("attach").onclick = async () => {
   const files = (await native("pickFiles")) || [];
   const texts = [];
@@ -729,6 +750,7 @@ document.addEventListener("keydown", e => {
     else if (!$("thinkbar").hidden) { $("thinkbar").hidden = true; fit(); }
     else if (actsOpen) closeActs();
     else if (memOpen) closeMem();
+    else if (tasksOpen) closeTasks();
     else if (histOpen) closeHist();
     else if (busy && ctrl) ctrl.abort();
     else native("hide");
@@ -738,9 +760,10 @@ document.addEventListener("keydown", e => {
   }
   else if (e.key === "Enter" && histOpen && document.activeElement === $("hq")) { e.preventDefault(); if (shown[histSel]) loadConv(shown[histSel].id); }
   else if (e.key === "Enter" && e.metaKey) { e.preventDefault(); if (!busy) insertAnswer(turns[turns.length - 1]); }
-  else if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code) && !actsOpen && !memOpen && !histOpen) { e.preventDefault(); if (!busy) runAction(+e.code.slice(5) - 1); }
+  else if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code) && !actsOpen && !memOpen && !tasksOpen && !histOpen) { e.preventDefault(); if (!busy) runAction(+e.code.slice(5) - 1); }
   else if (e.metaKey && e.key === ",") { e.preventDefault(); $("actb").click(); }
   else if (e.metaKey && !e.shiftKey && k === "m") { e.preventDefault(); $("memb").click(); }
+  else if (e.metaKey && !e.shiftKey && k === "j") { e.preventDefault(); $("taskb").click(); }
   else if (e.metaKey && !e.shiftKey && k === "l") { e.preventDefault(); if (page && !busy) attachPage().then(() => q.focus()); else if (!page) flash("Nothing to read: open Chat Rapid with ⌥Space from the app or page you want"); }
   else if (e.key === "Enter" && !e.shiftKey && !e.isComposing && document.activeElement === q) { e.preventDefault(); send(); }
   else if (e.metaKey && e.shiftKey && k === "v") { e.preventDefault(); fromClipboard(); }
@@ -791,6 +814,7 @@ async function openHist() {
   if (keysOpen) toggleKeys(false);
   if (actsOpen) closeActs();
   if (memOpen) closeMem();
+  if (tasksOpen) closeTasks();
   histOpen = true; histSel = 0;
   $("hist").hidden = false; out.hidden = true; $("hq").value = "";
   histItems = (await native("histList")) || [];
@@ -909,6 +933,7 @@ function openMem() {
   if (keysOpen) toggleKeys(false);
   if (histOpen) closeHist();
   if (actsOpen) closeActs();
+  if (tasksOpen) closeTasks();
   memOpen = true; $("memp").hidden = false; out.hidden = true; $("memb").classList.add("on");
   renderMem();
 }
@@ -947,12 +972,262 @@ $("memp").addEventListener("click", e => {
   if (op === "add") { const t = [...$("memp").querySelectorAll("textarea")].pop(); t?.focus(); t?.scrollIntoView({ block: "nearest" }); }
 });
 
+/* ---------- sarcini programate (⌘J) ---------- */
+// „în fiecare dimineață la 8 trimite-mi 5 știri despre AI” → rulează singură (Swift cheamă tick() în fiecare minut și la
+// trezirea Mac-ului), cu internet dacă e nevoie; rezultatul vine ca notificare și rămâne în istoric (⌘Y)
+let TASKS = (() => {
+  try { const a = JSON.parse(localStorage.getItem("qcTasks")); if (Array.isArray(a)) return a.filter(t => t && typeof t.prompt === "string" && t.id); } catch {}
+  return [];
+})();
+const saveTasks = () => { TASKS = TASKS.slice(0, 30); localStorage.setItem("qcTasks", JSON.stringify(TASKS)); };
+const DOW = { duminica: 0, duminică: 0, luni: 1, marti: 2, marți: 2, miercuri: 3, joi: 4, vineri: 5, sambata: 6, sâmbătă: 6,
+              sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
+const DOW_NAME = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function nextRun(t, from = Date.now()) {
+  if (t.every === "hours") return from + Math.min(24, Math.max(1, +t.hours || 1)) * 3600e3;
+  const [h, m] = (/^\d{1,2}:\d{2}$/.test(t.at || "") ? t.at : "08:00").split(":").map(Number);
+  const d = new Date(from);
+  for (let i = 0; i < 9; i++) {
+    d.setHours(h, m, 0, 0);
+    const day = d.getDay();
+    if (d.getTime() > from && (t.every === "day" || (t.every === "weekdays" && day % 6 !== 0) || (t.every === "week" && day === (+t.dow || 0)))) return d.getTime();
+    d.setDate(d.getDate() + 1);
+  }
+  return from + 86400e3;
+}
+const schedLabel = t => t.every === "hours" ? (+t.hours > 1 ? `every ${+t.hours} hours` : "every hour")
+  : `${t.every === "weekdays" ? "Mon–Fri" : t.every === "week" ? "every " + DOW_NAME[+t.dow || 0] : "every day"} at ${t.at || "08:00"}`;
+function whenLabel(ts) {
+  if (!ts) return "—";
+  const d = new Date(ts), tm = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const days = Math.round((new Date(ts).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400e3);
+  return days === 0 ? "today " + tm : days === 1 ? "tomorrow " + tm : days === -1 ? "yesterday " + tm
+    : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + " " + tm;
+}
+// comanda din chat: programarea + un verb la imperativ („trimite-mi”, „verifică”, „send me”…); întrebările („…?”) nu sunt comenzi
+const RE_CMD_VERB = /(?<![\p{L}])(trimite|spune|anun[țt][ăa]|verific[ăa]|caut[ăa]|rezum[ăa]|f[ăa]|d[ăa]|arat[ăa]|scrie|adu|g[ăa]se[șs]te|listeaz[ăa]|monitorizeaz[ăa]|urm[ăa]re[șs]te|aminte[șs]te|zi|send|tell|notify|check|search|summari[sz]e|give|show|write|find|list|monitor|track|remind|alert|get)(?:-mi|-m[ăa]|-ne)?(?![\p{L}])/iu;
+const RE_TIME_RO = /(?<![\p{L}])la (?:ora )?(\d{1,2})(?:[:.](\d{2}))?(?!\d)(?! ?(?:ore|oră|ora|minute|lei|ron|euro|eur|%|\$))(?: (dimineața|dimineata|seara|seară))?/iu;
+const RE_TIME_EN = /\bat (\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?!\d)/i;
+function parseTask(text) {
+  const s = text.trim().replace(/\s+/g, " ");
+  if (/\?\s*$/.test(s) || s.length > 400) return null;
+  const low = s.toLowerCase();
+  let every = null, hours = 1, dow = 1, m;
+  if ((m = low.match(/(?:la|din) fiecare (\d{1,2}) (?:ore|oră|ora)(?![\p{L}])|every (\d{1,2}) hours?\b/u))) { every = "hours"; hours = +(m[1] || m[2]); }
+  else if (/(?:în|in) fiecare (?:oră|ora)(?![\p{L}])|every hour\b|\bhourly\b|din or[ăa] [îi]n or[ăa]/u.test(low)) every = "hours";
+  else if (/zilele lucr[ăa]toare|de luni (?:până|pana) (?:la )?vineri|\bweekdays\b|every weekday\b/u.test(low)) every = "weekdays";
+  else if ((m = low.match(/(?:în|in) fiecare (luni|marți|marti|miercuri|joi|vineri|sâmbătă|sambata|duminică|duminica)(?![\p{L}])|every (monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/u))) { every = "week"; dow = DOW[m[1] || m[2]]; }
+  else if (/(?:în|in) fiecare (?:săptămână|saptamana)|every week\b|\bweekly\b|săptămânal|saptamanal/u.test(low)) every = "week";
+  else if (/(?:în|in) fiecare (?:zi|dimineață|dimineata|seară|seara|noapte)(?![\p{L}])|(?<![\p{L}])zilnic(?![\p{L}])|every (?:day|morning|evening|night)\b|\bdaily\b|each (?:day|morning|evening)\b/u.test(low)) every = "day";
+  if (!every) return null;
+  let at = null;
+  if ((m = low.match(RE_TIME_RO) || low.match(RE_TIME_EN))) {
+    let h = +m[1]; const mi = +(m[2] || 0), suf = m[3] || "";
+    if (suf === "pm" && h < 12) h += 12;
+    else if (suf === "am" && h === 12) h = 0;
+    else if (suf !== "am" && h < 12 && /seara|seară|evening|noaptea|tonight|după-amiaz|dupa-amiaz|afternoon/u.test(suf || low)) h += 12;
+    if (h <= 23 && mi <= 59) at = String(h).padStart(2, "0") + ":" + String(mi).padStart(2, "0");
+  }
+  if (!at) at = /seara|seară|evening|noapte|night/u.test(low) ? "20:00" : /prânz|pranz|noon|lunch/u.test(low) ? "12:00" : "08:00";
+  // cererea propriu-zisă, fără programare (doar prima apariție: „every” poate apărea și în cerere)
+  let prompt = s
+    .replace(/(?:la|din) fiecare \d{1,2} (?:ore|oră|ora|minute)|every \d{1,2} hours?/iu, " ")
+    .replace(/(?:(?:în|in) fiecare|every|each) [\p{L}]+(?: (?:dimineața|dimineata|seara|seară))?/iu, " ")
+    .replace(RE_TIME_RO, " ").replace(RE_TIME_EN, " ")
+    .replace(/(?<![\p{L}])(?:zilnic|daily|hourly|weekly|săptămânal|saptamanal)(?![\p{L}])|din or[ăa] [îi]n or[ăa]|(?:în|in) zilele lucr[ăa]toare|de luni (?:până|pana) (?:la )?vineri|on weekdays/iu, " ")
+    .replace(/\s+([,.;:!])/g, "$1").replace(/^[\s,.;:–-]+|[\s,;:–-]+$/g, "").replace(/\s{2,}/g, " ").trim();
+  if (prompt.length < 6 || !RE_CMD_VERB.test(prompt)) return null;
+  prompt = prompt.charAt(0).toUpperCase() + prompt.slice(1);
+  const watch = /anun[țt][ăa]-m[ăa]|notify me|alert me|let me know|spune-mi|zi-mi|d[ăa]-mi de [șs]tire/iu.test(s) &&
+    /(?<![\p{L}])(c[âa]nd|dac[ăa]|when|if|whether)(?![\p{L}])/iu.test(s);
+  const web = !/(?<![\p{L}])(citat\p{L}*|poezi\p{L}*|poem|glum[ăa]|joke|quote|motiva\p{L}*|afirma\p{L}*|exerci\p{L}*|aminte[șs]te|remind)(?![\p{L}])/iu.test(prompt);
+  return { prompt, every, hours, dow, at, watch, web };
+}
+function newTask(o) {
+  const t = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), prompt: "", every: "day", at: "08:00", hours: 6, dow: 1,
+              web: true, watch: false, on: true, ...o };
+  t.next = nextRun(t); TASKS.push(t); saveTasks();
+  return t;
+}
+function taskCommand(text) {
+  const p = parseTask(text);
+  if (!p) return null;
+  if (TASKS.length >= 30) return "You already have 30 scheduled tasks: delete some in ⌘J first.";
+  const t = newTask(p);
+  return `Scheduled ⏰ **${schedLabel(t)}**${t.web ? " · with web search" : ""}${t.watch ? " · notifies only when it's true" : ""}: “${t.prompt}”\n\n` +
+    `First run: ${whenLabel(t.next)}. The result comes as a notification and stays in history (⌘Y). ⌘J to edit, pause or run it now.`;
+}
+// motorul: o singură sarcină odată, niciodată peste un răspuns în lucru
+let taskRunning = null;
+window.tick = () => {
+  if (taskRunning || busy) return;
+  const now = Date.now(), due = TASKS.find(t => t.on && t.prompt.trim() && t.next && t.next <= now);
+  if (due) runTask(due);
+};
+async function loadedModel() {
+  try {
+    const j = await (await fetch(API + "/models", { signal: AbortSignal.timeout(2000) })).json();
+    return (j.data || []).find(m => m.status?.value === "loaded")?.id || null;
+  } catch { return null; }
+}
+async function runTask(t, manual = false) {
+  if (taskRunning) { flash("Another task is running, try again in a moment"); return; }
+  taskRunning = t.id; if (tasksOpen) renderTasks();
+  const t0 = Date.now(), signal = AbortSignal.timeout(300000);
+  native("busy", { on: true });
+  try {
+    const model = (await loadedModel()) || state.model;      // nu încărcăm alt model peste cel folosit acum
+    const src = [];
+    if (t.web) {
+      const sq = await searchQuery(t.prompt, model, signal, "web");
+      const ws = ((await native("search", { q: sq }).catch(() => null)) || []).map(r => ({ ...r, kind: "web" }));
+      await Promise.all(ws.filter(r => !SOCIAL.test(host(r.url))).slice(0, 3).map(async r => {
+        const p = await native("fetchPage", { url: r.url }).catch(() => null);
+        const x = p?.text ? p.text.replace(/\s+/g, " ").trim() : p?.html ? extract(p.html) : "";
+        if (x.length > 300) r.full = x.slice(0, 6000);
+      }));
+      src.push(...ws);
+    }
+    const ask0 = (t.watch ? "Verifică acum: " : "") + t.prompt;
+    const sysT = sys() + memBlock(t.prompt) + langRule(t.prompt) +
+      "\n\nThis is a scheduled task that runs on its own: give the result directly (no “I will…”, no questions back), short and useful" +
+      (src.length ? ", citing the sources as [n]." : ".");
+    const text = await ask(model, sysT, src.length ? withSources(ask0, src) : ask0, 1200, signal);
+    if (!text) throw new Error("the model gave an empty answer");
+    let hit = true;
+    if (t.watch) {
+      const v = await ask(model, "Răspunzi DOAR cu DA sau NU.",
+        `Sarcina: ${t.prompt}\n\nRezultatul de acum:\n${text.slice(0, 3000)}` + (t.last?.ok && t.last.text ? `\n\nRezultatul de data trecută:\n${t.last.text}` : "") +
+        "\n\nCondiția din sarcină (de exemplu un preț sub o limită sau ceva nou apărut) este îndeplinită ACUM?", 3, signal);
+      hit = /^\W*(da|yes)/i.test(v);
+    }
+    const hid = "task-" + t.id + "-" + t0.toString(36);
+    const turn = { ask: "⏰ " + t.prompt, title: "⏰ " + t.prompt, ctxLabel: "", content: ask0, answer: text, model, action: false, sel: false, imgs: [],
+      meta: `${LABEL[model] || model} · scheduled task · ${schedLabel(t)}${src.length ? " · " + src.length + " sources" : ""}` +
+            `${t.watch ? (hit ? " · condition met" : " · condition not met") : ""}`,
+      src: src.map(({ title, url, kind, read }) => ({ title, url, kind, read })) };
+    native("histSave", { id: hid, data: JSON.stringify({ id: hid, turns: [turn] }),
+      meta: { title: ("⏰ " + t.prompt).slice(0, 100), updated: Date.now(), model, n: 1, text: t.prompt.slice(0, 2000) } });
+    const plain = text.replace(/\[\d+\]/g, "").replace(/[*#_`>|]/g, "").replace(/\s+/g, " ").trim();
+    t.last = { at: t0, ok: true, hit, text: plain.slice(0, 300), hid };
+    if (hit) {
+      const open = await native("notify", { title: "⏰ " + t.prompt.slice(0, 70), body: plain.slice(0, 220), open: hid }).catch(() => false);
+      if (open) flash("⏰ Task done: " + t.prompt.slice(0, 50) + " · ⌘J");      // panoul e deschis: un mesaj, nu notificare
+    }
+  } catch (e) {
+    t.last = { at: t0, ok: false, err: String(e?.message || e).slice(0, 160) };
+  } finally {
+    if (!manual || !t.next || t.next <= Date.now()) t.next = nextRun(t);
+    saveTasks(); taskRunning = null; native("busy", { on: false });
+    if (tasksOpen) renderTasks();
+  }
+}
+// rezultatul unei sarcini (click pe notificare sau pe „ultima rulare”)
+window.openChat = id => {
+  if (busy) { flash("Saved in history (⌘Y): open it when the current answer is done"); return; }
+  if (tasksOpen) closeTasks(); if (memOpen) closeMem(); if (actsOpen) closeActs(); if (histOpen) closeHist(); if (keysOpen) toggleKeys(false);
+  loadConv(id);
+};
+// panoul ⌘J
+let tasksOpen = false;
+const TASK_TEMPLATES = [
+  ["Morning news", { prompt: "Trimite-mi cele mai importante 5 știri de azi din România și din lume, pe scurt, cu sursa.", every: "day", at: "08:00" }],
+  ["Price watch", { prompt: "Verifică prețul la <produs> pe emag.ro și spune-mi dacă e sub <preț> lei.", every: "hours", hours: 6, watch: true }],
+  ["Weekly AI recap", { prompt: "Fă-mi un rezumat al celor mai importante noutăți din AI din ultima săptămână.", every: "week", dow: 1, at: "09:00" }],
+];
+function openTasks() {
+  if (keysOpen) toggleKeys(false);
+  if (histOpen) closeHist();
+  if (actsOpen) closeActs();
+  if (memOpen) closeMem();
+  tasksOpen = true; $("tasksp").hidden = false; out.hidden = true; $("taskb").classList.add("on");
+  renderTasks();
+}
+function closeTasks() {
+  tasksOpen = false; $("tasksp").hidden = true; out.hidden = false; $("taskb").classList.remove("on");
+  const n = TASKS.length; TASKS = TASKS.filter(t => t.prompt.trim()); if (TASKS.length !== n) saveTasks();
+  q.focus(); fit();
+}
+function renderTasks() {
+  const opt = (v, label, cur) => `<option value="${v}"${String(cur) === String(v) ? " selected" : ""}>${label}</option>`;
+  const row = (t, k) => `<div class="trow${t.on ? "" : " off"}" data-k="${k}">` +
+    `<input type="checkbox" data-f="on" title="On / paused"${t.on ? " checked" : ""}>` +
+    `<textarea rows="1" data-f="prompt" maxlength="400" placeholder="What should I do? e.g. Send me the 5 most important news about AI" spellcheck="false">${esc(t.prompt)}</textarea>` +
+    `<span class="ops"><button data-op="run" title="Run now"${taskRunning ? " disabled" : ""}>${taskRunning === t.id ? "running…" : "▶ Run"}</button>` +
+    `<button data-op="del" title="Delete">×</button></span>` +
+    `<div class="tsched"><select data-f="every">${opt("day", "every day", t.every)}${opt("weekdays", "Mon–Fri", t.every)}${opt("week", "weekly", t.every)}${opt("hours", "every N hours", t.every)}</select>` +
+    (t.every === "hours" ? `<input type="number" data-f="hours" min="1" max="24" value="${+t.hours || 1}">h`
+      : (t.every === "week" ? `<select data-f="dow">${DOW_NAME.map((n, i) => opt(i, n, +t.dow || 0)).join("")}</select>` : "") +
+        `<input type="time" data-f="at" value="${esc(t.at || "08:00")}">`) +
+    `<label title="Search the web and read pages before answering"><input type="checkbox" data-f="web"${t.web ? " checked" : ""}>web</label>` +
+    `<label title="Notify only when the condition in the task is met (a price under a limit, something new…)"><input type="checkbox" data-f="watch"${t.watch ? " checked" : ""}>only if true</label>` +
+    `<span class="tnext">${t.on ? "next: " + whenLabel(t.next) : "paused"}</span></div>` +
+    (t.last ? `<div class="tlast"${t.last.hid ? ` data-open="${esc(t.last.hid)}" title="Open the result"` : ""}>` +
+      `${t.last.ok ? (t.watch && !t.last.hit ? "○ not yet · " : "✓ ") : "⚠ "}${whenLabel(t.last.at)} · ${esc(t.last.ok ? t.last.text : t.last.err)}</div>` : "") +
+    `</div>`;
+  $("tasksp").innerHTML = `<div class="ahead"><span>Scheduled tasks · run on their own while the Mac is awake · results: notification + history (⌘Y) · in chat: “every morning at 8 send me …”</span>` +
+    `<span><button data-op="add">+ New</button><button data-op="close">Done</button></span></div><div class="alist">` +
+    (TASKS.length ? TASKS.map(row).join("") : `<div class="mempty">No tasks yet. Type in chat “every morning at 8 send me the 5 most important news”, or start from an example:</div>`) +
+    `<div class="ttpl">${TASK_TEMPLATES.map(([n], i) => `<button data-tpl="${i}">+ ${n}</button>`).join("")}</div></div>`;
+  const size = () => $("tasksp").querySelectorAll("textarea").forEach(x => { x.style.height = "auto"; x.style.height = Math.min(x.scrollHeight, 120) + "px"; });
+  size(); requestAnimationFrame(() => { size(); fit(); });
+  fit();
+}
+const taskOf = e => { const r = e.target.closest(".trow"); return r ? TASKS[+r.dataset.k] : null; };
+$("tasksp").addEventListener("input", e => {
+  const t = taskOf(e); if (!t) return;
+  const f = e.target.dataset.f;
+  if (f === "prompt") {
+    t.prompt = e.target.value.slice(0, 400);
+    e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px"; fit();
+  } else if (f === "hours") t.hours = Math.min(24, Math.max(1, Math.round(+e.target.value) || 1));
+  else if (f === "at" && /^\d{1,2}:\d{2}$/.test(e.target.value)) t.at = e.target.value;
+  else return;
+  if (f !== "prompt") { t.next = nextRun(t); const n = e.target.closest(".trow").querySelector(".tnext"); if (n && t.on) n.textContent = "next: " + whenLabel(t.next); }
+  saveTasks();
+});
+$("tasksp").addEventListener("change", e => {
+  const t = taskOf(e), f = e.target.dataset.f; if (!t || !f || f === "prompt") return;
+  if (f === "on" || f === "web" || f === "watch") t[f] = e.target.checked;
+  else if (f === "every") t.every = e.target.value;
+  else if (f === "dow") t.dow = +e.target.value;
+  else return;
+  if (f === "on" || f === "every" || f === "dow") t.next = nextRun(t);
+  saveTasks(); renderTasks();
+});
+$("tasksp").addEventListener("click", e => {
+  const tl = e.target.closest("[data-open]"); if (tl) { openChat(tl.dataset.open); return; }
+  const tp = e.target.closest("[data-tpl]");
+  if (tp) {
+    if (TASKS.length >= 30) return flash("30 tasks at most: delete some first");
+    newTask({ ...TASK_TEMPLATES[+tp.dataset.tpl][1] }); renderTasks();
+    const x = [...$("tasksp").querySelectorAll("textarea")].pop(); x?.focus(); x?.scrollIntoView({ block: "nearest" });
+    return;
+  }
+  const b = e.target.closest("button[data-op]"); if (!b) return;
+  const op = b.dataset.op, t = taskOf(e);
+  if (op === "close") return closeTasks();
+  if (op === "add") {
+    if (TASKS.length >= 30) return flash("30 tasks at most: delete some first");
+    newTask({}); renderTasks();
+    const x = [...$("tasksp").querySelectorAll("textarea")].pop(); x?.focus(); x?.scrollIntoView({ block: "nearest" });
+    return;
+  }
+  if (op === "del" && t) { TASKS = TASKS.filter(x => x !== t); saveTasks(); renderTasks(); return; }
+  if (op === "run" && t) {
+    if (!t.prompt.trim()) return flash("Write what the task should do first");
+    if (busy) return flash("Wait for the current answer to finish");
+    runTask(t, true);
+  }
+});
+
 /* ---------- editorul de acțiuni (⌘,) ---------- */
 let actsOpen = false;
 function openActs() {
   if (keysOpen) toggleKeys(false);
   if (histOpen) closeHist();
   if (memOpen) closeMem();
+  if (tasksOpen) closeTasks();
   actsOpen = true; $("acts").hidden = false; out.hidden = true;
   renderActs(); $("acts").querySelector("input")?.focus();
 }
@@ -1514,12 +1789,13 @@ async function sendInner(action, label, opts) {
 
   if (actsOpen) closeActs();
   if (memOpen) closeMem();
+  if (tasksOpen) closeTasks();
   if (!redoOf && !action && typed && !hasCtx) {
-    const said = memCommand(typed);
-    if (said) {       // „ține minte…” / „uită…”: răspuns imediat, fără model
+    const mem = memCommand(typed), said = mem || taskCommand(typed);
+    if (said) {       // „ține minte…” / „uită…” / „în fiecare dimineață la 8…”: răspuns imediat, fără model
       q.value = ""; grow();
       const t = { ask, title: ask, ctxLabel: "", content: typed, model: state.model, src: [], imgs: [], action: false, sel: false,
-                  memo: true, answer: said, meta: "memory · ⌘M to see all" };
+                  memo: true, answer: said, meta: mem ? "memory · ⌘M to see all" : "scheduled task · ⌘J to see all" };
       const turn = makeTurn(t);
       out.classList.add("has");
       turns.push(t); persist();
