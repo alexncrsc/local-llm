@@ -426,10 +426,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 if pressed { DispatchQueue.main.async { me.selectionToInput() } }
                 return noErr
             }
-            if hk.id == 3 {      // ⌥Tab ținut: împreună cu Space = decupare
-                DispatchQueue.main.async { pressed ? me.tabPressed() : (me.tabDown = false) }
-                return noErr
-            }
             DispatchQueue.main.async { pressed ? me.hotPressed() : me.hotReleased() }
             return noErr
         }, 2, &specs, Unmanaged.passUnretained(self).toOpaque(), nil)
@@ -446,12 +442,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                                GetApplicationEventTarget(), 0, &snipKeyRef) != noErr {
             NSLog("Chat Rapid: nu pot înregistra ⌥⇧Space")
         }
-        // Tab + ⌥ + Space (în orice ordine): ⌥Tab e prins ca hotkey, deci nu ajunge în aplicație ca Tab
-        let id3 = EventHotKeyID(signature: OSType(0x51434854), id: 3)
-        if RegisterEventHotKey(UInt32(kVK_Tab), UInt32(optionKey), id3,
-                               GetApplicationEventTarget(), 0, &tabKeyRef) != noErr {
-            NSLog("Chat Rapid: nu pot înregistra ⌥Tab")
+        // Tab + ⌥ + Space (în orice ordine): Tab doar se observă (monitor pasiv), deci ⌥Tab ajunge normal în aplicații;
+        // doar dacă ⌥Space e deja ținut, Tab-ul care pornește decuparea nu mai ajunge în panou
+        let tabEvent: (NSEvent) -> Bool = { [weak self] e in
+            guard let self = self, e.keyCode == UInt16(kVK_Tab) else { return false }
+            if e.type == .keyUp { self.tabDown = false; return false }
+            guard e.modifierFlags.contains(.option), !e.modifierFlags.contains(.command), !e.modifierFlags.contains(.control) else { return false }
+            let snip = self.keyDown
+            self.tabPressed()
+            return snip
         }
+        tabMonitors.append(NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .keyUp]) { e in _ = tabEvent(e) } as Any)
+        tabMonitors.append(NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { e in tabEvent(e) ? nil : e } as Any)
         let id4 = EventHotKeyID(signature: OSType(0x51434854), id: 4)
         if RegisterEventHotKey(UInt32(kVK_Space), UInt32(optionKey | controlKey), id4,
                                GetApplicationEventTarget(), 0, &inputKeyRef) != noErr {
@@ -476,7 +478,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     // Tab+⌥+Space sau ⌥⇧Space: selecție de ecran (ca ⌘⇧4) → imaginea apare atașată în panou, gata de întrebat
-    var snipKeyRef: EventHotKeyRef?, tabKeyRef: EventHotKeyRef?
+    var snipKeyRef: EventHotKeyRef?, tabMonitors: [Any] = []
     var tabDown = false, tabAt = Date.distantPast, spaceUsedForSnip = false
 
     func tabPressed() {
