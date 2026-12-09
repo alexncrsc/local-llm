@@ -889,6 +889,7 @@ const memWords = t => new Set(t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/
 function memCommand(text) {
   let m = text.match(RE_REMEMBER);
   if (m && !/\?\s*$/.test(text)) {
+    if (MEM.filter(x => x.t.trim()).length >= 60) return "Memory is full (60 facts): delete some in ⌘M first.";
     let f = m[1].trim().replace(/\s+/g, " ").slice(0, 300);
     f = f.charAt(0).toUpperCase() + f.slice(1);
     MEM.push({ t: f, at: Date.now() }); saveMem();
@@ -940,7 +941,7 @@ $("memp").addEventListener("click", e => {
   const b = e.target.closest("button[data-op]"); if (!b) return;
   const op = b.dataset.op, k = +b.closest(".arow")?.dataset.k;
   if (op === "close") return closeMem();
-  if (op === "add") MEM.push({ t: "", at: Date.now() });
+  if (op === "add") { if (MEM.length >= 60) return flash("Memory is full (60 facts): delete some first"); MEM.push({ t: "", at: Date.now() }); }
   if (op === "del") MEM.splice(k, 1);
   saveMem(); renderMem();
   if (op === "add") { const t = [...$("memp").querySelectorAll("textarea")].pop(); t?.focus(); t?.scrollIntoView({ block: "nearest" }); }
@@ -1482,8 +1483,16 @@ function paintDone(turn, t) {
 }
 
 // pornește/oprește iconița „lucrez” din bara de sus; la final, notificare dacă fereastra e ascunsă
+let waitingPage = false;
 async function send(action, label, opts = {}) {
-  if (busy || pageLoading) return;
+  if (busy) return;
+  // pagina/fereastra încă se citește (click pe chip, apoi Enter repede): așteptăm o dată, nu pierdem întrebarea
+  if (pageLoading) {
+    if (waitingPage) return;
+    waitingPage = true;
+    try { while (pageLoading) await new Promise(r => setTimeout(r, 100)); } finally { waitingPage = false; }
+    if (busy) return;
+  }
   const qv = q.value.trim();
   if (!action && !opts.redo && page && !ctx.text && !ctx.images.length && qv.length <= 300 && (RE_PAGE.test(qv) || RE_WIN.test(qv) || titleHit(qv, page)) &&
       !/https?:\/\//i.test(qv) && !RE_INLINE.test(qv) && !RE_REMEMBER.test(qv) && !RE_FORGET.test(qv)) await attachPage();

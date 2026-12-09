@@ -1043,6 +1043,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         pb.clearContents()
         pb.setString(text, forType: .string)
         pb.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))   // managerii de clipboard îl ignoră
+        let mine = pb.changeCount
         let go = {
             let src = CGEventSource(stateID: .hidSystemState)
             for down in [true, false] {
@@ -1051,7 +1052,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 e?.postToPid(app.processIdentifier)
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                Self.restoreClipboard(saved)
+                if NSPasteboard.general.changeCount == mine { Self.restoreClipboard(saved) }   // ai copiat între timp altceva? rămâne al tău
                 done("pasted")
             }
         }
@@ -1734,6 +1735,15 @@ final class Dictation {
                                                      handler: { [weak self] _ in self?.interrupt() }) {
             monitors.append(m)
         }
+        // ⌥ dreapta eliberat în Chat Rapid (monitorul global nu-l vede): altfel starea rămâne „ținut” și dictarea nu mai pornește
+        if let m = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged, handler: { [weak self] e in
+            if let self = self, e.keyCode == 61, e.modifierFlags.rawValue & 0x40 == 0, self.rightDown {
+                self.rightDown = false
+                self.timer?.cancel(); self.timer = nil
+                if self.active { self.finish() }
+            }
+            return e
+        }) { monitors.append(m) }
     }
 
     func flagsChanged(_ e: NSEvent) {
