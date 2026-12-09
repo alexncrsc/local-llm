@@ -10,6 +10,7 @@ import SQLite3
 import UserNotifications
 import ScreenCaptureKit
 import Vision
+import CoreAudio
 
 final class Panel: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -35,7 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
     var voice: Voice!
     var dictation: Dictation!
-    var dictItem = NSMenuItem(), cleanItem = NSMenuItem()
+    var dictItem = NSMenuItem(), cleanItem = NSMenuItem(), meetItem = NSMenuItem()
+    var meeting: Meeting?                  // înregistrarea unei ședințe (⌘⇧M în fereastră sau din meniu)
     var targetApp: NSRunningApplication?   // aplicația din față la ⌥Space: aici se pune răspunsul
     var working = false                    // un răspuns e în lucru (iconiță diferită)
     var workActivity: NSObjectProtocol?    // cât lucrează: fără App Nap (panoul ascuns nu încetinește răspunsul / sarcina)
@@ -205,6 +207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         m.addItem(.separator())
         selItem = add("Grab selected text on ⌥Space", #selector(toggleGrab))
         autoAskItem = add("…and ask it right away in a new chat", #selector(toggleAutoAsk))
+        meetItem = add("Record a meeting (your mic + the call's sound)", #selector(toggleMeeting))
         dictItem = add("Dictate into any app  (hold right ⌥)", #selector(toggleDictate))
         cleanItem = add("…clean up the text with AI (uses the loaded model)", #selector(toggleCleanup))
         _ = add("Reset window position and size", #selector(resetPlacement))
@@ -299,7 +302,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             statusLine.title = sleeping != nil ? "○ \(name[sleeping!] ?? "") asleep (memory free)" : "○ No model in memory"
             symbol = "moon.zzz"
         }
+        if meeting?.on == true { symbol = "record.circle" }
         if dictation?.inUse == true { symbol = "mic.fill" }
+        meetItem.title = meeting?.on == true ? "■ Stop the meeting → make the notes" : meeting?.stopping == true ? "◌ Transcribing the end of the meeting…"
+            : "Record a meeting (your mic + the call's sound)"
+        meetItem.isEnabled = meeting?.stopping != true
         statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Chat Rapid")
         statusItem.button?.image?.isTemplate = true
 
@@ -1111,6 +1118,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             c.add(UNNotificationRequest(identifier: UUID().uuidString, content: n, trigger: nil))
         }
     }
+    // ședința: pornită din meniu, din fereastră (⌘⇧M) sau din chat („începe ședința”); textul curge în pagină
+    func startMeeting(_ reply: (([String: Any]) -> Void)? = nil) {
+        if meeting == nil {
+            let m = Meeting(voice: voice)
+            m.onSeg = { [weak self] s in self?.callJS("meetSeg", s) }
+            m.onLevel = { [weak self] a, b in self?.callJS("meetLevel", a, b) }
+            m.onDone = { [weak self] secs in self?.callJS("meetDone", ["secs": secs]); self?.paintMenu() }
+            meeting = m
+        }
+        meeting!.start { [weak self] r in
+            guard let self = self else { return }
+            if let e = r["error"] as? String {
+                if reply == nil { self.callJS("flash", e); if !self.panel.isVisible { self.notify(title: "Chat Rapid · meeting", body: e) } }
+            } else { self.callJS("meetStarted", r) }
+            if self.statusItem != nil { self.paintMenu() }
+            reply?(r)
+        }
+    }
+    @objc func toggleMeeting() {
+        if meeting?.on == true { meeting!.stop(); callJS("meetStopping"); paintMenu() } else { startMeeting() }
+    }
+
     // mementouri („amintește-mi peste 20 de minute…”, ⌘J): le programează macOS, deci vin la timp și cu Chat Rapid închis
     // sau Mac-ul adormit (apar la trezire). Pagina trimite lista completă; ce nu mai e în ea se șterge.
     static func reminderRequest(_ it: [String: Any]) -> UNNotificationRequest? {
@@ -1358,6 +1387,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             } else if !working, let a = workActivity { ProcessInfo.processInfo.endActivity(a); workActivity = nil }
             if statusItem != nil { paintMenu() }
             replyHandler(true, nil)
+        case "meetStart":
+            startMeeting { replyHandler($0, nil) }
+        case "meetStop":
+            meeting?.stop(); paintMenu(); replyHandler(true, nil)
         case "remindSync":
             syncReminders(body["items"] as? [[String: Any]] ?? []) { replyHandler($0, nil) }
         case "notify":
@@ -1749,6 +1782,364 @@ final class Voice: NSObject {
                 self.waitReady(deadline: deadline, done: done)
             }
         }
+    }
+}
+
+// MARK: ședințe: microfonul (eu) + sunetul Mac-ului (ceilalți din Zoom, Meet, Teams…), transcrise local cu Whisper
+// pe bucăți de ~25–33 s tăiate în pauze. Fără difuzoare→microfon dublat: cât timp Mac-ul redă voci, microfonul e ignorat.
+// Nimic nu se scrie pe disc: bucățile merg în memorie la serverul Whisper local, textul ajunge în pagină.
+final class Meeting: NSObject, SCStreamOutput, SCStreamDelegate {
+    let voice: Voice
+    var onSeg: (([String: Any]) -> Void)?          // pe main: {who: "me"|"them", t: secunde de la start, text, language}
+    var onLevel: ((Bool, Bool) -> Void)?            // pe main, o dată pe secundă: se aude microfonul / sunetul Mac-ului
+    var onDone: ((Double) -> Void)?                 // pe main, după ce s-a transcris tot ce s-a înregistrat
+    private(set) var on = false
+    private(set) var stopping = false
+    private(set) var started = Date()
+    var echoGuard = true                           // microfonul aude boxele: ce se aude în el cât vorbesc ceilalți nu e „Me”
+    private let q = DispatchQueue(label: "chatrapid.meeting")
+    private var engine: AVAudioEngine?
+    private var stream: SCStream?
+    private var micConv: AVAudioConverter?, sysConv: AVAudioConverter?
+    private var mediaT0 = 0.0
+    final class Track {
+        let who: String
+        var buf: [Float] = [], start = 0.0
+        var voiced = 0.0, lastVoice = 0                 // secunde cu voce în buf; unde s-a auzit ultima oară
+        init(_ w: String) { who = w }
+    }
+    private var me = Track("me"), them = Track("them")
+    private var sysSpans: [(Double, Double)] = []   // când a redat Mac-ul sunet (secunde de la start)
+    private var micHold: [(Double, [Float])] = []   // microfonul așteaptă 0.6 s: sunetul Mac-ului vine cu întârziere
+    private var heardMe = -9.0, heardThem = -9.0
+    private var nMic = 0, nSys = 0, nTap = 0, nRaw = 0
+    var debugCounts: (Int, Int) { q.sync { (nMic, nSys) } }
+    var debugTap: (Int, Int) { q.sync { (nTap, nRaw) } }
+    private(set) var micFormat = ""
+    private var pending = 0, drained = false, stopSecs = 0.0
+    private var levelTimer: Timer?
+    static let fmt16k = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
+
+    init(voice: Voice) { self.voice = voice }
+    // căștile (cu fir sau Bluetooth) nu se aud în microfon: fără ecou de oprit, nu mai tăiem ce spui peste ceilalți
+    static func output() -> (headphones: Bool, kind: String) {
+        var dev = AudioObjectID(0), size = UInt32(MemoryLayout<AudioObjectID>.size)
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+                                              mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &dev) == noErr, dev != 0 else { return (false, "unknown") }
+        var transport = UInt32(0); size = UInt32(MemoryLayout<UInt32>.size)
+        addr.mSelector = kAudioDevicePropertyTransportType
+        guard AudioObjectGetPropertyData(dev, &addr, 0, nil, &size, &transport) == noErr else { return (false, "unknown") }
+        switch transport {
+        case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE: return (true, "bluetooth")
+        case kAudioDeviceTransportTypeBuiltIn:
+            var src = UInt32(0); size = UInt32(MemoryLayout<UInt32>.size)
+            addr.mSelector = kAudioDevicePropertyDataSource; addr.mScope = kAudioDevicePropertyScopeOutput
+            let hp = AudioObjectGetPropertyData(dev, &addr, 0, nil, &size, &src) == noErr && src == 0x6864706E   // 'hdpn'
+            return (hp, hp ? "headphones" : "speakers")
+        default: return (false, "other")
+        }
+    }
+    var elapsed: Double { on ? Date().timeIntervalSince(started) : 0 }
+
+    func start(done: @escaping ([String: Any]) -> Void) {
+        guard !on, !stopping else { done(["error": "A meeting is already being recorded."]); return }
+        guard voice.installed else { done(["error": "Transcription isn't installed. Run in Terminal: ./install-quick.sh --voice"]); return }
+        let go: (Bool) -> Void = { mic in DispatchQueue.main.async { self.begin(mic: mic, done: done) } }
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: go(true)
+        case .notDetermined: AVCaptureDevice.requestAccess(for: .audio) { go($0) }
+        default: go(false)
+        }
+    }
+    private func begin(mic: Bool, done: @escaping ([String: Any]) -> Void) {
+        guard !on else { return }
+        me = Track("me"); them = Track("them"); sysSpans = []; micHold = []; heardMe = -9; heardThem = -9
+        micConv = nil; sysConv = nil
+        mediaT0 = CACurrentMediaTime(); started = Date(); echoGuard = !Self.output().headphones
+        voice.ensureServer()                         // Whisper pornește cât vorbiți primele secunde
+        var sources: [String] = [], warn: [String] = []
+        if mic {
+            do { try startMic(); sources.append("mic") } catch { warn.append("Microphone: \(error.localizedDescription).") }
+        } else {
+            warn.append("The microphone is blocked for Chat Rapid (System Settings › Privacy & Security › Microphone): only the Mac's sound is recorded.")
+        }
+        let finish: (Bool) -> Void = { sys in
+            if sys { sources.append("sys") }
+            guard !sources.isEmpty else { done(["error": warn.first ?? "Nothing to record."]); return }
+            self.on = true
+            self.levelTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+                guard let self = self else { return }
+                let now = CACurrentMediaTime() - self.mediaT0, hp = Self.output().headphones   // căștile se pot pune și în timpul ședinței
+                self.q.async {
+                    self.echoGuard = !hp
+                    let a = now - self.heardMe < 1.3, b = now - self.heardThem < 1.3
+                    DispatchQueue.main.async { self.onLevel?(a, b) }
+                }
+            }
+            done(["ok": true, "sources": sources, "warn": warn.joined(separator: " ")])
+        }
+        guard CGPreflightScreenCaptureAccess() else {
+            CGRequestScreenCaptureAccess()
+            warn.append("To also hear the others in the call, allow Chat Rapid in System Settings › Privacy & Security › Screen & System Audio Recording (then Quit & Reopen it). Only your microphone is recorded now.")
+            finish(false); return
+        }
+        startSystemAudio { ok, err in
+            DispatchQueue.main.async {
+                if !ok { warn.append("The Mac's sound can't be recorded (\(err ?? "unknown error")): only your microphone is.") }
+                finish(ok)
+            }
+        }
+    }
+    private func startMic() throws {
+        let e = AVAudioEngine()
+        let input = e.inputNode
+        let f = input.outputFormat(forBus: 0)
+        guard f.sampleRate > 0, f.channelCount > 0 else {
+            throw NSError(domain: "Meeting", code: 1, userInfo: [NSLocalizedDescriptionKey: "no input device"])
+        }
+        micFormat = "\(Int(f.sampleRate)) Hz × \(f.channelCount)"
+        input.installTap(onBus: 0, bufferSize: 4096, format: f) { [weak self] buf, _ in
+            guard let self = self else { return }
+            let t = CACurrentMediaTime() - self.mediaT0
+            let s = Self.to16k(buf, &self.micConv)              // aici, nu pe altă coadă: bufferul e reciclat
+            let raw = Int(buf.frameLength)
+            self.q.async { self.nTap += 1; self.nRaw += raw; self.feedMic(s, at: t) }
+        }
+        e.prepare()
+        try e.start()
+        engine = e
+    }
+    private func startSystemAudio(_ done: @escaping (Bool, String?) -> Void) {
+        SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: true) { content, err in
+            guard let display = content?.displays.first else { done(false, err?.localizedDescription ?? "no display"); return }
+            let cfg = SCStreamConfiguration()
+            cfg.capturesAudio = true
+            cfg.excludesCurrentProcessAudio = true
+            cfg.sampleRate = 16000
+            cfg.channelCount = 1
+            cfg.width = 2; cfg.height = 2                          // imaginea nu ne trebuie: cât mai mică, un cadru pe secundă
+            cfg.minimumFrameInterval = CMTime(value: 1, timescale: 1)
+            cfg.showsCursor = false
+            let s = SCStream(filter: SCContentFilter(display: display, excludingApplications: [], exceptingWindows: []),
+                             configuration: cfg, delegate: self)
+            do {
+                try s.addStreamOutput(self, type: .audio, sampleHandlerQueue: self.q)
+                try s.addStreamOutput(self, type: .screen, sampleHandlerQueue: self.q)
+            } catch { done(false, error.localizedDescription); return }
+            s.startCapture { e in
+                if let e = e { done(false, e.localizedDescription) } else { self.stream = s; done(true, nil) }
+            }
+        }
+    }
+    func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard type == .audio, on, sb.isValid, let fd = sb.formatDescription,
+              let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(fd) else { return }
+        var desc = asbd.pointee
+        let n = CMSampleBufferGetNumSamples(sb)
+        guard n > 0, let f = AVAudioFormat(streamDescription: &desc),
+              let pcm = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: AVAudioFrameCount(n)) else { return }
+        pcm.frameLength = AVAudioFrameCount(n)
+        guard CMSampleBufferCopyPCMDataIntoAudioBufferList(sb, at: 0, frameCount: Int32(n), into: pcm.mutableAudioBufferList) == noErr else { return }
+        feedSys(Self.to16k(pcm, &sysConv), at: CACurrentMediaTime() - mediaT0)
+    }
+    func stream(_ stream: SCStream, didStopWithError error: Error) {
+        DispatchQueue.main.async { if self.stream === stream { self.stream = nil } }    // ex. permisiune retrasă: rămâne microfonul
+    }
+
+    static func to16k(_ buf: AVAudioPCMBuffer, _ conv: inout AVAudioConverter?) -> [Float] {
+        guard buf.frameLength > 0, buf.format.sampleRate > 0 else { return [] }
+        if conv == nil || conv!.inputFormat != buf.format {
+            conv = AVAudioConverter(from: buf.format, to: fmt16k)
+            conv?.downmix = true
+        }
+        guard let c = conv,
+              let out = AVAudioPCMBuffer(pcmFormat: fmt16k, frameCapacity: AVAudioFrameCount(Double(buf.frameLength) * 16000 / buf.format.sampleRate) + 64)
+        else { return [] }
+        var given = false
+        var err: NSError?
+        c.convert(to: out, error: &err) { _, st in
+            if given { st.pointee = .noDataNow; return nil }
+            given = true; st.pointee = .haveData; return buf
+        }
+        guard err == nil, let p = out.floatChannelData?[0] else { return [] }
+        return Array(UnsafeBufferPointer(start: p, count: Int(out.frameLength)))
+    }
+    static func rms(_ s: [Float], _ from: Int, _ n: Int) -> Float {
+        guard n > 0, from >= 0, from + n <= s.count else { return 0 }
+        var sum: Float = 0
+        for i in from..<(from + n) { sum += s[i] * s[i] }
+        return (sum / Float(n)).squareRoot()
+    }
+
+    // t = secunde de la start, la sfârșitul acestor eșantioane
+    func feedMic(_ s: [Float], at t: Double) {
+        guard !s.isEmpty else { return }
+        nMic += s.count
+        if Self.rms(s, 0, s.count) > 0.012 { heardMe = t }
+        micHold.append((t, s))
+        flushMic(now: t)
+    }
+    func feedSys(_ s: [Float], at t: Double) {
+        guard !s.isEmpty else { return }
+        nSys += s.count
+        let dur = Double(s.count) / 16000
+        if Self.rms(s, 0, s.count) > 0.006 {
+            heardThem = t
+            if let last = sysSpans.last, t - dur - last.1 < 0.3 { sysSpans[sysSpans.count - 1].1 = t }
+            else { sysSpans.append((t - dur, t)) }
+        }
+        add(s, to: them, end: t)
+    }
+    private func flushMic(now: Double, all: Bool = false) {
+        while let first = micHold.first, all || now - first.0 > 0.6 {
+            micHold.removeFirst()
+            let (t, s) = first
+            let a = t - Double(s.count) / 16000 - 0.25, b = t + 0.25
+            let echo = echoGuard && sysSpans.contains { $0.0 < b && $0.1 > a }
+            add(echo ? [Float](repeating: 0, count: s.count) : s, to: me, end: t)
+        }
+        sysSpans.removeAll { now - $0.1 > 15 }
+    }
+    // o bucată = o replică: se trimite când vorbitorul face o pauză de 1.5 s (sau la 25 s, într-o pauză scurtă)
+    private func add(_ s: [Float], to tr: Track, end t: Double) {
+        if tr.buf.isEmpty { tr.start = max(0, t - Double(s.count) / 16000) }
+        tr.buf.append(contentsOf: s)
+        if Self.rms(s, 0, s.count) > 0.01 { tr.voiced += Double(s.count) / 16000; tr.lastVoice = tr.buf.count }
+        if tr.voiced == 0 {                                   // liniște: păstrăm doar ultima jumătate de secundă
+            if tr.buf.count > 16000 { let drop = tr.buf.count - 8000; tr.buf.removeFirst(drop); tr.start += Double(drop) / 16000 }
+            return
+        }
+        if tr.voiced >= 1 && tr.buf.count - tr.lastVoice >= 24000 { cut(tr, at: min(tr.buf.count, tr.lastVoice + 8000)) }
+        else if tr.buf.count >= 16000 * 25 { cut(tr) }
+    }
+    private func recount(_ tr: Track) {
+        tr.voiced = 0; tr.lastVoice = 0
+        var i = 0
+        while i < tr.buf.count {
+            let n = min(1600, tr.buf.count - i)
+            if Self.rms(tr.buf, i, n) > 0.01 { tr.voiced += Double(n) / 16000; tr.lastVoice = i + n }
+            i += n
+        }
+    }
+    // tăietura: după replică, sau în cea mai liniștită clipă (0.3 s) din ultimele 8 s, ca să nu rupem cuvinte; la oprire, tot
+    private func cut(_ tr: Track, at given: Int? = nil, final: Bool = false) {
+        var at = given ?? tr.buf.count
+        if !final && given == nil {
+            let win = 4800, step = 800
+            var best = Float.greatestFiniteMagnitude, found = -1
+            var i = max(0, tr.buf.count - 16000 * 8)
+            while i + win <= tr.buf.count {
+                let r = Self.rms(tr.buf, i, win)
+                if r < best { best = r; found = i + win / 2 }
+                i += step
+            }
+            guard found > 0 else { return }
+            at = found
+        }
+        guard at > 0 else { return }
+        let piece = Array(tr.buf[0..<at]), start = tr.start
+        tr.buf.removeFirst(at)
+        tr.start = start + Double(at) / 16000
+        recount(tr)
+        transcribe(piece, who: tr.who, at: start)
+    }
+    // secunde în care se vorbește (cadre de 30 ms peste zgomotul de fond): liniștea nu ajunge la Whisper
+    static func speechSecs(_ s: [Float]) -> Double {
+        let f = 480
+        guard s.count >= f * 4 else { return 0 }
+        var lv: [Float] = []
+        var i = 0
+        while i + f <= s.count { lv.append(rms(s, i, f)); i += f }
+        let floor = lv.sorted()[lv.count / 5]
+        let thr = max(0.008, floor * 3)
+        return Double(lv.filter { $0 > thr }.count) * 0.03
+    }
+    // ce „aude” Whisper în zgomot („Thank you.”, „Mulțumesc pentru vizionare!”, subtitrări…)
+    static func hallucination(_ text: String, speech: Double) -> Bool {
+        let x = text.lowercased().trimmingCharacters(in: CharacterSet.punctuationCharacters.union(.whitespacesAndNewlines).union(.symbols))
+        if x.count < 2 { return true }
+        if ["subtitrare", "subtitles by", "amara.org", "sous-titres", "untertitel"].contains(where: { x.contains($0) }) { return true }
+        let junk = ["thank you", "thanks for watching", "thank you for watching", "thank you very much", "mulțumesc", "vă mulțumesc",
+                    "mulțumesc pentru vizionare", "mulțumim pentru vizionare", "you", "bye", "la revedere", "music", "muzică", "ok", "okay"]
+        return speech < 2.5 && junk.contains(x)
+    }
+    static func wav(_ s: [Float]) -> Data {
+        var d = Data()
+        func u32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
+        func u16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
+        d.append(contentsOf: Array("RIFF".utf8)); u32(UInt32(36 + s.count * 2)); d.append(contentsOf: Array("WAVE".utf8))
+        d.append(contentsOf: Array("fmt ".utf8)); u32(16); u16(1); u16(1); u32(16000); u32(32000); u16(2); u16(16)
+        d.append(contentsOf: Array("data".utf8)); u32(UInt32(s.count * 2))
+        let pcm = s.map { Int16(max(-1, min(1, $0)) * 32767).littleEndian }
+        pcm.withUnsafeBytes { d.append(contentsOf: $0) }
+        return d
+    }
+    private func transcribe(_ s: [Float], who: String, at t: Double, retry: Bool = true) {
+        let speech = Self.speechSecs(s)
+        guard speech >= 0.6 else { return }
+        let audio = Self.wav(s)
+        DispatchQueue.main.async {
+            self.pending += 1
+            self.voice.transcribe(audio) { r in
+                if r["error"] != nil, retry {               // serverul abia pornea / a căzut: încă o dată, peste 3 s
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                        self.pending -= 1
+                        self.q.async { self.transcribe(s, who: who, at: t, retry: false) }
+                        self.checkDone()
+                    }
+                    return
+                }
+                self.pending -= 1
+                let text = (r["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty, !Self.hallucination(text, speech: speech) {
+                    self.onSeg?(["who": who, "t": (t * 10).rounded() / 10, "text": text, "language": r["language"] ?? ""])
+                }
+                self.checkDone()
+            }
+        }
+    }
+    func stop() {
+        guard on else { return }
+        on = false; stopping = true; drained = false
+        levelTimer?.invalidate(); levelTimer = nil
+        if let e = engine { e.inputNode.removeTap(onBus: 0); e.stop(); engine = nil }
+        if let s = stream { stream = nil; s.stopCapture { _ in } }
+        let secs = Date().timeIntervalSince(started)
+        q.async {
+            self.flushMic(now: .infinity, all: true)
+            self.cut(self.me, final: true); self.cut(self.them, final: true)
+            DispatchQueue.main.async { self.stopSecs = secs; self.drained = true; self.checkDone() }
+        }
+    }
+    private func checkDone() {
+        guard stopping, drained, pending == 0 else { return }
+        stopping = false; drained = false
+        onDone?(stopSecs)
+    }
+    // test: două fișiere (eu / ceilalți) trecute prin același drum, cu ceas simulat (100 ms pe pas), fără microfon
+    func simulate(me m: [Float], them th: [Float], echo: Bool) {
+        on = true; started = Date().addingTimeInterval(-Double(max(m.count, th.count)) / 16000)
+        q.async {
+            let n = max(m.count, th.count), step = 1600
+            var i = 0
+            while i < n {
+                let t = Double(min(i + step, n)) / 16000
+                let a = i < th.count ? Array(th[i..<min(i + step, th.count)]) : [Float](repeating: 0, count: step)
+                var b = i < m.count ? Array(m[i..<min(i + step, m.count)]) : [Float](repeating: 0, count: step)
+                if echo { for k in 0..<min(a.count, b.count) { b[k] += a[k] * 0.35 } }    // difuzoare → microfon
+                self.feedSys(a, at: t)
+                self.feedMic(b, at: t)
+                i += step
+            }
+            DispatchQueue.main.async { self.stop() }
+        }
+    }
+    static func readWav(_ path: String) -> [Float] {
+        guard let d = try? Data(contentsOf: URL(fileURLWithPath: path)), d.count > 44,
+              let r = d.range(of: Data("data".utf8)) else { return [] }
+        let body = d.subdata(in: min(d.count, r.upperBound + 4)..<d.count)
+        return body.withUnsafeBytes { p in p.bindMemory(to: Int16.self).map { Float(Int16(littleEndian: $0)) / 32768 } }
     }
 }
 
@@ -2213,6 +2604,64 @@ if let i = argv.firstIndex(of: "--test-remind"), i + 1 < argv.count {
                     }
                 }
             }
+        }
+    }
+    a.run()
+}
+
+// ședința: <eu.wav|-> <ceilalți.wav|-> <out.json> [--echo]: fișiere WAV 16 kHz trecute prin tăiere, filtrul de ecou și Whisper
+if let i = argv.firstIndex(of: "--test-meeting"), i + 3 < argv.count {
+    let path = argv[i + 3]
+    let a = NSApplication.shared
+    a.setActivationPolicy(.accessory)
+    let m = Meeting(voice: Voice(root: AppDelegate().root))
+    var segs: [[String: Any]] = []
+    let t0 = Date()
+    m.onSeg = { segs.append($0) }
+    m.onDone = { secs in
+        writeTestResult(["segs": segs.sorted { ($0["t"] as? Double ?? 0) < ($1["t"] as? Double ?? 0) }, "secs": (secs * 10).rounded() / 10,
+                         "ms": Int(Date().timeIntervalSince(t0) * 1000)], path)
+        exit(0)
+    }
+    m.simulate(me: argv[i + 1] == "-" ? [] : Meeting.readWav(argv[i + 1]), them: argv[i + 2] == "-" ? [] : Meeting.readWav(argv[i + 2]),
+               echo: argv.contains("--echo"))
+    a.run()
+}
+// captura reală, 4 s, fără să se redea nimic: pornesc sursele? vin eșantioane? (doar contoare, nimic transcris)
+if let i = argv.firstIndex(of: "--test-meeting-live"), i + 1 < argv.count {
+    let path = argv[i + 1]
+    let a = NSApplication.shared
+    a.setActivationPolicy(.accessory)
+    let mic = AVCaptureDevice.authorizationStatus(for: .audio)
+    let micState = ["notDetermined", "restricted", "denied", "authorized"][min(Int(mic.rawValue), 3)]
+    let out = Meeting.output()
+    guard mic == .authorized else { writeTestResult(["mic": micState, "started": false, "output": out.kind, "headphones": out.headphones, "note": "not asking for the microphone in a test"], path); exit(0) }
+    let m = Meeting(voice: Voice(root: AppDelegate().root))
+    var levels: [[Bool]] = [], segs = 0
+    m.onLevel = { levels.append([$0, $1]) }
+    m.onSeg = { _ in segs += 1 }
+    // martor: același microfon prin AVAudioRecorder (ca dictarea); doar durata și nivelul, fișierul se șterge
+    let ru = URL(fileURLWithPath: NSTemporaryDirectory() + "chatrapid-mictest.caf")
+    let rec = try? AVAudioRecorder(url: ru, settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000, AVNumberOfChannelsKey: 1])
+    rec?.isMeteringEnabled = true
+    var peak: Float = -160
+    m.start { r in
+        if let e = r["error"] { writeTestResult(["mic": micState, "started": false, "error": "\(e)"], path); exit(0) }
+        let recOK = rec?.record() ?? false
+        let meter = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { _ in rec?.updateMeters(); peak = max(peak, rec?.peakPower(forChannel: 0) ?? -160) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+            meter.invalidate()
+            let recSecs = rec?.currentTime ?? 0
+            rec?.stop(); try? FileManager.default.removeItem(at: ru)
+            let info = m.debugCounts, tap = m.debugTap
+            m.onDone = { _ in
+                writeTestResult(["mic": micState, "started": true, "sources": r["sources"] ?? [], "warn": r["warn"] ?? "", "output": out.kind, "echoGuard": !out.headphones,
+                                 "micSamples": info.0, "sysSamples": info.1, "tapCalls": tap.0, "rawFrames": tap.1,
+                                 "inputFormat": m.micFormat, "recorderStarted": recOK, "recorderSecs": (recSecs * 10).rounded() / 10, "recorderPeakDb": Int(peak), "levelTicks": levels.count, "segments": segs,
+                                 "screenLocked": (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false], path)
+                exit(0)
+            }
+            m.stop()
         }
     }
     a.run()

@@ -92,10 +92,27 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   iar rezultatul vine ca notificare (click → conversația cu sursele) și rămâne în istoric (⌘Y). „Only if true” = anunță
   doar când condiția e îndeplinită (preț sub o limită, ceva nou). În panou: pornești/oprești, schimbi ora sau zilele,
   ▶ Run = rulează acum; exemple gata făcute (știrile de dimineață, urmărire de preț, rezumatul săptămânal AI).
+  O rulare automată care nu reușește (modelul abia se încarcă după sleep, internetul abia revine) se reia singură
+  peste 10 minute, de cel mult 2 ori.
 - Mementouri (tot în ⌘J): „amintește-mi peste 20 de minute să scot rufele”, „amintește-mi mâine la 9 să plătesc
   factura”, „remind me every day at 9 to drink water” → doar o notificare macOS la ora aceea (fără AI, fără internet).
   Le programează sistemul, deci vin la timp chiar dacă Chat Rapid e închis (dacă Mac-ul doarme, apar la trezire).
   „La 3” spus dimineața = 15:00; o oră care a trecut azi = mâine. ▶ Run trimite o notificare de probă.
+- Ședințe (⌘⇧M, butonul ⏺ din fereastră, meniul ✨ „Record a meeting” sau scrii „începe ședința” / „start the meeting”):
+  înregistrează microfonul tău și sunetul Mac-ului (ceilalți din Zoom, Meet, Teams, WhatsApp…) și le transcrie local cu
+  Whisper, replică cu replică, separat: Me (tu) / Them (ceilalți). Bara ședinței arată timpul, cine vorbește acum și ultima frază.
+  - în timpul ședinței întrebi „ce a zis despre buget?” / „what did they decide about the launch?” → răspunde din ce s-a
+    spus până atunci (fără internet)
+  - ■ Stop → notes (sau ⌘⇧M / „stop the meeting”): conversație nouă cu transcrierea întreagă (cu minutul [m:ss]), apoi
+    notițele: Pe scurt, Decizii, Sarcini (cine – ce – până când), Cifre și date, Întrebări deschise. Sunt scrise în limba în
+    care s-a vorbit cel mai mult (Whisper o detectează) și au la fiecare decizie/sarcină minutul, ca să le verifici în transcriere.
+    Ședințele de peste ~1 oră se rezumă întâi pe bucăți. Ce începuseși să scrii în casetă rămâne acolo.
+  - prima dată cere permisiunile Microphone și Screen & System Audio Recording (fără a doua se înregistrează doar
+    microfonul). Pe boxe, vocea celorlalți auzită de microfon nu e trecută și ca a ta; cu căști (cu fir sau Bluetooth)
+    filtrul se oprește singur, ca să nu piardă ce spui peste ceilalți
+  - totul rămâne pe Mac: sunetul nu se salvează nicăieri, transcrierea nu intră în căutări web; dacă Chat Rapid se
+    închide în timpul ședinței, transcrierea de până atunci apare în istoric, cu „(interrupted)”
+  - necesită Whisper (./install-quick.sh --voice); merge cu ecranul deblocat (macOS oprește microfonul și captura când e blocat)
 - Memorie personală (⌘M sau iconița semn de carte): scrii în chat „ține minte că lucrez ca avocat” / „remember that
   I prefer short answers” → se salvează instant, fără model; „uită …” / „forget …” scoate faptul. În panou le vezi,
   editezi, ștergi sau oprești. Preferințele (stil, lungime, limbă) se aplică mereu; celelalte fapte doar când întrebarea

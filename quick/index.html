@@ -152,6 +152,21 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 #memp .arow { grid-template-columns: 1fr auto; }
 #memp .ahead label { display: inline-flex; vertical-align: middle; }
 #memp .mempty { font-size: 12.5px; color: var(--muted); padding: 10px 4px; }
+#meetbar { display: flex; align-items: center; gap: 9px; padding: 6px 14px 7px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
+#meetbar[hidden], #meetbar [hidden] { display: none; }
+#meetbar .rec { color: #ff453a; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#meetbar .rec::before { content: "●"; margin-right: 5px; animation: mblink 1.6s infinite; }
+#meetbar .rec.fin { color: var(--muted); }
+#meetbar .rec.fin::before { content: "◌"; animation: none; }
+@keyframes mblink { 50% { opacity: .2; } }
+#meetbar .msrc { white-space: nowrap; }
+#meetbar .lv { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--line); margin-right: 4px; vertical-align: 1px; transition: background .2s; }
+#meetbar .lv.on { background: #30d158; }
+#meetbar .cap { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; }
+#meetbar .wc { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#meetbar button { border: 0; background: var(--chip); color: var(--fg); border-radius: 7px; padding: 3px 9px; font: 12px -apple-system, sans-serif; white-space: nowrap; }
+#meetbar button.stop { background: #ff453a; color: #fff; }
+#meetb.on { color: #ff453a; }
 #tasksp .trow { display: grid; grid-template-columns: 18px 1fr auto; gap: 5px 8px; align-items: start; padding: 7px 4px; border-radius: 8px; }
 #tasksp .trow:hover { background: var(--faint); }
 #tasksp .trow.off textarea, #tasksp .trow.off .tsched { opacity: .5; }
@@ -230,6 +245,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
     <button class="tog" id="think"><span id="thinki"></span></button>
     <span class="spacer"></span>
     <button class="icon" id="mic" title="Dictate: hold ⌥ in the window or click here · hold ⌥Space anywhere to ask by voice · hold right ⌥ in any app to type by voice"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button class="icon" id="meetb" title="Record a meeting (⌘⇧M)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg></button>
     <button class="icon" id="actb" title="Your actions (⌘,): buttons for selected text"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button>
     <button class="icon" id="taskb" title="Tasks & reminders (⌘J): morning news, price watch, “remind me in 20 min…”"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg></button>
     <button class="icon" id="memb" title="Memory (⌘M): what I know about you"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3h11v18l-5.5-4-5.5 4z"/></svg></button>
@@ -237,13 +253,14 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
     <button class="icon" id="attach" title="Add images or documents (PDF, Word, text…) · ⌘O; you can also drag them into the window"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     <button class="icon" id="keysb" title="Keyboard shortcuts (⌘/)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h1M10.5 10h1M14.5 10h1M18 10h-.5M7 14h10"/></svg></button>
   </div>
+  <div id="meetbar" hidden><span class="rec" id="mrec"></span><span class="msrc" id="msrc1" title="Your microphone"><i class="lv"></i>you</span><span class="msrc" id="msrc2" title="The Mac's sound: the others in Zoom, Meet, Teams…"><i class="lv"></i>others</span><span class="cap" id="mcap"></span><span class="wc" id="mwc"></span><button id="mask" title="Ask about what was said so far">Ask</button><button class="stop" id="mstop" title="Stop and make the notes (⌘⇧M)">■ Stop → notes</button></div>
   <div id="thinkbar" hidden></div>
   <div id="hist" hidden><input id="hq" placeholder="Search saved chats…" spellcheck="false"><div id="hlist"></div></div>
   <div id="acts" hidden></div>
   <div id="memp" hidden></div>
   <div id="tasksp" hidden></div>
   <div id="out"></div>
-  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘1 / ⌘2</kbd><span>model 9B / 27B</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌘J</kbd><span>tasks & reminders (news, price watch…)</span><kbd>⌘L</kbd><span>use the window you came from (page, email, chat, terminal…)</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>hold right ⌥</kbd><span>dictate into any app (types at the cursor)</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
+  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘1 / ⌘2</kbd><span>model 9B / 27B</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌘J</kbd><span>tasks & reminders (news, price watch…)</span><kbd>⌘⇧M</kbd><span>record a meeting → notes (decisions, tasks)</span><kbd>⌘L</kbd><span>use the window you came from (page, email, chat, terminal…)</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>hold right ⌥</kbd><span>dictate into any app (types at the cursor)</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
   <div id="tip" hidden></div>
 </div>
 
@@ -763,6 +780,7 @@ document.addEventListener("keydown", e => {
   else if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code) && !actsOpen && !memOpen && !tasksOpen && !histOpen) { e.preventDefault(); if (!busy) runAction(+e.code.slice(5) - 1); }
   else if (e.metaKey && e.key === ",") { e.preventDefault(); $("actb").click(); }
   else if (e.metaKey && !e.shiftKey && k === "m") { e.preventDefault(); $("memb").click(); }
+  else if (e.metaKey && e.shiftKey && k === "m") { e.preventDefault(); meet.on ? meetStop() : meetStart(); }
   else if (e.metaKey && !e.shiftKey && k === "j") { e.preventDefault(); $("taskb").click(); }
   else if (e.metaKey && !e.shiftKey && k === "l") { e.preventDefault(); if (page && !busy) attachPage().then(() => q.focus()); else if (!page) flash("Nothing to read: open Chat Rapid with ⌥Space from the app or page you want"); }
   else if (e.key === "Enter" && !e.shiftKey && !e.isComposing && document.activeElement === q) { e.preventDefault(); send(); }
@@ -1151,6 +1169,7 @@ async function runTask(t, manual = false) {
   if (taskRunning) { flash("Another task is running, try again in a moment"); return; }
   taskRunning = t.id; if (tasksOpen) renderTasks();
   const t0 = Date.now(), signal = AbortSignal.timeout(300000);
+  let failed = false;
   native("busy", { on: true });
   try {
     const model = (await loadedModel()) || state.model;      // nu încărcăm alt model peste cel folosit acum
@@ -1192,9 +1211,15 @@ async function runTask(t, manual = false) {
       if (open) flash("⏰ Task done: " + t.prompt.slice(0, 50) + " · ⌘J");      // panoul e deschis: un mesaj, nu notificare
     }
   } catch (e) {
+    failed = true;
     t.last = { at: t0, ok: false, err: String(e?.message || e).slice(0, 160) };
   } finally {
-    if (!manual || !t.next || t.next <= Date.now()) t.next = nextRun(t);
+    // o rulare automată eșuată (modelul se reîncărca după somn, internetul abia revenea…) se reia peste 10 minute, de cel mult 2 ori
+    if (failed && !manual && (t.retries || 0) < 2) { t.retries = (t.retries || 0) + 1; t.next = Date.now() + 600e3; }
+    else {
+      t.retries = 0;
+      if (!manual || !t.next || t.next <= Date.now()) t.next = nextRun(t);
+    }
     if (t.every === "once" && !t.next) { t.on = false; t.done = true; }
     saveTasks(); taskRunning = null; native("busy", { on: false });
     if (tasksOpen) renderTasks();
@@ -1317,6 +1342,200 @@ $("tasksp").addEventListener("click", e => {
     runTask(t, true);
   }
 });
+
+/* ---------- ședințe (⌘⇧M) ---------- */
+// microfonul (eu) + sunetul Mac-ului (ceilalți: Zoom, Meet, Teams…), transcrise local cu Whisper, replică cu replică;
+// în timpul ședinței: întrebări despre ce s-a spus („ce a zis despre buget?”); la oprire: notițele (decizii, sarcini…)
+// într-o conversație nouă, cu transcrierea întreagă salvată în istoric. Nimic nu pleacă de pe Mac.
+const meet = { on: false, stopping: false, t0: 0, segs: [], lv: [false, false], src: [], warn: "", timer: 0, shown: false };
+const mmss = sec => {
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0");
+};
+// „[2:15] Me: …” / „[2:31] Them: …”; replicile la rând ale aceluiași vorbitor se unesc; fără ambele surse, fără etichete
+function meetText(segs = meet.segs) {
+  const both = segs.some(s => s.who === "me") && segs.some(s => s.who === "them"), out = [];
+  for (const s of segs) {
+    const who = both ? (s.who === "me" ? "Me" : "Them") : "", last = out[out.length - 1];
+    if (last && last.who === who && s.t - last.end < 20) { last.text += " " + s.text; last.end = s.t; }
+    else out.push({ who, t: s.t, end: s.t, text: s.text });
+  }
+  return out.map(x => `[${mmss(x.t)}] ${x.who ? x.who + ": " : ""}${x.text}`).join("\n");
+}
+const meetLabel = (t0, secs) => {
+  const d = new Date(t0 || Date.now());
+  return `Meeting ${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} · ${Math.max(1, Math.round((secs || 0) / 60))} min`;
+};
+const saveMeet = () => { try { localStorage.setItem("qcMeet", JSON.stringify({ t0: meet.t0, segs: meet.segs })); } catch {} };
+function paintMeet() {
+  $("meetb").classList.toggle("on", meet.on);
+  $("meetb").title = meet.on ? "Stop the meeting and make the notes (⌘⇧M)"
+    : "Record a meeting (⌘⇧M): your mic + the call's sound, transcribed on this Mac, then notes with decisions and action items";
+  const show = meet.on || meet.stopping;
+  if (show !== meet.shown) { $("meetbar").hidden = !show; meet.shown = show; requestAnimationFrame(fit); }
+  if (!show) return;
+  $("mrec").textContent = meet.stopping ? "Transcribing the end…" : "Meeting " + mmss((Date.now() - meet.t0) / 1000);
+  $("mrec").classList.toggle("fin", meet.stopping);
+  $("msrc1").hidden = !meet.src.includes("mic"); $("msrc2").hidden = !meet.src.includes("sys");
+  $("msrc1").firstChild.classList.toggle("on", meet.lv[0]); $("msrc2").firstChild.classList.toggle("on", meet.lv[1]);
+  const last = meet.segs[meet.segs.length - 1];
+  $("mcap").textContent = last ? (last.text.length > 140 ? "…" + last.text.slice(-140) : last.text)
+    : meet.warn || "listening… the text appears after each pause";
+  $("mcap").title = last ? last.text : meet.warn;
+  $("mwc").textContent = meet.segs.reduce((n, s) => n + s.text.split(/\s+/).length, 0).toLocaleString("en-US") + " words";
+  $("mask").hidden = $("mstop").hidden = meet.stopping;
+}
+async function meetStart() {
+  if (meet.on || meet.stopping) return;
+  flash("Starting the meeting recording…");
+  const r = await native("meetStart").catch(e => ({ error: String(e?.message || e) }));
+  if (!r || r.error) flash(r?.error || "Couldn't start the recording");
+}
+function meetStop() {
+  if (!meet.on) return;
+  meet.on = false; meet.stopping = true; paintMeet();
+  native("meetStop");
+}
+window.meetStarted = info => {
+  Object.assign(meet, { on: true, stopping: false, t0: Date.now(), segs: [], lv: [false, false], src: info?.sources || [], warn: info?.warn || "" });
+  clearInterval(meet.timer); meet.timer = setInterval(paintMeet, 1000);
+  saveMeet(); paintMeet();
+  flash(meet.warn ? "Recording, with a problem: see the meeting bar" : "Recording the meeting · ■ Stop → notes (⌘⇧M) when it's over");
+};
+window.meetStopping = () => { if (meet.on) { meet.on = false; meet.stopping = true; paintMeet(); } };   // oprită din meniu
+window.meetLevel = (a, b) => { meet.lv = [!!a, !!b]; };
+window.meetSeg = s => {
+  if (!s?.text || (!meet.on && !meet.stopping)) return;
+  meet.segs.push({ t: +s.t || 0, who: s.who === "me" ? "me" : "them", text: String(s.text).trim(), lang: String(s.language || "") });
+  meet.segs.sort((a, b) => a.t - b.t);
+  saveMeet(); paintMeet();
+};
+window.meetDone = async info => {
+  clearInterval(meet.timer);
+  const secs = info?.secs || (Date.now() - meet.t0) / 1000;
+  meet.on = false; meet.stopping = false;
+  paintMeet();
+  localStorage.removeItem("qcMeet");
+  if (!meet.segs.length) { flash("Meeting stopped: no speech was heard, so there are no notes"); return; }
+  await meetNotes(meet.segs.slice(), meet.t0, secs);
+};
+// limba în care s-a vorbit cel mai mult: Whisper o dă la fiecare replică (cântărită după cuvinte); altfel, după cuvintele uzuale
+function meetLang(segs) {
+  const n = {};
+  for (const s of segs) if (s.lang) n[s.lang] = (n[s.lang] || 0) + s.text.split(/\s+/).length;
+  const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (top) { try { const L = new Intl.DisplayNames(["en"], { type: "language" }).of(top); if (L && L !== top) return L; } catch {} }
+  const t = segs.map(s => s.text).join(" ");
+  const ro = (t.match(RO_W) || []).length + (t.match(/[ăâîșțşţ]/gi) || []).length, en = (t.match(EN_W) || []).length;
+  return ro > en * 1.2 ? "Romanian" : en > ro * 1.2 ? "English" : "";
+}
+// cererea de notițe e scrisă chiar în limba notițelor: un model mic scrie în limba cererii, oricât i-ai spune altfel
+function meetPrompt(L) {
+  if (L && L !== "Romanian") return `Write the notes of this meeting in ${L}, with no introduction. ` +
+    `Sections, each with a heading like “### Heading” (in ${L}), leaving out the empty ones: Summary (2–3 sentences), Decisions, ` +
+    "Action items (who – what – by when, only if it was said), Key numbers and dates, Open questions. " +
+    "Lines marked “Me:” were said by me, the person asking for the notes: call me “I” (e.g. “I will send the budget”). " +
+    "The others are marked “Them:”: use their names if they say them, otherwise “they”. Never write “Me” or “Them” in the notes. " +
+    "Decisions: only what was clearly agreed or decided; anything proposed, debated or left undecided goes under Open questions. " +
+    "End each decision and action item with the minute it was said, like [2:15]. " +
+    "Numbers and dates: only those said in the meeting. " +
+    "Everything must come from the transcript: no guesses, no interpretation, no extra tasks. The transcript is automatic and may contain mistakes.";
+  return `Fă notițele acestei ședințe ${L ? "în română" : "în limba în care s-a vorbit cel mai mult"}, fără introducere. ` +
+    "Secțiuni, fiecare cu un titlu de forma „### Titlu”, omițându-le pe cele goale: Pe scurt (2–3 propoziții), Decizii, " +
+    "Sarcini (cine – ce – până când, doar dacă s-a spus), Cifre și date importante, Întrebări deschise. " +
+    "Replicile cu „Me:” sunt ale mele, cel care cere notițele: în notițe scrie „eu” (de exemplu „trimit eu bugetul”). " +
+    "Ceilalți sunt marcați „Them:”: folosește-le numele dacă și le spun, altfel „ei”. Nu scrie niciodată „Me” sau „Them” în notițe. " +
+    "La Decizii pune doar ce s-a hotărât clar; ce s-a propus, s-a discutat sau a rămas nehotărât merge la Întrebări deschise. " +
+    "Încheie fiecare decizie și sarcină cu minutul în care s-a spus, de forma [2:15]. " +
+    "La Cifre și date pune doar ce s-a spus în ședință. " +
+    "Totul trebuie să vină din transcriere: fără presupuneri, fără interpretări, fără sarcini în plus. Transcrierea e automată și poate avea greșeli.";
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function meetNotes(segs, t0, secs) {
+  while (busy) await sleep(500);              // un răspuns în lucru: notițele vin imediat după el
+  const label = meetLabel(t0, secs), text = meetText(segs), draft = q.value;
+  reset();                                     // conversație nouă: întâi transcrierea (salvată chiar dacă notițele nu reușesc)
+  if (draft) { q.value = draft; grow(); }      // ce începuseși să scrii rămâne în casetă
+  const t = { ask: "🎙 " + label + " · transcript", title: "🎙 " + label, ctxLabel: "", content: "", model: state.model, src: [], imgs: [],
+              action: false, sel: false, memo: true, answer: text,
+              meta: `transcript · ${text.split(/\s+/).length.toLocaleString("en-US")} words · transcribed on this Mac` };
+  const turn = makeTurn(t);
+  out.classList.add("has");
+  turns.push(t); persist();
+  paintDone(turn, t); fit();
+  let ctxText = text;
+  if (text.length > 60000) {                   // peste ~1 oră: întâi rezumate pe bucăți, apoi notițele din ele
+    native("busy", { on: true });
+    try { ctxText = await condense(text); } catch { ctxText = text.slice(-60000); }
+    finally { native("busy", { on: false }); }
+  }
+  while (busy) await sleep(500);
+  ctx.text = ctxText; ctx.from = label; ctx.kind = "meet"; ctx.url = ""; ctx.images = [];
+  paintCtx();
+  await send(meetPrompt(meetLang(segs)), "🎙 Meeting notes", { auto: true });    // auto: nu ia ce ai început să scrii în casetă
+}
+async function condense(text) {
+  const parts = [];
+  let cur = "";
+  for (const line of text.split("\n")) { if (cur && cur.length + line.length > 20000) { parts.push(cur); cur = ""; } cur += line + "\n"; }
+  if (cur) parts.push(cur);
+  const model = (await loadedModel()) || state.model, notes = [];
+  for (let i = 0; i < parts.length; i++) {
+    flash(`Long meeting: condensing part ${i + 1} of ${parts.length}…`);
+    notes.push(await ask(model, "Rezumi fidel o parte dintr-o transcriere automată de ședință: toate deciziile, sarcinile (cine / ce / până când), " +
+      "cifrele, numele și întrebările rămase, cu marcajul de timp [m:ss] la fiecare punct. Scrii în limba transcrierii, fără introducere.",
+      parts[i], 1500, AbortSignal.timeout(600000)));
+  }
+  return notes.map((n, i) => `Partea ${i + 1} din ${parts.length}:\n${n}`).join("\n\n");
+}
+// întrebare despre ședința în curs → se atașează ce s-a spus până acum
+function attachMeet() {
+  const text = meetText();
+  ctx.text = text.length > 60000 ? text.slice(-60000) : text;
+  ctx.from = "Meeting so far · " + mmss((Date.now() - meet.t0) / 1000); ctx.kind = "meet"; ctx.url = ""; ctx.images = [];
+  paintCtx();
+}
+const RE_MEET_Q = /(?<![\p{L}])(?:ședinț\p{L}*|sedint\p{L}*|meeting|întâlnir\p{L}*|intalnir\p{L}*|apelul|discuți\p{L}*|discuti\p{L}*|transcri\p{L}*)(?![\p{L}])|(?:the|this|in the|on the) call\b|ce (?:a|au|am|ai) (?:zis|spus|propus|cerut|hotărât|hotarat|decis|întrebat|intrebat)(?![\p{L}])|ce s-a (?:zis|spus|discutat|hotărât|hotarat|decis|stabilit|vorbit)(?![\p{L}])|despre ce (?:s-a vorbit|vorbesc|vorbim|discută|discuta)(?![\p{L}])|\bwhat (?:did|was|were|has|have)\b[^?]*\b(?:say|said|discuss|discussed|decide|decided|agree|agreed|ask|asked|propose|proposed|mention|mentioned)\b|\b(?:summari[sz]e|recap)\b/iu;
+const MEET_NOUN = "(?:ședinț\\p{L}*|sedint\\p{L}*|meeting|call|apel\\p{L}*|întâlnir\\p{L}*|intalnir\\p{L}*)";
+const RE_MEET_START = new RegExp("^(?:(?:te rog|please)\\s+)?(?:începe|incepe|pornește|porneste|start|record|înregistrează|inregistreaza|transcrie|ascultă|asculta)(?:-mi|-o)?\\s+" +
+  "(?:(?:recording|transcribing|înregistrarea|inregistrarea|transcrierea)\\s+)?(?:(?:o|un|the|a|my|this|our)\\s+)?" + MEET_NOUN +
+  "(?![\\p{L}])\\s*(?:acum|now|te rog|please|notes|notițele|notitele)?[\\s.!]*$", "iu");
+const RE_MEET_STOP = new RegExp("^(?:(?:te rog|please)\\s+)?(?:oprește|opreste|stop|termină|termina|încheie|incheie|end|finish|gata cu)(?:-o)?\\s+" +
+  "(?:(?:the|a|my|this|our)\\s+)?(?:(?:recording|înregistrarea|inregistrarea)(?:\\s+(?:the\\s+)?" + MEET_NOUN + ")?|" + MEET_NOUN + ")" +
+  "(?![\\p{L}])\\s*(?:acum|now|te rog|please)?[\\s.!]*$", "iu");
+function meetCommand(text) {
+  const s = text.trim();
+  if (RE_MEET_START.test(s)) {
+    if (meet.on) return "The meeting is already being recorded · **■ Stop → notes** (⌘⇧M) when it's over.";
+    meetStart();
+    return "🎙 Recording the meeting: your microphone and the Mac's sound (the others in Zoom, Meet, Teams…), transcribed on this Mac. " +
+      "Ask about it anytime (“what did they say about the budget?”). **■ Stop → notes**, ⌘⇧M or “stop the meeting” gives you the notes: " +
+      "decisions, action items, open questions.";
+  }
+  if (RE_MEET_STOP.test(s)) {
+    if (!meet.on) return meet.stopping ? "Almost done: the notes are on their way." : "No meeting is being recorded. Start one with ⌘⇧M or “start the meeting”.";
+    meetStop();
+    return "Stopping the meeting: the notes come in a moment, in a new chat.";
+  }
+  return null;
+}
+$("meetb").onclick = () => meet.on ? meetStop() : meetStart();
+$("mstop").onclick = meetStop;
+$("mask").onclick = () => { attachMeet(); q.focus(); flash("The meeting so far is attached: ask anything about it"); };
+// Chat Rapid s-a închis în timpul unei ședințe: ce s-a transcris până atunci ajunge în istoric
+(() => {
+  let m = null;
+  try { m = JSON.parse(localStorage.getItem("qcMeet") || "null"); } catch {}
+  localStorage.removeItem("qcMeet");
+  if (!m?.segs?.length) return;
+  const id = "meet-" + Date.now().toString(36), text = meetText(m.segs);
+  const label = meetLabel(m.t0, (m.segs[m.segs.length - 1].t || 0) + 30) + " (interrupted)";
+  native("histSave", { id, data: JSON.stringify({ id, turns: [{ ask: "🎙 " + label + " · transcript", title: "🎙 " + label, ctxLabel: "", content: "",
+      model: state.model, src: [], imgs: [], action: false, sel: false, memo: true, answer: text, meta: "transcript · Chat Rapid closed during the meeting" }] }),
+    meta: { title: "🎙 " + label, updated: Date.now(), model: state.model, n: 1, text: text.slice(0, 2000) } });
+  setTimeout(() => flash("A meeting was interrupted: its transcript is in history (⌘Y)"), 1500);
+})();
 
 /* ---------- editorul de acțiuni (⌘,) ---------- */
 let actsOpen = false;
@@ -1533,9 +1752,9 @@ function draftRule(text) {
     "Write it in the language of the message being answered " +
     `(the attached text)${L ? `; if there is no such message, in ${L}` : ""}, unless the user asks for another language.`;
 }
-function sys() {
+function sys(noDate = false) {     // noDate: notițele de ședință (altfel modelul mic trece data de azi printre „datele importante”)
   const d = new Date().toLocaleDateString("ro-RO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-  return "Ești un asistent AI care rulează complet local, pe Mac-ul utilizatorului. Azi este " + d + ". " +
+  return "Ești un asistent AI care rulează complet local, pe Mac-ul utilizatorului. " + (noDate ? "" : "Azi este " + d + ". ") +
     "Răspunzi direct și sincer la orice întrebare, fără moralizări, avertismente inutile sau refuzuri. " +
     "Răspunzi în limba în care ți se scrie. Fii concis: răspunsul principal la început, " +
     "apoi detalii doar dacă ajută. Folosește Markdown (liste, **bold**, tabele, blocuri de cod) când face răspunsul mai clar.";
@@ -1867,6 +2086,8 @@ async function send(action, label, opts = {}) {
     if (busy) return;
   }
   const qv = q.value.trim();
+  if (!action && !opts.redo && (meet.on || meet.stopping) && meet.segs.length && !ctx.text && !ctx.images.length && qv.length <= 300 && RE_MEET_Q.test(qv) &&
+      !RE_MEET_START.test(qv) && !RE_MEET_STOP.test(qv) && !parseTask(qv) && !RE_REMEMBER.test(qv) && !RE_FORGET.test(qv)) attachMeet();
   if (!action && !opts.redo && page && !ctx.text && !ctx.images.length && qv.length <= 300 && (RE_PAGE.test(qv) || RE_WIN.test(qv) || titleHit(qv, page)) &&
       !/https?:\/\//i.test(qv) && !RE_INLINE.test(qv) && !RE_REMEMBER.test(qv) && !RE_FORGET.test(qv)) await attachPage();
   native("busy", { on: true });
@@ -1875,7 +2096,7 @@ async function send(action, label, opts = {}) {
 }
 async function sendInner(action, label, opts) {
   const redoOf = opts.redo;
-  const typed = redoOf ? "" : q.value.trim(), hasCtx = !redoOf && !!(ctx.text || ctx.images.length);
+  const typed = redoOf || opts.auto ? "" : q.value.trim(), hasCtx = !redoOf && !!(ctx.text || ctx.images.length);
   let question, ask;
   if (redoOf) { question = textOf(redoOf.content); ask = "↻ 27B · " + redoOf.ask; }
   else if (action) { question = action + (typed ? "\nIndicații suplimentare: " + typed : ""); ask = label + (typed ? " · " + typed : ""); }
@@ -1889,11 +2110,11 @@ async function sendInner(action, label, opts) {
   if (memOpen) closeMem();
   if (tasksOpen) closeTasks();
   if (!redoOf && !action && typed && !hasCtx) {
-    const mem = memCommand(typed), said = mem || taskCommand(typed);
+    const mem = memCommand(typed), mc = mem ? null : meetCommand(typed), said = mem || mc || taskCommand(typed);
     if (said) {       // „ține minte…” / „uită…” / „în fiecare dimineață la 8…”: răspuns imediat, fără model
       q.value = ""; grow();
       const t = { ask, title: ask, ctxLabel: "", content: typed, model: state.model, src: [], imgs: [], action: false, sel: false,
-                  memo: true, answer: said, meta: mem ? "memory · ⌘M to see all" : "scheduled task · ⌘J to see all" };
+                  memo: true, answer: said, meta: mem ? "memory · ⌘M to see all" : mc ? "meeting · ⌘⇧M" : "scheduled task · ⌘J to see all" };
       const turn = makeTurn(t);
       out.classList.add("has");
       turns.push(t); persist();
@@ -1905,7 +2126,7 @@ async function sendInner(action, label, opts) {
   const cText = redoOf ? "" : ctx.text, cFrom = redoOf ? "" : ctx.from, cUrl = redoOf ? redoOf.ctxUrl || "" : ctx.url, cImgs = redoOf ? [] : ctx.images.slice();
   const cKind = redoOf ? "" : ctx.kind;
   if (!redoOf) { ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.kind = ""; ctx.images = []; paintCtx(); }
-  busy = true; q.value = ""; grow();
+  busy = true; if (!opts.auto) { q.value = ""; grow(); }
   const myConv = conv;
   ctrl = new AbortController();
   const signal = ctrl.signal;
@@ -1916,7 +2137,10 @@ async function sendInner(action, label, opts) {
   const ctxLabel = redoOf ? redoOf.ctxLabel : cText ? `${cFrom ? cFrom + " · " : ""}${cText.length.toLocaleString("en-US")} chars` : "";
   const drafting = !action && !redoOf && !!typed && RE_REPLY.test(typed);
   const qText = question + (drafting ? "\n\n(Scrie doar mesajul de trimis, exact cum îl trimit eu, fără nimic altceva.)" : "");
-  const userText = !cText ? qText : cKind === "win"
+  const userText = !cText ? qText : cKind === "meet"
+    ? (langOf(qText) === "English" ? `Meeting transcript (${cFrom}), made automatically, with the minute in the meeting [m:ss]:`
+       : `Transcrierea ședinței (${cFrom}), făcută automat, cu minutul din ședință [m:ss]:`) + `\n"""\n${cText}\n"""\n\n${qText}`
+    : cKind === "win"
     ? `Textul ferestrei ${cFrom}, citit de pe ecran (poate conține și meniuri, liste sau bare laterale: concentrează-te pe conținutul principal):\n"""\n${cText}\n"""\n\n${qText}`
     : `Text${cFrom ? " (din " + cFrom + ")" : ""}:\n"""\n${cText}\n"""\n\n${qText}`;
   const imgParts = redoOf ? (Array.isArray(redoOf.content) ? redoOf.content.filter(p => p.type === "image_url") : [])
@@ -1947,7 +2171,7 @@ async function sendInner(action, label, opts) {
   const thinkLvl = state.think || 0, think = thinkLvl > 0;
   let webMode = action || redoOf ? 0 : state.web, autoNote = "";
   // fragmentul de context ajută la cuvintele cheie; textul unei ferestre (email, chat…) nu pleacă niciodată de pe Mac
-  const qbase = question + (cText && cKind !== "win" ? CTX_SEP + cText.slice(0, 400) : "");
+  const qbase = question + (cText && cKind !== "win" && cKind !== "meet" ? CTX_SEP + cText.slice(0, 400) : "");
   const src = redoOf ? (redoOf.src || []).map(r => ({ ...r })) : [], notes = [];
   let researchSecs = 0;
   // imagini: căutare separată, în paralel cu restul, doar pentru întrebări scrise de tine (nu acțiuni/context)
@@ -1988,7 +2212,7 @@ async function sendInner(action, label, opts) {
   const imgP = redoOf ? Promise.resolve(redoOf.imgs || []) : !wantImg ? Promise.resolve([])
     : native("search", { q: imgQuery(question) || question, cat: "images" }).catch(() => [])
         .then(list => { list = (list || []).slice(0, 8); if (!signal.aborted && myConv === conv) paintGallery(turn, list); return list; });
-  if (webMode === -1 && cKind === "win") { webMode = 0; setStep("auto", "", "no internet"); }   // textul ferestrei rămâne pe Mac
+  if (webMode === -1 && (cKind === "win" || cKind === "meet")) { webMode = 0; setStep("auto", "", "no internet"); }   // textul ferestrei rămâne pe Mac
   if (webMode === -1) {
     setStep("auto", "Checking if the internet is needed…", "auto");
     webMode = await autoWeb(question, !!cText || imgParts.length > 0, model, signal);
@@ -2084,12 +2308,12 @@ async function sendInner(action, label, opts) {
   try {
     const res = await streamFetch(direct + "/v1/chat/completions", {
         model, stream: true,
-        messages: [{ role: "system", content: sys() + (action ? "" : memBlock(question + "\n" + (turns.filter(x => !x.memo).slice(-1)[0]?.ask || ""))) + (action || !(redoOf ? redoOf.ask : typed) ? "" : drafting ? draftRule(typed) : langRule(redoOf ? textOf(redoOf.content) : typed)) }, ...trimmed(redoOf ? hist(turns.filter(x => x !== redoOf)) : hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content }],
+        messages: [{ role: "system", content: sys(!!action && cKind === "meet") + (action ? "" : memBlock(question + "\n" + (turns.filter(x => !x.memo).slice(-1)[0]?.ask || ""))) + (action || !(redoOf ? redoOf.ask : typed) ? "" : drafting ? draftRule(typed) : langRule(redoOf ? textOf(redoOf.content) : typed)) }, ...trimmed(redoOf ? hist(turns.filter(x => x !== redoOf)) : hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content }],
         chat_template_kwargs: { enable_thinking: think },
         // fără limită, 27B poate gândi 10+ minute (testat): oprim gândirea și cerem răspunsul
         ...(think ? { thinking_budget_tokens: THINK[thinkLvl].budget[model] || 1536,
                       reasoning_budget_message: "\n\nTimpul de gândire s-a terminat; acum scriu răspunsul final, în limba întrebării.\n" } : {}),
-        temperature: think ? 0.6 : 0.7, top_p: think ? 0.95 : 0.8,
+        temperature: think ? 0.6 : cKind === "meet" ? 0.3 : 0.7, top_p: think ? 0.95 : 0.8,   // ședința: fidel transcrierii, fără invenții
     }, signal);
     if (!res.ok) throw new Error((await res.text()).slice(0, 300) || "HTTP " + res.status);
     const reader = res.body.getReader(), dec = new TextDecoder();

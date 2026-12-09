@@ -49,7 +49,11 @@ Instalare (o singură dată, pornește apoi singur la login):
 - **Sarcini programate (⌘J)**: „în fiecare dimineață la 8 trimite-mi 5 știri despre AI” sau „la fiecare 3 ore verifică prețul la X
   și anunță-mă dacă e sub Y” → rulează singure, rezultatul vine ca notificare și rămâne în istoric (⌘Y).
   Mementouri: „amintește-mi peste 20 de minute să…” / „remind me tomorrow at 9 to…” → notificare la ora exactă,
-  chiar dacă Chat Rapid e închis.
+  chiar dacă Chat Rapid e închis. O rulare automată eșuată se reia singură peste 10 minute (de cel mult 2 ori).
+- **Ședințe (⌘⇧M)**: butonul ⏺, meniul ✨ sau „începe ședința” → înregistrează microfonul tău (Me) și sunetul apelului (Them:
+  Zoom, Meet, Teams…), transcrise local. În timpul ședinței: „ce a zis despre buget?”. **■ Stop → notes**: transcrierea
+  întreagă și notițele (decizii, sarcini, cifre, întrebări deschise) într-o conversație nouă, în limba ședinței.
+  Prima dată: Privacy & Security › Microphone și › Screen & System Audio Recording › Chat Rapid. Sunetul nu se salvează nicăieri.
 - **Memorie (⌘M)**: „ține minte că …” în chat salvează un fapt despre tine; „uită …” îl scoate; panoul ⌘M le arată pe toate.
   Prima dată: meniul ✨ → „Preia textul selectat” și permiți Chat Rapid la Privacy › Accessibility.
 - **Răspunsul înapoi**: butonul „Înlocuiește în …” sau **⌘↵** pune răspunsul direct în aplicația de unde
