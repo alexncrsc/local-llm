@@ -1111,9 +1111,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             c.add(UNNotificationRequest(identifier: UUID().uuidString, content: n, trigger: nil))
         }
     }
+    // mementouri („amintește-mi peste 20 de minute…”, ⌘J): le programează macOS, deci vin la timp și cu Chat Rapid închis
+    // sau Mac-ul adormit (apar la trezire). Pagina trimite lista completă; ce nu mai e în ea se șterge.
+    static func reminderRequest(_ it: [String: Any]) -> UNNotificationRequest? {
+        guard let id = it["id"] as? String, let at = it["at"] as? Double, at > Date().timeIntervalSince1970 * 1000 + 1000 else { return nil }
+        let n = UNMutableNotificationContent()
+        n.title = it["title"] as? String ?? "⏰ Reminder"
+        n.body = it["body"] as? String ?? ""
+        n.sound = .default
+        n.userInfo = ["rem": id]
+        let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: Date(timeIntervalSince1970: at / 1000))
+        return UNNotificationRequest(identifier: "qc-rem-" + id, content: n, trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false))
+    }
+    func syncReminders(_ items: [[String: Any]], done: @escaping (String) -> Void) {
+        guard let c = notes else { done("unavailable"); return }
+        let reqs = items.compactMap(Self.reminderRequest)
+        let keep = Set(reqs.map(\.identifier))
+        c.getPendingNotificationRequests { pending in
+            let stale = pending.map(\.identifier).filter { $0.hasPrefix("qc-rem-") && !keep.contains($0) }
+            if !stale.isEmpty { c.removePendingNotificationRequests(withIdentifiers: stale) }
+            guard !reqs.isEmpty else { DispatchQueue.main.async { done("ok") }; return }
+            c.requestAuthorization(options: [.alert, .sound]) { ok, _ in
+                if ok { reqs.forEach { c.add($0) } }           // același id = înlocuit (ora sau textul schimbat)
+                DispatchQueue.main.async { done(ok ? "ok" : "denied") }
+            }
+        }
+    }
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
-        let id = response.notification.request.content.userInfo["hist"] as? String
+        let info = response.notification.request.content.userInfo
+        if info["rem"] != nil { completionHandler(); return }        // un memento: click = gata, nu deschidem nimic
+        let id = info["hist"] as? String
         DispatchQueue.main.async {
             self.showPanel()
             if let id = id { self.callJS("openChat", id) }
@@ -1330,8 +1358,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             } else if !working, let a = workActivity { ProcessInfo.processInfo.endActivity(a); workActivity = nil }
             if statusItem != nil { paintMenu() }
             replyHandler(true, nil)
+        case "remindSync":
+            syncReminders(body["items"] as? [[String: Any]] ?? []) { replyHandler($0, nil) }
         case "notify":
-            if !panel.isVisible { notify(title: body["title"] as? String ?? "Chat Rapid", body: body["body"] as? String ?? "",
+            if !panel.isVisible || body["force"] as? Bool == true { notify(title: body["title"] as? String ?? "Chat Rapid", body: body["body"] as? String ?? "",
                                          open: body["open"] as? String) }
             replyHandler(panel.isVisible, nil)
         case "startBackend":
@@ -2156,6 +2186,38 @@ if let i = argv.firstIndex(of: "--test-window"), i + 2 < argv.count {
 }
 
 // dictarea, cap-coadă: transcrie un WAV, îl lipește în aplicația din față, apoi raportează ce a ajuns în câmpul activ
+// mementourile: programează unul de test peste o zi (nu apare nimic pe ecran), verifică că e în așteptare, apoi îl șterge
+if let i = argv.firstIndex(of: "--test-remind"), i + 1 < argv.count {
+    let path = argv[i + 1]
+    let a = NSApplication.shared
+    a.setActivationPolicy(.accessory)
+    let c = UNUserNotificationCenter.current()
+    c.getNotificationSettings { st in
+        let auth = ["notDetermined", "denied", "authorized", "provisional", "ephemeral"][min(Int(st.authorizationStatus.rawValue), 4)]
+        guard st.authorizationStatus == .authorized || st.authorizationStatus == .provisional,
+              let r = AppDelegate.reminderRequest(["id": "selftest", "at": (Date().timeIntervalSince1970 + 86400) * 1000,
+                                                   "title": "⏰ Chat Rapid test", "body": "test"]) else {
+            writeTestResult(["auth": auth, "scheduled": false], path); exit(0)
+        }
+        c.add(r) { err in
+            c.getPendingNotificationRequests { p in
+                let t = p.first { $0.identifier == "qc-rem-selftest" }?.trigger as? UNCalendarNotificationTrigger
+                let inH = (t?.nextTriggerDate()?.timeIntervalSinceNow ?? 0) / 3600
+                c.removePendingNotificationRequests(withIdentifiers: ["qc-rem-selftest"])
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    c.getPendingNotificationRequests { p2 in
+                        writeTestResult(["auth": auth, "scheduled": t != nil, "error": err.map { "\($0)" } ?? "",
+                                         "firesInHours": (inH * 10).rounded() / 10, "removed": !p2.contains { $0.identifier == "qc-rem-selftest" },
+                                         "pendingOthers": p2.filter { $0.identifier.hasPrefix("qc-rem-") }.count], path)
+                        exit(0)
+                    }
+                }
+            }
+        }
+    }
+    a.run()
+}
+
 if let i = argv.firstIndex(of: "--test-dictate"), i + 2 < argv.count {
     let path = argv[i + 2]
     let a = NSApplication.shared

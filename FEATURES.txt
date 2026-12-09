@@ -92,6 +92,10 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   iar rezultatul vine ca notificare (click → conversația cu sursele) și rămâne în istoric (⌘Y). „Only if true” = anunță
   doar când condiția e îndeplinită (preț sub o limită, ceva nou). În panou: pornești/oprești, schimbi ora sau zilele,
   ▶ Run = rulează acum; exemple gata făcute (știrile de dimineață, urmărire de preț, rezumatul săptămânal AI).
+- Mementouri (tot în ⌘J): „amintește-mi peste 20 de minute să scot rufele”, „amintește-mi mâine la 9 să plătesc
+  factura”, „remind me every day at 9 to drink water” → doar o notificare macOS la ora aceea (fără AI, fără internet).
+  Le programează sistemul, deci vin la timp chiar dacă Chat Rapid e închis (dacă Mac-ul doarme, apar la trezire).
+  „La 3” spus dimineața = 15:00; o oră care a trecut azi = mâine. ▶ Run trimite o notificare de probă.
 - Memorie personală (⌘M sau iconița semn de carte): scrii în chat „ține minte că lucrez ca avocat” / „remember that
   I prefer short answers” → se salvează instant, fără model; „uită …” / „forget …” scoate faptul. În panou le vezi,
   editezi, ștergi sau oprești. Preferințele (stil, lungime, limbă) se aplică mereu; celelalte fapte doar când întrebarea
