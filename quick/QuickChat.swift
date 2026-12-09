@@ -1795,6 +1795,7 @@ final class Meeting: NSObject, SCStreamOutput, SCStreamDelegate {
     var onDone: ((Double) -> Void)?                 // pe main, după ce s-a transcris tot ce s-a înregistrat
     private(set) var on = false
     private(set) var stopping = false
+    private var starting = false                    // între cerere și captura pornită: a doua pornire e refuzată
     private(set) var started = Date()
     var echoGuard = true                           // microfonul aude boxele: ce se aude în el cât vorbesc ceilalți nu e „Me”
     private let q = DispatchQueue(label: "chatrapid.meeting")
@@ -1843,8 +1844,9 @@ final class Meeting: NSObject, SCStreamOutput, SCStreamDelegate {
     var elapsed: Double { on ? Date().timeIntervalSince(started) : 0 }
 
     func start(done: @escaping ([String: Any]) -> Void) {
-        guard !on, !stopping else { done(["error": "A meeting is already being recorded."]); return }
+        guard !on, !stopping, !starting else { done(["error": "A meeting is already being recorded."]); return }
         guard voice.installed else { done(["error": "Transcription isn't installed. Run in Terminal: ./install-quick.sh --voice"]); return }
+        starting = true
         let go: (Bool) -> Void = { mic in DispatchQueue.main.async { self.begin(mic: mic, done: done) } }
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized: go(true)
@@ -1853,7 +1855,7 @@ final class Meeting: NSObject, SCStreamOutput, SCStreamDelegate {
         }
     }
     private func begin(mic: Bool, done: @escaping ([String: Any]) -> Void) {
-        guard !on else { return }
+        guard !on else { starting = false; done(["error": "A meeting is already being recorded."]); return }
         me = Track("me"); them = Track("them"); sysSpans = []; micHold = []; heardMe = -9; heardThem = -9
         micConv = nil; sysConv = nil
         mediaT0 = CACurrentMediaTime(); started = Date(); echoGuard = !Self.output().headphones
@@ -1866,6 +1868,7 @@ final class Meeting: NSObject, SCStreamOutput, SCStreamDelegate {
         }
         let finish: (Bool) -> Void = { sys in
             if sys { sources.append("sys") }
+            self.starting = false
             guard !sources.isEmpty else { done(["error": warn.first ?? "Nothing to record."]); return }
             self.on = true
             self.levelTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
@@ -2075,19 +2078,15 @@ final class Meeting: NSObject, SCStreamOutput, SCStreamDelegate {
         pcm.withUnsafeBytes { d.append(contentsOf: $0) }
         return d
     }
-    private func transcribe(_ s: [Float], who: String, at t: Double, retry: Bool = true) {
+    private func transcribe(_ s: [Float], who: String, at t: Double) {
         let speech = Self.speechSecs(s)
         guard speech >= 0.6 else { return }
         let audio = Self.wav(s)
-        DispatchQueue.main.async {
-            self.pending += 1
+        // bucata rămâne numărată în `pending` și cât așteaptă reîncercarea: altfel ședința s-ar încheia fără ea
+        func go(_ retry: Bool) {
             self.voice.transcribe(audio) { r in
                 if r["error"] != nil, retry {               // serverul abia pornea / a căzut: încă o dată, peste 3 s
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                        self.pending -= 1
-                        self.q.async { self.transcribe(s, who: who, at: t, retry: false) }
-                        self.checkDone()
-                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { go(false) }
                     return
                 }
                 self.pending -= 1
@@ -2098,6 +2097,7 @@ final class Meeting: NSObject, SCStreamOutput, SCStreamDelegate {
                 self.checkDone()
             }
         }
+        DispatchQueue.main.async { self.pending += 1; go(true) }
     }
     func stop() {
         guard on else { return }

@@ -246,6 +246,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
     <span class="spacer"></span>
     <button class="icon" id="mic" title="Dictate: hold ⌥ in the window or click here · hold ⌥Space anywhere to ask by voice · hold right ⌥ in any app to type by voice"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button class="icon" id="meetb" title="Record a meeting (⌘⇧M)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg></button>
+    <button class="icon" id="factb" title="Fact-check (⌘⇧F): what you typed, the selected text or the last answer → true / false and why, with sources"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4.5 5.5v6c0 4.6 3.2 8.4 7.5 10 4.3-1.6 7.5-5.4 7.5-10v-6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></button>
     <button class="icon" id="actb" title="Your actions (⌘,): buttons for selected text"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button>
     <button class="icon" id="taskb" title="Tasks & reminders (⌘J): morning news, price watch, “remind me in 20 min…”"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg></button>
     <button class="icon" id="memb" title="Memory (⌘M): what I know about you"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3h11v18l-5.5-4-5.5 4z"/></svg></button>
@@ -260,7 +261,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
   <div id="memp" hidden></div>
   <div id="tasksp" hidden></div>
   <div id="out"></div>
-  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘1 / ⌘2</kbd><span>model 9B / 27B</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌘J</kbd><span>tasks & reminders (news, price watch…)</span><kbd>⌘⇧M</kbd><span>record a meeting → notes (decisions, tasks)</span><kbd>⌘L</kbd><span>use the window you came from (page, email, chat, terminal…)</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>hold right ⌥</kbd><span>dictate into any app (types at the cursor)</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
+  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘1 / ⌘2</kbd><span>model 9B / 27B</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌘J</kbd><span>tasks & reminders (news, price watch…)</span><kbd>⌘⇧M</kbd><span>record a meeting → notes (decisions, tasks)</span><kbd>⌘⇧F</kbd><span>fact-check: typed / selected text or the last answer</span><kbd>⌘L</kbd><span>use the window you came from (page, email, chat, terminal…)</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>hold right ⌥</kbd><span>dictate into any app (types at the cursor)</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
   <div id="tip" hidden></div>
 </div>
 
@@ -544,6 +545,7 @@ window.setTarget = name => { target = name || ""; paintInsertLabels(); };
 // (internetul decide singur în modul auto), un text lung se atașează și primește prima acțiune (Explain)
 window.autoAsk = (text, from) => {
   const t = String(text).trim(); if (!t) return;
+  if (busy) { window.putInput(text, from); flash("Still answering: your selection is in the chat, send it when it's done"); return; }
   reset(); ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.kind = ""; ctx.images = []; paintCtx();
   if (t.length <= 300 && t.split(/\s+/).length <= 50) { q.value = t; grow(); send(); }
   else { setContext(t, from); send(); }
@@ -601,6 +603,7 @@ async function attachPage() {
     if (page !== p) return false;
     if (text.length < 40) { flash("Couldn't read this page"); return false; }
     ctx.text = text.slice(0, 40000); ctx.from = p.title.slice(0, 80); ctx.url = p.url; ctx.kind = "page"; ctx.images = [];
+    ctx.priv = text === a;        // citită de pe ecran (poate fi email, bancă…): nu intră în căutări, ca textul ferestrei
     return true;
   } finally { pageLoading = false; paintCtx(); }
 }
@@ -781,6 +784,7 @@ document.addEventListener("keydown", e => {
   else if (e.metaKey && e.key === ",") { e.preventDefault(); $("actb").click(); }
   else if (e.metaKey && !e.shiftKey && k === "m") { e.preventDefault(); $("memb").click(); }
   else if (e.metaKey && e.shiftKey && k === "m") { e.preventDefault(); meet.on ? meetStop() : meetStart(); }
+  else if (e.metaKey && e.shiftKey && k === "f") { e.preventDefault(); factCheck(); }
   else if (e.metaKey && !e.shiftKey && k === "j") { e.preventDefault(); $("taskb").click(); }
   else if (e.metaKey && !e.shiftKey && k === "l") { e.preventDefault(); if (page && !busy) attachPage().then(() => q.focus()); else if (!page) flash("Nothing to read: open Chat Rapid with ⌥Space from the app or page you want"); }
   else if (e.key === "Enter" && !e.shiftKey && !e.isComposing && document.activeElement === q) { e.preventDefault(); send(); }
@@ -938,11 +942,13 @@ function memCommand(text) {
     return `Saved to memory: “${f}”`;
   }
   m = text.match(RE_FORGET);
-  if (m && MEM.length) {
-    const want = memWords(m[1]);
+  // „forget it, …” / „uită ce am zis, …” / „forget the previous answer” sunt cereri obișnuite, nu ștergeri din memorie
+  if (m && MEM.length && !/\?\s*$/.test(text) &&
+      !/^(?:it|this|that|everything|all|the (?:previous|last|above)|previous|my last|what i said|asta|tot|ce am (?:zis|spus|scris)|ce ți-am|r[ăa]spunsul)\b/iu.test(m[1].trim())) {
+    const want = new Set([...memWords(m[1])].filter(w => !MEM_STOP.has(w)));
     let best = -1, score = 0;
     MEM.forEach((x, k) => { const w = memWords(x.t); let n = 0; want.forEach(v => { if (w.has(v)) n++; }); if (n > score) { score = n; best = k; } });
-    if (best >= 0) { const [x] = MEM.splice(best, 1); saveMem(); return `Removed from memory: “${x.t}”`; }
+    if (best >= 0 && score >= Math.min(2, want.size)) { const [x] = MEM.splice(best, 1); saveMem(); return `Removed from memory: “${x.t}”`; }
   }
   return null;   // nu e o comandă de memorie (sau nu e nimic de uitat) → mesaj normal către model
 }
@@ -1197,7 +1203,7 @@ async function runTask(t, manual = false) {
         "\n\nCondiția din sarcină (de exemplu un preț sub o limită sau ceva nou apărut) este îndeplinită ACUM?", 3, signal);
       hit = /^\W*(da|yes)/i.test(v);
     }
-    const hid = "task-" + t.id + "-" + t0.toString(36);
+    const hid = "task-" + t.id;     // una pe sarcină, suprascrisă: istoricul (150) rămâne pentru conversațiile tale
     const turn = { ask: "⏰ " + t.prompt, title: "⏰ " + t.prompt, ctxLabel: "", content: ask0, answer: text, model, action: false, sel: false, imgs: [],
       meta: `${LABEL[model] || model} · scheduled task · ${schedLabel(t)}${src.length ? " · " + src.length + " sources" : ""}` +
             `${t.watch ? (hit ? " · condition met" : " · condition not met") : ""}`,
@@ -1342,6 +1348,41 @@ $("tasksp").addEventListener("click", e => {
     runTask(t, true);
   }
 });
+
+/* ---------- fact-check (⌘⇧F) ---------- */
+// „e adevărat că…?”, „fact check: …” sau butonul: caută și citește surse, apoi verdict pe primul rând + de ce, cu [n]
+const RE_FACT = /^\s*(?:fact[- ]?check(?:\s+(?:this|asta|that))?\s*[:\-–]?|verific[ăa](?:-mi)?\s+(?:dac[ăa]\s+)?(?:e|este)\s+adev[ăa]rat(?:\s+c[ăa])?\s*[:\-–]?|(?:oare\s+)?(?:e|este)\s+adev[ăa]rat\s+c[ăa]|is it true that|is this true\s*[:\-–]?)\s*/iu;
+function factPrompt(claim, inCtx, extra) {
+  const en = langOf(claim) === "English";
+  const head = inCtx ? "" : (en ? "Claim to check" : "Afirmația de verificat") + `:\n"""\n${claim}\n"""\n\n`;
+  return head + (en
+    ? `Fact-check ${inCtx ? "the claims in the text above" : "this claim"} against the sources. First line: the verdict, exactly one of ` +
+      "**✅ TRUE**, **❌ FALSE**, **⚠️ PARTLY TRUE / MISLEADING**, **❓ CAN'T BE VERIFIED**. Then “Why:” with 2–4 short points, one sentence each, " +
+      "only facts stated in the sources, each with its source [n]; a popular myth or a claim that is mostly wrong is FALSE, not partly true; if it is false or partly true, say what is actually true. If there are several claims, give a verdict for each. " +
+      "When the sources contradict what you think you know, trust the sources; if they aren't enough, say it can't be verified and why. Write in English."
+    : `Verifică (fact-check) ${inCtx ? "afirmațiile din textul de mai sus" : "această afirmație"} pe baza surselor. Pe primul rând: verdictul, exact unul dintre ` +
+      "**✅ ADEVĂRAT**, **❌ FALS**, **⚠️ PARȚIAL ADEVĂRAT / ÎNȘELĂTOR**, **❓ NU SE POATE VERIFICA**. Apoi „De ce:” cu 2–4 argumente scurte, câte o propoziție, " +
+      "doar fapte spuse în surse, fiecare cu sursa [n]; un mit popular sau o afirmație în mare parte greșită e FALS, nu parțial adevărat; dacă e fals sau parțial adevărat, spune care e adevărul. Dacă sunt mai multe afirmații, dă verdict pentru fiecare. " +
+      "Când sursele contrazic ce crezi tu că știi, crede sursele; dacă nu ajung, spune că nu se poate verifica și de ce. Scrie în limba afirmației.")
+    + (extra ? (en ? "\nAlso: " : "\nIndicații suplimentare: ") + extra : "");
+}
+const privCtx = () => ctx.kind === "win" || ctx.kind === "meet" || (ctx.kind === "page" && !!ctx.priv);
+function factCheck() {
+  if (busy) return flash("Wait for the current answer to finish");
+  if (histOpen) closeHist();
+  const sel = window.getSelection(), st = sel && !sel.isCollapsed ? sel.toString().trim() : "";
+  if (st && out.contains(sel.anchorNode)) {             // o bucată selectată dintr-un răspuns
+    ctx.text = st; ctx.from = "answer"; ctx.url = ""; ctx.kind = ""; ctx.images = []; sel.removeAllRanges(); paintCtx();
+  }
+  const typed = q.value.trim(), own = ctx.text && !privCtx();
+  if (!typed && !own) {
+    if (ctx.text) return flash("Select the sentence you want checked: text read from your screen never goes to web search");
+    const last = turns.filter(t => !t.memo && t.answer && !t.photos).slice(-1)[0];
+    if (!last) return flash("Type or select a claim to fact-check (or ask something first, then check the answer)");
+    ctx.text = last.answer.replace(/\[\d+\]/g, ""); ctx.from = "the last answer"; ctx.url = ""; ctx.kind = ""; ctx.images = []; paintCtx();
+  }
+  send(undefined, undefined, { fact: true });
+}
 
 /* ---------- ședințe (⌘⇧M) ---------- */
 // microfonul (eu) + sunetul Mac-ului (ceilalți: Zoom, Meet, Teams…), transcrise local cu Whisper, replică cu replică;
@@ -1521,6 +1562,7 @@ function meetCommand(text) {
   return null;
 }
 $("meetb").onclick = () => meet.on ? meetStop() : meetStart();
+$("factb").onclick = () => factCheck();
 $("mstop").onclick = meetStop;
 $("mask").onclick = () => { attachMeet(); q.focus(); flash("The meeting so far is attached: ask anything about it"); };
 // Chat Rapid s-a închis în timpul unei ședințe: ce s-a transcris până atunci ajunge în istoric
@@ -1634,9 +1676,9 @@ function inline(s, src) {
   const codes = [];
   s = s.replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
   s = esc(s);
-  // imagini în markdown ![alt](url): le arătăm; dacă linkul e inventat și nu se încarcă, dispar
-  s = s.replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)/g, (_, t, u) =>
-    `<img class="mdimg" src="${u}" alt="${t}" referrerpolicy="no-referrer" onerror="this.remove()" onload="fit()">`);
+  // imagini în markdown ![alt](url): doar link, nu se încarcă singure; altfel un text atașat cu instrucțiuni ascunse
+  // ar putea face modelul să scrie ![x](https://…?d=<textul tău>) și pagina l-ar trimite afară fără niciun click
+  s = s.replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)/g, (_, t, u) => `<a href="${u}">🖼 ${t || "image"}</a>`);
   s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t, u) => `<a href="${u}">${t}</a>`);
   s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]*[^\s<).,;:!?'"])/g, '$1<a href="$2">$2</a>');
   s = s.replace(/\*\*(?=\S)(.+?)\*\*/g, "<strong>$1</strong>");
@@ -2086,9 +2128,9 @@ async function send(action, label, opts = {}) {
     if (busy) return;
   }
   const qv = q.value.trim();
-  if (!action && !opts.redo && (meet.on || meet.stopping) && meet.segs.length && !ctx.text && !ctx.images.length && qv.length <= 300 && RE_MEET_Q.test(qv) &&
+  if (!action && !opts.redo && !opts.fact && (meet.on || meet.stopping) && meet.segs.length && !ctx.text && !ctx.images.length && qv.length <= 300 && RE_MEET_Q.test(qv) &&
       !RE_MEET_START.test(qv) && !RE_MEET_STOP.test(qv) && !parseTask(qv) && !RE_REMEMBER.test(qv) && !RE_FORGET.test(qv)) attachMeet();
-  if (!action && !opts.redo && page && !ctx.text && !ctx.images.length && qv.length <= 300 && (RE_PAGE.test(qv) || RE_WIN.test(qv) || titleHit(qv, page)) &&
+  if (!action && !opts.redo && !opts.fact && page && !ctx.text && !ctx.images.length && qv.length <= 300 && (RE_PAGE.test(qv) || RE_WIN.test(qv) || titleHit(qv, page)) &&
       !/https?:\/\//i.test(qv) && !RE_INLINE.test(qv) && !RE_REMEMBER.test(qv) && !RE_FORGET.test(qv)) await attachPage();
   native("busy", { on: true });
   try { await sendInner(action, label, opts); }
@@ -2097,8 +2139,16 @@ async function send(action, label, opts = {}) {
 async function sendInner(action, label, opts) {
   const redoOf = opts.redo;
   const typed = redoOf || opts.auto ? "" : q.value.trim(), hasCtx = !redoOf && !!(ctx.text || ctx.images.length);
+  const fact = !redoOf && !action && (!!opts.fact || (!!typed && RE_FACT.test(typed)));
+  const ownCtx = !!ctx.text && !privCtx();
+  const claim = !fact ? "" : ownCtx ? ctx.text : typed.replace(RE_FACT, "").trim() || typed;
   let question, ask;
   if (redoOf) { question = textOf(redoOf.content); ask = "↻ 27B · " + redoOf.ask; }
+  else if (fact) {
+    const extra = ownCtx && typed && !RE_FACT.test(typed) ? typed : "";
+    question = factPrompt(claim, ownCtx, extra);
+    ask = "✓ Fact-check · " + (ownCtx ? (ctx.from ? ctx.from + ": " : "") + "„" + claim.replace(/\s+/g, " ").slice(0, 80) + (claim.length > 80 ? "…”" : "”") : claim);
+  }
   else if (action) { question = action + (typed ? "\nIndicații suplimentare: " + typed : ""); ask = label + (typed ? " · " + typed : ""); }
   else if (typed) { question = typed; ask = typed; }
   else if (hasCtx) { const a = actions()[0] || { name: "Explain", prompt: "Explică pe scurt și clar textul de mai sus." }; ask = a.name; question = a.prompt; }
@@ -2109,7 +2159,7 @@ async function sendInner(action, label, opts) {
   if (actsOpen) closeActs();
   if (memOpen) closeMem();
   if (tasksOpen) closeTasks();
-  if (!redoOf && !action && typed && !hasCtx) {
+  if (!redoOf && !action && !fact && typed && !hasCtx) {
     const mem = memCommand(typed), mc = mem ? null : meetCommand(typed), said = mem || mc || taskCommand(typed);
     if (said) {       // „ține minte…” / „uită…” / „în fiecare dimineață la 8…”: răspuns imediat, fără model
       q.value = ""; grow();
@@ -2124,8 +2174,8 @@ async function sendInner(action, label, opts) {
   }
   // contextul atașat pleacă cu această întrebare
   const cText = redoOf ? "" : ctx.text, cFrom = redoOf ? "" : ctx.from, cUrl = redoOf ? redoOf.ctxUrl || "" : ctx.url, cImgs = redoOf ? [] : ctx.images.slice();
-  const cKind = redoOf ? "" : ctx.kind;
-  if (!redoOf) { ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.kind = ""; ctx.images = []; paintCtx(); }
+  const cKind = redoOf ? "" : ctx.kind, cPriv = !redoOf && (ctx.kind === "win" || ctx.kind === "meet" || (ctx.kind === "page" && !!ctx.priv));
+  if (!redoOf) { ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.kind = ""; ctx.priv = false; ctx.images = []; paintCtx(); }
   busy = true; if (!opts.auto) { q.value = ""; grow(); }
   const myConv = conv;
   ctrl = new AbortController();
@@ -2135,7 +2185,7 @@ async function sendInner(action, label, opts) {
   let model = state.model, switched = false;
   if (cImgs.length && model !== "qwen-27b") { state.model = model = "qwen-27b"; save(); paint(); switched = true; }
   const ctxLabel = redoOf ? redoOf.ctxLabel : cText ? `${cFrom ? cFrom + " · " : ""}${cText.length.toLocaleString("en-US")} chars` : "";
-  const drafting = !action && !redoOf && !!typed && RE_REPLY.test(typed);
+  const drafting = !action && !redoOf && !fact && !!typed && RE_REPLY.test(typed);
   const qText = question + (drafting ? "\n\n(Scrie doar mesajul de trimis, exact cum îl trimit eu, fără nimic altceva.)" : "");
   const userText = !cText ? qText : cKind === "meet"
     ? (langOf(qText) === "English" ? `Meeting transcript (${cFrom}), made automatically, with the minute in the meeting [m:ss]:`
@@ -2169,16 +2219,16 @@ async function sendInner(action, label, opts) {
 
   // acțiunile rapide (Tradu, Rezumă…) lucrează doar pe textul atașat, fără căutări
   const thinkLvl = state.think || 0, think = thinkLvl > 0;
-  let webMode = action || redoOf ? 0 : state.web, autoNote = "";
+  let webMode = action || redoOf ? 0 : fact ? (state.web === 3 ? 3 : 2) : state.web, autoNote = "";   // fact-check: mereu cu pagini citite
   // fragmentul de context ajută la cuvintele cheie; textul unei ferestre (email, chat…) nu pleacă niciodată de pe Mac
-  const qbase = question + (cText && cKind !== "win" && cKind !== "meet" ? CTX_SEP + cText.slice(0, 400) : "");
+  const qbase = fact ? claim.slice(0, 400) : question + (cText && !cPriv ? CTX_SEP + cText.slice(0, 400) : "");
   const src = redoOf ? (redoOf.src || []).map(r => ({ ...r })) : [], notes = [];
   let researchSecs = 0;
   // imagini: căutare separată, în paralel cu restul, doar pentru întrebări scrise de tine (nu acțiuni/context)
-  const wantImg = !action && !cText && !imgParts.length && !!question &&
+  const wantImg = webMode !== 0 && !action && !fact && !cText && !imgParts.length && !!question &&
     (redoOf ? !!redoOf.imgs?.length : RE_IMG.test(question) || RE_WHO.test(question));
   // doar poze: modul „Doar poze” sau o cerere scurtă de tipul „poze cu …” → galerie, fără model
-  if (!action && !redoOf && !cText && !imgParts.length && question && (webMode === 4 || picsOnly(question))) {
+  if (!action && !redoOf && !fact && !cText && !imgParts.length && question && (webMode === 4 || (webMode !== 0 && picsOnly(question)))) {
     const pq = imgQuery(question) || question, tp0 = performance.now();
     setStep("img", `Searching photos: “${pq}”…`);
     const list = (await orAbort(native("search", { q: pq, cat: "images", n: 16 }).catch(() => null), signal)) || [];
@@ -2212,7 +2262,7 @@ async function sendInner(action, label, opts) {
   const imgP = redoOf ? Promise.resolve(redoOf.imgs || []) : !wantImg ? Promise.resolve([])
     : native("search", { q: imgQuery(question) || question, cat: "images" }).catch(() => [])
         .then(list => { list = (list || []).slice(0, 8); if (!signal.aborted && myConv === conv) paintGallery(turn, list); return list; });
-  if (webMode === -1 && (cKind === "win" || cKind === "meet")) { webMode = 0; setStep("auto", "", "no internet"); }   // textul ferestrei rămâne pe Mac
+  if (webMode === -1 && cPriv) { webMode = 0; setStep("auto", "", "no internet"); }   // textul ferestrei rămâne pe Mac
   if (webMode === -1) {
     setStep("auto", "Checking if the internet is needed…", "auto");
     webMode = await autoWeb(question, !!cText || imgParts.length > 0, model, signal);
@@ -2308,12 +2358,12 @@ async function sendInner(action, label, opts) {
   try {
     const res = await streamFetch(direct + "/v1/chat/completions", {
         model, stream: true,
-        messages: [{ role: "system", content: sys(!!action && cKind === "meet") + (action ? "" : memBlock(question + "\n" + (turns.filter(x => !x.memo).slice(-1)[0]?.ask || ""))) + (action || !(redoOf ? redoOf.ask : typed) ? "" : drafting ? draftRule(typed) : langRule(redoOf ? textOf(redoOf.content) : typed)) }, ...trimmed(redoOf ? hist(turns.filter(x => x !== redoOf)) : hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content }],
+        messages: [{ role: "system", content: sys(!!action && cKind === "meet") + (action || fact ? "" : memBlock(question + "\n" + (turns.filter(x => !x.memo).slice(-1)[0]?.ask || ""))) + (fact ? langRule(claim) : action || !(redoOf ? redoOf.ask : typed) ? "" : drafting ? draftRule(typed) : langRule(redoOf ? textOf(redoOf.content) : typed)) }, ...trimmed(redoOf ? hist(turns.filter(x => x !== redoOf)) : hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content }],
         chat_template_kwargs: { enable_thinking: think },
         // fără limită, 27B poate gândi 10+ minute (testat): oprim gândirea și cerem răspunsul
         ...(think ? { thinking_budget_tokens: THINK[thinkLvl].budget[model] || 1536,
                       reasoning_budget_message: "\n\nTimpul de gândire s-a terminat; acum scriu răspunsul final, în limba întrebării.\n" } : {}),
-        temperature: think ? 0.6 : cKind === "meet" ? 0.3 : 0.7, top_p: think ? 0.95 : 0.8,   // ședința: fidel transcrierii, fără invenții
+        temperature: think ? 0.6 : cKind === "meet" || fact ? 0.3 : 0.7, top_p: think ? 0.95 : 0.8,   // ședința: fidel transcrierii, fără invenții
     }, signal);
     if (!res.ok) throw new Error((await res.text()).slice(0, 300) || "HTTP " + res.status);
     const reader = res.body.getReader(), dec = new TextDecoder();
@@ -2363,7 +2413,7 @@ async function sendInner(action, label, opts) {
     const tps = timings?.predicted_per_second ? ` · ${timings.predicted_per_second.toFixed(0)} tok/s` : "";
     if (reasoning && !thinkSecs) thinkSecs = Math.max(1, Math.round((performance.now() - thinkT0) / 1000));
     const meta = `${LABEL[model]}${switched ? " (auto-picked for image)" : ""}${think ? " · thinking " + THINK[thinkLvl].short : ""}${autoNote}` +
-      `${src.length ? " · " + src.length + (src.length === 1 ? " source" : " sources") : ""}${webMode === 2 ? " · deep" : ""}${webMode === 3 ? " · research " + researchSecs + " s" : ""} · ${secs} s${tps}`;
+      `${src.length ? " · " + src.length + (src.length === 1 ? " source" : " sources") : ""}${webMode === 2 && !fact ? " · deep" : ""}${fact ? " · fact-check" : ""}${webMode === 3 ? " · research " + researchSecs + " s" : ""} · ${secs} s${tps}`;
     const title = redoOf ? redoOf.title : cText && action ? `${label}: „${cText.slice(0, 60).replace(/\s+/g, " ")}…”`
       : imgParts.length && action ? `${label} (image)` : ask;
     const t = { ask, title, ctxLabel, ctxUrl: cUrl, content: redoOf ? redoOf.content : content, answer: text, reasoning, thinkSecs, model, meta,

@@ -98,6 +98,11 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   factura”, „remind me every day at 9 to drink water” → doar o notificare macOS la ora aceea (fără AI, fără internet).
   Le programează sistemul, deci vin la timp chiar dacă Chat Rapid e închis (dacă Mac-ul doarme, apar la trezire).
   „La 3” spus dimineața = 15:00; o oră care a trecut azi = mâine. ▶ Run trimite o notificare de probă.
+- Fact-check (⌘⇧F sau butonul scut ✓): verifică ce ai scris, textul selectat (și o bucată dintr-un răspuns) sau, fără nimic,
+  ultimul răspuns. Merge și scris: „e adevărat că…?”, „fact check: …”, „is it true that…”. Caută pe internet și citește
+  paginile, apoi pe primul rând verdictul (✅ ADEVĂRAT / ❌ FALS / ⚠️ PARȚIAL ADEVĂRAT / ❓ NU SE POATE VERIFICA) și „De ce:”
+  cu argumente și sursele [n]; la fals spune care e adevărul. În limba afirmației. Textul unei ferestre (+ window) nu pleacă
+  pe internet: selectezi doar propoziția de verificat.
 - Ședințe (⌘⇧M, butonul ⏺ din fereastră, meniul ✨ „Record a meeting” sau scrii „începe ședința” / „start the meeting”):
   înregistrează microfonul tău și sunetul Mac-ului (ceilalți din Zoom, Meet, Teams, WhatsApp…) și le transcrie local cu
   Whisper, replică cu replică, separat: Me (tu) / Them (ceilalți). Bara ședinței arată timpul, cine vorbește acum și ultima frază.

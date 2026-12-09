@@ -50,6 +50,8 @@ Instalare (o singură dată, pornește apoi singur la login):
   și anunță-mă dacă e sub Y” → rulează singure, rezultatul vine ca notificare și rămâne în istoric (⌘Y).
   Mementouri: „amintește-mi peste 20 de minute să…” / „remind me tomorrow at 9 to…” → notificare la ora exactă,
   chiar dacă Chat Rapid e închis. O rulare automată eșuată se reia singură peste 10 minute (de cel mult 2 ori).
+- **Fact-check (⌘⇧F, butonul scut ✓)**: ce ai scris, textul selectat sau ultimul răspuns → „✅ ADEVĂRAT / ❌ FALS…” + de ce,
+  cu surse de pe internet. Sau scrii „e adevărat că…?”.
 - **Ședințe (⌘⇧M)**: butonul ⏺, meniul ✨ sau „începe ședința” → înregistrează microfonul tău (Me) și sunetul apelului (Them:
   Zoom, Meet, Teams…), transcrise local. În timpul ședinței: „ce a zis despre buget?”. **■ Stop → notes**: transcrierea
   întreagă și notițele (decizii, sarcini, cifre, întrebări deschise) într-o conversație nouă, în limba ședinței.
