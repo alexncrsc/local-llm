@@ -40,33 +40,7 @@ fi
 docker compose up -d open-webui searxng
 
 # 2) Lista de modele pentru router (doar ce există pe disc)
-{
-  cat <<EOF
-# Generat de start-chat.sh. Nu edita: modifică start-chat.sh.
-[*]
-ctx-size = $CTX_SIZE
-n-gpu-layers = 999
-flash-attn = on
-cache-type-k = q8_0
-cache-type-v = q8_0
-jinja = true
-parallel = 1
-reasoning = off
-temp = 0.7
-top-p = 0.8
-top-k = 20
-min-p = 0
-EOF
-  if [[ -f "$BIG" ]]; then
-    echo; echo "[qwen-27b]"; echo "model = $BIG"
-    [[ -f "$BIG_MMPROJ" ]] && echo "mmproj = $BIG_MMPROJ"
-    # MTP: modelul își ghicește singur următorii tokeni → ~1.5x mai rapid, aceeași calitate
-    echo "spec-type = draft-mtp"; echo "spec-draft-n-max = 4"
-  fi
-  if [[ -f "$SMALL" ]]; then
-    echo; echo "[qwen-9b]"; echo "model = $SMALL"
-  fi
-} > "$PRESETS"
+CTX_SIZE="$CTX_SIZE" "$ROOT/models-ini.sh" > "$PRESETS"
 
 # 3) Serverul de modele (router), dacă nu rulează deja.
 # Blocare: dacă scriptul e pornit de două ori deodată (login + Chat Rapid), doar unul pornește serverul.
