@@ -132,6 +132,9 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   - prima dată macOS cere permisiunea: la Calendar doar de adăugare (Chat Rapid nu îți citește calendarul); la
     Reminders e acces complet (macOS nu are altfel), dar se citesc doar numele listelor
   - „amintește-mi peste 20 de minute…” rămâne o notificare (fără Reminders)
+  - merge și ca urmare a unei întrebări: „când e The Game Awards?” → „pune-l în calendar” (detaliile din răspuns)
+  - orele în alt fus orar („7:30 PM ET”) sunt convertite la ora ta, cu nota pe card; alertă: „cu 10 minute înainte”
+  - „pune-mi o alarmă în 10 minute” / „set a timer for 5 minutes” = notificare
 - Citire cu voce: „Read aloud” sub fiecare răspuns (sau ⌘⇧R pentru ultimul) îl citește cu vocile macOS, offline; încă o
   dată (sau Esc) oprește. Codul, tabelele, linkurile și citările [n] nu se citesc („Codul e pe ecran.”); gândirea niciodată.
   Vocea e aleasă după limba răspunsului (română: Ioana; engleză: cea mai bună voce instalată).

@@ -1175,12 +1175,12 @@ const RE_CMD_VERB = /(?<![\p{L}])(trimite|spune|anun[țt][ăa]|verific[ăa]|caut
 const RE_TIME_RO = /(?<![\p{L}])la (?:ora )?(\d{1,2})(?:[:.](\d{2}))?(?!\d)(?! ?(?:ore|oră|ora|minute|lei|ron|euro|eur|%|\$))(?: (dimineața|dimineata|seara|seară))?/iu;
 const RE_TIME_EN = /\bat (\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?!\d)/i;
 // mementouri: „amintește-mi peste 20 de minute să…”, „remind me tomorrow at 9 to…” → doar o notificare, fără model
-const RE_REMIND = /(?<![\p{L}])(?:aminte[șs]te-mi|adu-mi aminte|remind me|set a reminder)(?![\p{L}])/iu;
-const RE_IN_N = /(?<![\p{L}])(?:peste|[îi]n|in|after)\s+(\d{1,4})\s*(?:de\s+)?(minute|minut|minutes?|mins?|min|m|ore|or[ăa]|hours?|hrs?|h|zile|zi|days?|d)(?![\p{L}])/iu;
+const RE_REMIND = /(?<![\p{L}])(?:aminte[șs]te-mi|adu-mi aminte|remind me|set a reminder|(?:pune|pui|seteaz[ăa]|setezi|f[ăa]|faci|d[ăa])(?:-mi)?\s+(?:o\s+|un\s+)?(?:alarm[ăa]|alarm|alert[ăa]|timer|cronometru)|set\s+(?:me\s+)?(?:an?\s+)?(?:alarm|timer))(?![\p{L}])/iu;
+const RE_IN_N = /(?<![\p{L}])(?:peste|[îi]n|in|after|for)\s+(\d{1,4})\s*(?:de\s+)?(minute|minut|minutes?|mins?|min|m|ore|or[ăa]|hours?|hrs?|h|zile|zi|days?|d)(?![\p{L}])/iu;
 const RE_IN_WORD = /(?<![\p{L}])(?:peste|[îi]n|in)\s+(?:(?:o|un|an|a)\s+(or[ăa]|hour|zi|day)|(?:o\s+)?(jum[ăa]tate de or[ăa]|half an hour)|(un\s+sfert de or[ăa]|a quarter of an hour|a quarter hour))(?![\p{L}])/iu;
 const RE_DAYPART = /(?<![\p{L}])(?:(?:mâine|maine|tomorrow|azi|astăzi|astazi|today|this)\s+(?:dimineață|dimineața|dimineata|seară|seara|după-amiază|dupa-amiaza|morning|evening|afternoon|night)|mâine|maine|tomorrow|diseară|diseara|deseară|deseara|tonight|azi|astăzi|astazi|today)(?![\p{L}'’])/iu;
 const remText = p => {
-  const x = p.replace(/(?<![\p{L}])(?:aminte[șs]te-mi|adu-mi aminte|remind me|set a reminder)(?![\p{L}])\s*(?:(?:că|ca|de|despre|to|that|about|of|for)(?![\p{L}])\s*|:\s*)?/iu, " ")
+  const x = p.replace(/(?<![\p{L}])(?:aminte[șs]te-mi|adu-mi aminte|remind me|set a reminder|(?:pune|pui|seteaz[ăa]|setezi|f[ăa]|faci|d[ăa])(?:-mi)?\s+(?:o\s+|un\s+)?(?:alarm[ăa]|alarm|alert[ăa]|timer|cronometru)|set\s+(?:me\s+)?(?:an?\s+)?(?:alarm|timer))(?![\p{L}])\s*(?:(?:că|ca|de|despre|to|that|about|of|for)(?![\p{L}])\s*|:\s*)?/iu, " ")
     .replace(/^[\s,.;:–-]+|[\s,;:–-]+$/g, "").replace(/\s{2,}/g, " ").trim();
   return x ? x.charAt(0).toUpperCase() + x.slice(1) : "Reminder";
 };
@@ -1212,7 +1212,7 @@ function onceTime(low) {
 }
 function parseTask(text) {
   const s = text.trim().replace(/\s+/g, " ");
-  if (/\?\s*$/.test(s) || s.length > 400) return null;
+  if (/\?\s*$/.test(s) || s.length > 400 || RE_CAL.test(s) || RE_TODO.test(s)) return null;
   const low = s.toLowerCase();
   let every = null, hours = 1, dow = 1, m;
   if ((m = low.match(/(?:la|din) fiecare (\d{1,2}) (?:ore|oră|ora)(?![\p{L}])|every (\d{1,2}) hours?\b/u))) { every = "hours"; hours = +(m[1] || m[2]); }
@@ -1829,7 +1829,7 @@ function histChunks(hits, n) {
 /* ---------- Calendar și Reminders: „pune în calendar…”, „adaugă în Reminders…” ---------- */
 // modelul citește detaliile (din cerere + textul atașat: email, fereastră, ședință) → card de confirmare; nimic nu se
 // salvează până nu apeși „Add”. Datele relative („joi”, „mâine”, „next Tuesday”) le calculăm noi, nu modelul.
-const RE_CAL = /(?<![\p{L}])(?:(?:pune|pui|adaug[ăa]|adaugi|trece|treci|salveaz[ăa]|salvezi|noteaz[ăa]|notezi|bag[ăa])(?:-mi|-l|-o|-le)?(?![\p{L}])[^?\n]{0,60}(?:[îi]n|in)\s+calendar(?:ul)?|programeaz[ăa](?:-mi)?\s+(?:o|un)\s+(?:[îi]nt[âa]lnire|[șs]edin[țt][ăa]|meeting|call|apel|programare)|creeaz[ăa](?:-mi)?\s+(?:un\s+)?eveniment|(?:add|put|save)\b[^?\n]{0,60}\b(?:to|in|on|into)\s+(?:my\s+)?calendar|(?:create|schedule|book)\s+(?:an?\s+)?(?:calendar\s+)?(?:event|meeting|appointment|call))(?![\p{L}])/iu;
+const RE_CAL = /(?<![\p{L}])(?:(?:pune|pui|adaug[ăa]|adaugi|adaug|trece|treci|salveaz[ăa]|salvezi|noteaz[ăa]|notezi|bag[ăa]|bagi|seteaz[ăa]|setezi|setez|creeaz[ăa]|creezi|f[ăa]|faci|programeaz[ăa]|programezi|introdu|introduci|marcheaz[ăa]|marchezi)(?:-[\p{L}]{1,3}){0,2}(?![\p{L}])[^?\n]{0,60}(?:[îi]n|in)\s+calendar(?:ul)?|programeaz[ăa](?:-mi)?\s+(?:o|un)\s+(?:[îi]nt[âa]lnire|[șs]edin[țt][ăa]|meeting|call|apel|programare)|creeaz[ăa](?:-mi)?\s+(?:un\s+)?eveniment|(?:add|put|save|set|create|make|schedule|book)\b[^?\n]{0,60}\b(?:to|in|on|into)\s+(?:my\s+)?(?:apple\s+)?calendar|(?:create|schedule|book)\s+(?:an?\s+)?(?:calendar\s+)?(?:event|meeting|appointment|call))(?![\p{L}])/iu;
 const RE_TODO = /(?<![\p{L}])(?:(?:pune|pui|adaug[ăa]|adaugi|trece|treci|salveaz[ăa]|salvezi|noteaz[ăa]|notezi)(?:-mi|-l|-o|-le)?(?![\p{L}])[^?\n]{0,80}(?:[îi]n|in|pe)\s+(?:reminders|remindere|lista\s+(?:mea\s+)?de\s+(?:sarcini|to-?do|f[ăa]cut)|to-?do)|(?:add|put|save)\b[^?\n]{0,80}\b(?:to|in|on|into)\s+(?:my\s+)?(?:reminders|to-?do(?:\s+list)?|task\s+list|tasks))(?![\p{L}])/iu;
 const MONTH = { ian: 0, jan: 0, feb: 1, mar: 2, apr: 3, mai: 4, may: 4, iun: 5, jun: 5, iul: 6, jul: 6, aug: 7, sep: 8, oct: 9, noi: 10, nov: 10, dec: 11 };
 const RE_MONTH = "(ianuarie|februarie|martie|aprilie|mai(?!\\s+(?:mult|multe|mul[țt]i|pu[țt]in|bine|t[âa]rziu|devreme|des|ales|departe|repede))|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie|january|february|march|april|may|june|july|august|september|october|november|december|ian|feb|apr|aug|sep|sept|oct|nov|dec|jan|jun|jul)\\.?";
@@ -1875,27 +1875,72 @@ function resolveWhen(text, now = new Date()) {
   if (!time && /(?<![\p{L}])(noon|midday|pr[âa]nz|amiaz[ăa])(?![\p{L}])/u.test(low)) time = "12:00";
   return { day, time };
 }
-// „cum adaug în calendar…?” e o întrebare, nu o cerere; „poți să pui în calendar…?” e o cerere
-const isQuestion = t => /\?\s*$/.test(t) && !/^\s*(?:te rog,?\s*)?(?:po[țt]i|ai putea|vrei s[ăa]|can you|could you|would you|will you|please)(?![\p{L}])/iu.test(t);
+// „cum adaug în calendar…?” e o întrebare, nu o cerere; „poți să-mi pui în calendar…?” / „îmi setezi…?” sunt cereri
+const isQuestion = t => /\?\s*$/.test(t) && /^\s*(?:(?:te rog|please|hey|hei|salut),?\s*)?(?:cum|how|ce|what|de ce|why|unde|where|c[âa]nd|when|care|which|c[âa]t|e posibil|is it possible|do you know|[șs]tii)(?![\p{L}])/iu.test(t);
 const EVENT_SCHEMA = { type: "object", properties: { title: { type: "string" }, start: { type: "string" }, end: { type: "string" },
-  allDay: { type: "boolean" }, location: { type: "string" }, notes: { type: "string" } }, required: ["title", "start", "end", "allDay", "location", "notes"] };
+  allDay: { type: "boolean" }, location: { type: "string" }, notes: { type: "string" }, tz: { type: "string" } }, required: ["title", "start", "end", "allDay", "location", "notes", "tz"] };
 const TODO_SCHEMA = { type: "object", properties: { items: { type: "array", items: { type: "object", properties: {
   title: { type: "string" }, due: { type: "string" }, notes: { type: "string" } }, required: ["title", "due", "notes"] } } }, required: ["items"] };
 const parseLocal = s => { const m = String(s || "").match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/); return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)) : null; };
 const isoLocal = d => isoDay(d) + "T" + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+// orele scrise în alt fus orar („7:30 PM ET”): modelul le copiază așa cum sunt + numele fusului, noi le convertim (modelele greșesc calculul)
+const TZ_NAME = { et: "America/New_York", est: "America/New_York", edt: "America/New_York", eastern: "America/New_York", ny: "America/New_York",
+  ct: "America/Chicago", cst: "America/Chicago", cdt: "America/Chicago", central: "America/Chicago",
+  mt: "America/Denver", mst: "America/Denver", mdt: "America/Denver", mountain: "America/Denver",
+  pt: "America/Los_Angeles", pst: "America/Los_Angeles", pdt: "America/Los_Angeles", pacific: "America/Los_Angeles",
+  gmt: "UTC", utc: "UTC", z: "UTC", bst: "Europe/London", uk: "Europe/London", london: "Europe/London",
+  cet: "Europe/Paris", cest: "Europe/Paris", eet: "Europe/Bucharest", eest: "Europe/Bucharest", jst: "Asia/Tokyo", kst: "Asia/Seoul",
+  aest: "Australia/Sydney", aedt: "Australia/Sydney" };
+// → un nume IANA sau un decalaj fix în minute; null = ora locală / necunoscut
+function tzOf(v) {
+  const s = String(v || "").trim(), low = s.toLowerCase().replace(/[()]/g, " ").replace(/\s+(time|standard time|daylight time|timezone|time zone)$/, "").trim();
+  if (!s || /^(local|none|n\/a|-)$/i.test(s)) return null;
+  let m = low.match(/^(?:utc|gmt)?\s*([+\-−])\s*(\d{1,2})(?::?(\d{2}))?$/);
+  if (m) return (m[1] === "+" ? 1 : -1) * (+m[2] * 60 + +(m[3] || 0));
+  if (TZ_NAME[low]) return TZ_NAME[low];
+  const w = low.split(/[\s\/,]+/).find(x => TZ_NAME[x]); if (w && !s.includes("/")) return TZ_NAME[w];
+  try { new Intl.DateTimeFormat("en-US", { timeZone: s }); return s; } catch { return null; }
+}
+// ceasul din fusul `zone` (câmpurile locale ale lui d) → momentul real
+function fromZone(d, zone) {
+  const wall = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes());
+  if (typeof zone === "number") return new Date(wall - zone * 60e3);
+  const f = new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+  const off = t => { const p = Object.fromEntries(f.formatToParts(new Date(t)).map(x => [x.type, x.value])); return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - t; };
+  let t = wall - off(wall); t = wall - off(t);
+  return new Date(t);
+}
+// alerta cerută: „cu 10 minute înainte”, „alarmă în 10 minute” (lângă un eveniment = înainte de el), „cu o oră înainte”; -1 = fără
+function alertOf(text) {
+  const low = " " + String(text || "").toLowerCase() + " ";
+  const mins = m => +m[1] * (/^(or|hour|h$)/u.test(m[2]) ? 60 : /^(zi|day)/u.test(m[2]) ? 1440 : 1);
+  let m = low.match(/(?<![\p{L}\d])(\d{1,3})\s*(?:de\s+)?(minute|minut|min|mins?|minutes?|ore|or[ăa]|hours?|h|zile|zi|days?)\s+(?:[îi]nainte|before|prior|earlier|mai devreme)(?![\p{L}])/u);
+  if (m) return mins(m);
+  if (/(?<![\p{L}])(?:cu\s+)?(?:o|an?|one)\s+(?:or[ăa]|hour)\s+(?:[îi]nainte|before)(?![\p{L}])/u.test(low)) return 60;
+  if (/(?<![\p{L}])(?:alarm[ăae]?|alarme|alert[ăae]?|alerts?|notificare|notification|notify|anun[țt][ăa]-m[ăa]|aminte[șs]te-mi|remind me)(?![\p{L}])/u.test(low)) {
+    m = low.match(/(?<![\p{L}\d])(\d{1,3})\s*(?:de\s+)?(minute|minut|min|mins?|minutes?|ore|or[ăa]|hours?|h)(?![\p{L}])/u);
+    return m ? mins(m) : 10;
+  }
+  return -1;
+}
 // o dată fără an trecută de mult (modelul a pus anul curent): anul viitor
 function bumpYear(d, now) {
   if (d && d < new Date(now.getTime() - 86400e3) && new Date(d).setFullYear(d.getFullYear() + 1) > now.getTime()) { const x = new Date(d); x.setFullYear(d.getFullYear() + 1); return x; }
   return d;
 }
-async function agendaExtract(kind, typed, src, from, model, signal, now = new Date()) {
+async function agendaExtract(kind, typed, src, from, model, signal, now = new Date(), chat = "") {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const today = `${now.toLocaleDateString("en-US", { weekday: "long" })}, ${isoDay(now)}, ${pad2(now.getHours())}:${pad2(now.getMinutes())}, time zone ${tz}`;
   const sysMsg = `Today is ${today}. ` + (kind === "event"
     ? "Extract the ONE calendar event the user wants to add, from their request and the attached text (the request wins when they differ). " +
-      "start/end: local time as YYYY-MM-DDTHH:MM; an event without a time: allDay true and start YYYY-MM-DD. A weekday without a date means its next " +
-      "occurrence; a date without a year means the next such date. No end and no duration: one hour. Title: short (2–6 words), in the language of the " +
-      "request, without the date or time. Location: as written, or empty. Notes: one short line with useful details (who, agenda, a link), or empty."
+      "If the request only points to something said earlier (\"it\", \"this\", \"-l\", \"asta\", \"the show\"), take the event from the earlier chat. " +
+      "start/end: YYYY-MM-DDTHH:MM; an event without a time: allDay true and start YYYY-MM-DD. A weekday without a date means its next " +
+      "occurrence; a date without a year means the next such date. No end and no duration: one hour. " +
+      "tz: if the times come with another time zone (\"7:30 PM ET\", \"16:30 PT\", \"00:30 GMT\"), copy date and time EXACTLY as written there (do not convert) " +
+      "and put that zone in tz (ET, PT, GMT, CET, UTC+1, America/New_York…); for local times, tz is empty. " +
+      "An alarm, alert or reminder the user asks for (\"alarm in 10 minutes\", \"cu 10 minute înainte\") is NOT the event time. " +
+      "Title: short (2–6 words), in the language of the request, without the date or time (names of shows, products or people stay as they are). " +
+      "Location: as written, or empty. Notes: one short line with useful details (who, agenda, a link), or empty."
     : "List the tasks the user wants in their to-do list (Apple Reminders), from their request and the attached text: one item per concrete task " +
       "(for meeting notes: the action items). due: only from an explicit deadline — YYYY-MM-DDTHH:MM if a time of day is given, YYYY-MM-DD if only a " +
       "day, empty if none; a weekday means its next occurrence. Title: a short imperative phrase in the language of the attached text (or of the " +
@@ -1903,7 +1948,8 @@ async function agendaExtract(kind, typed, src, from, model, signal, now = new Da
       "(me, eu, I) no name. Notes: empty or one short line.");
   // [12:40] din notițele unei ședințe = minutul din înregistrare, nu o oră: îl scoatem, altfel devine termen
   const clean = (src || "").replace(/\s*\[\d{1,3}:\d{2}(?::\d{2})?\]/g, "");
-  const user = (clean ? `Attached text${from ? " (" + from + ")" : ""}:\n"""\n${clean.slice(0, 12000)}\n"""\n\n` : "") + "Request: " + typed;
+  const user = (chat ? `Earlier in this chat:\n"""\n${chat.slice(-6000)}\n"""\n\n` : "") +
+    (clean ? `Attached text${from ? " (" + from + ")" : ""}:\n"""\n${clean.slice(0, 12000)}\n"""\n\n` : "") + "Request: " + typed;
   const r = await fetch(API + "/v1/chat/completions", { method: "POST", headers: { "Content-Type": "application/json" }, signal,
     body: JSON.stringify({ model, temperature: 0.1, max_tokens: 900, chat_template_kwargs: thinkKwargs(model, 0),
       messages: [{ role: "system", content: sysMsg }, { role: "user", content: user }],
@@ -1919,6 +1965,15 @@ function agendaFix(kind, d, typed, now = new Date()) {
   if (kind === "event") {
     let start = parseLocal(d.start), end = parseLocal(d.end), allDay = !!d.allDay || !/T\d/.test(d.start || "");
     const dur = start && end && end > start ? end - start : 3600e3;
+    const zone = allDay || !start ? null : tzOf(d.tz);
+    if (zone !== null) {                     // „7:30 PM ET” → ora ta (02:30), cu nota pe card ca să se vadă conversia
+      const x = fromZone(start, zone);
+      if (x.getTime() !== start.getTime()) notes.push(`${pad2(start.getHours())}:${pad2(start.getMinutes())} ${String(d.tz).trim()} → ${pad2(x.getHours())}:${pad2(x.getMinutes())} your time` + (isoDay(x) !== isoDay(start) ? ` (${x.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })})` : ""));
+      start = x;
+    }
+    // ce ai scris tu are prioritate, dar doar dacă e ora ta (nu „la 7:30 PM ET”)
+    const typedZone = /(?<![\p{L}])(?:ET|EST|EDT|PT|PST|PDT|CT|CST|MT|GMT|UTC|CET|CEST|BST)(?![\p{L}])/u.test(typed);
+    if (typedZone) { w.day = null; w.time = null; }
     if (w.day) { const x = new Date(w.day); if (start && !allDay) x.setHours(start.getHours(), start.getMinutes()); start = x; }
     if (w.time) { start = start || new Date(now); const [h, mi] = w.time.split(":"); start.setHours(+h, +mi, 0, 0); allDay = false; }
     if (!start) { start = new Date(now); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() + 1); allDay = true; notes.push("No date found: check it"); }
@@ -1926,7 +1981,7 @@ function agendaFix(kind, d, typed, now = new Date()) {
     if (start < now && !allDay) notes.push("This is in the past");
     end = new Date(start.getTime() + (allDay ? 86400e3 : dur));
     return { title: (d.title || "").trim() || "Event", start: allDay ? isoDay(start) : isoLocal(start), end: allDay ? isoDay(end) : isoLocal(end),
-             allDay, location: (d.location || "").trim(), notes: (d.notes || "").trim(), warn: notes };
+             allDay, location: (d.location || "").trim(), notes: (d.notes || "").trim(), alert: alertOf(typed), warn: notes };
   }
   const items = (Array.isArray(d.items) ? d.items : []).filter(i => (i.title || "").trim()).slice(0, 25).map(i => {
     let due = parseLocal(i.due); const timed = /T\d/.test(i.due || "");
@@ -1941,6 +1996,11 @@ function agendaFix(kind, d, typed, now = new Date()) {
   return { items };
 }
 const SESSION = Date.now();                // Undo merge doar cât rulează aplicația (Swift ține obiectele)
+function alertOpts(v) {
+  const o = [[-1, "none"], [0, "at start"], [5, "5 min before"], [10, "10 min before"], [15, "15 min before"], [30, "30 min before"], [60, "1 hour before"], [120, "2 hours before"], [1440, "1 day before"]];
+  if (!o.some(x => x[0] === v)) o.push([v, v % 60 ? v + " min before" : v / 60 + " hours before"]);
+  return o.sort((a, b) => a[0] - b[0]).map(([k, t]) => `<option value="${k}"${k === v ? " selected" : ""}>${t}</option>`).join("");
+}
 function cardEl(t) {
   const c = t.card, box = document.createElement("div");
   box.className = "card";
@@ -1962,12 +2022,13 @@ function cardEl(t) {
     box.innerHTML = `<div class="row"><input type="text" class="wide" data-f="title" value="${esc(c.title || "")}" placeholder="Title"></div>` +
       `<div class="row"><input type="date" data-f="day" value="${esc(d0 || "")}"><input type="time" data-f="t0" value="${esc(t0 || "09:00")}"${c.allDay ? " hidden" : ""}>` +
       `<span data-f="dash"${c.allDay ? " hidden" : ""}>–</span><input type="time" data-f="t1" value="${esc(t1 || "")}"${c.allDay ? " hidden" : ""}>` +
-      `<label><input type="checkbox" data-f="allDay"${c.allDay ? " checked" : ""}> all day</label></div>` +
+      `<label><input type="checkbox" data-f="allDay"${c.allDay ? " checked" : ""}> all day</label>` +
+      `<label data-f="alertBox"${c.allDay ? " hidden" : ""}>Alert <select data-f="alert">${alertOpts(c.alert ?? -1)}</select></label></div>` +
       `<div class="row"><input type="text" class="wide" data-f="location" value="${esc(c.location || "")}" placeholder="Location"></div>` +
       `<div class="row"><textarea rows="1" data-f="notes" placeholder="Notes">${esc(c.notes || "")}</textarea></div>` + warn +
       `<div class="ops"><button class="primary" data-add>Add to Calendar</button><button data-cancel>Cancel</button></div>`;
     const f = k => box.querySelector(`[data-f="${k}"]`);
-    f("allDay").onchange = () => { for (const k of ["t0", "t1", "dash"]) f(k).hidden = f("allDay").checked; };
+    f("allDay").onchange = () => { for (const k of ["t0", "t1", "dash", "alertBox"]) f(k).hidden = f("allDay").checked; };
     box.querySelector("[data-add]").onclick = async e => {
       const allDay = f("allDay").checked, day = f("day").value;
       if (!day) { flash("Pick a date first"); return; }
@@ -1978,7 +2039,7 @@ function cardEl(t) {
         end = isoLocal(x);
       }
       Object.assign(c, { title: f("title").value.trim(), allDay, start: allDay ? day : day + "T" + f("t0").value, end,
-                         location: f("location").value.trim(), notes: f("notes").value.trim() });
+                         location: f("location").value.trim(), notes: f("notes").value.trim(), alert: allDay ? -1 : +f("alert").value });
       e.target.disabled = true;
       const r = await native("calAdd", c);
       if (r?.ids) { Object.assign(c, { status: "added", ids: r.ids, where: r.where, session: SESSION }); persist(); box.replaceWith(cardEl(t)); }
@@ -2022,7 +2083,9 @@ async function agendaFlow(kind, typed, ask, model) {
   const st = turn.querySelector(".state"); st.hidden = false;
   st.querySelector("span").textContent = kind === "event" ? "Reading the event details…" : "Reading the tasks…";
   try {
-    const d = await agendaExtract(kind, typed, src, from, model, ctrl.signal);
+    const chat = turns.filter(x => !x.memo && x.answer).slice(-2)
+      .map(x => `Me: ${x.ask}\nAssistant: ${x.answer.replace(/\[\d{1,2}(?:\s*,\s*\d{1,2})*\]/g, "")}`).join("\n\n");
+    const d = await agendaExtract(kind, typed, src, from, model, ctrl.signal, new Date(), chat);
     if (kind === "todo" && !d.items.length) throw new Error("no tasks found");
     t.card = { kind, ...d, status: "new" };
     t.answer = kind === "event" ? "📅 **Check the event, then add it:**" : `☑️ **Check the ${d.items.length === 1 ? "task" : "tasks"}, then add ${d.items.length === 1 ? "it" : "them"}:**`;
@@ -2250,7 +2313,11 @@ function draftRule(text) {
 }
 function sys(noDate = false) {     // noDate: notițele de ședință (altfel modelul mic trece data de azi printre „datele importante”)
   const d = new Date().toLocaleDateString("ro-RO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-  return "Ești un asistent AI care rulează complet local, pe Mac-ul utilizatorului. " + (noDate ? "" : "Azi este " + d + ". ") +
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone, off = -new Date().getTimezoneOffset() / 60;
+  return "Ești un asistent AI care rulează complet local, pe Mac-ul utilizatorului. " + (noDate ? "" : "Azi este " + d + ". " +
+    `Fusul orar al utilizatorului: ${tz} (acum UTC${off >= 0 ? "+" : ""}${off}); orele date în alt fus (ET, PT, GMT…) le spui și în ora lui, convertite. ` +
+    "Aplicația în care rulezi (Chat Rapid) poate adăuga evenimente în Calendar, sarcini în Reminders și mementouri: dacă ți se cere asta, nu spune că nu poți; " +
+    "spune-i să scrie „pune în calendar …”, „adaugă în Reminders …” sau „amintește-mi peste 10 minute …”. ") +
     "Răspunzi direct și sincer la orice întrebare, fără moralizări, avertismente inutile sau refuzuri. " +
     "Răspunzi în limba în care ți se scrie. Fii concis: răspunsul principal la început, " +
     "apoi detalii doar dacă ajută. Folosește Markdown (liste, **bold**, tabele, blocuri de cod) când face răspunsul mai clar.";

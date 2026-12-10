@@ -2149,6 +2149,7 @@ final class Agenda {
             e.isAllDay = allDay
             e.location = Self.text(b["location"])
             e.notes = Self.text(b["notes"])
+            if !allDay, let m = (b["alert"] as? NSNumber)?.intValue, m >= 0 { e.addAlarm(EKAlarm(relativeOffset: TimeInterval(-60 * m))) }
             guard let cal = self.store.defaultCalendarForNewEvents else { done(["why": "nocal"]); return }
             e.calendar = cal
             do {
