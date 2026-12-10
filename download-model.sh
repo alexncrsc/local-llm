@@ -2,10 +2,11 @@
 # Descarcă modelele de chat. Reia automat de unde a rămas dacă se întrerupe conexiunea.
 #   ./download-model.sh            modelul mare: Qwen3.8-27B abliterated i1-IQ3_M (~12.8 GB) + imagini (~0.6 GB)
 #   ./download-model.sh 9b         modelul mic, rapid: Qwen3.5-9B abliterated Q6_K (~7.4 GB) + imagini (~0.6 GB)
-#   ./download-model.sh inkling    Inkling-2-Mini abliterated i1-IQ3_M (MoE, ~12.9 GB) + imagini (~0.6 GB)
-#   ./download-model.sh ornith     Ornith-1.5-9B abliterated Q6_K (~7.4 GB) + imagini (~0.6 GB)
-#   ./download-model.sh embed      EmbeddingGemma-2 (~0.3 GB), pentru căutarea în istoric
-#   ./download-model.sh all        modelele folosite de aplicație
+#   ./download-model.sh embed      EmbeddingGemma-2 (~0.3 GB), pentru căutarea după sens în istoric
+#   ./download-model.sh all        modelele folosite de aplicație (9B, 27B, embed)
+# Testate în dec. 2026 și nefolosite (pe M4 Pro 24 GB, tools/eval-models.py); doar la cerere:
+#   ./download-model.sh inkling    Inkling-2-Mini abliterated i1-IQ3_M (MoE, ~12.9 GB): mai lent decât 27B la noi, crește swap-ul
+#   ./download-model.sh ornith     Ornith-1.5-9B abliterated Q6_K (~7.4 GB): mai bun la logică, mai slab la română decât 9B
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$ROOT/models"
@@ -40,13 +41,13 @@ if want 27b; then ok=1
   fetch "$M/Huihui-Qwen3.8-27B-abliterated-GGUF/resolve/main/Huihui-Qwen3.8-27B-abliterated.mmproj-Q8_0.gguf" \
         "$ROOT/models/Qwen3.8-27B-abliterated-mmproj-Q8_0.gguf" 629247424 || exit 1
 fi
-if want inkling; then ok=1
+if [[ "$WHAT" == inkling ]]; then ok=1
   fetch "$M/Huihui-Inkling-2-Mini-abliterated-i1-GGUF/resolve/main/Huihui-Inkling-2-Mini-abliterated.i1-IQ3_M.gguf" \
         "$ROOT/models/Inkling-2-Mini-abliterated-i1-IQ3_M.gguf" 12894497440 || exit 1
   fetch "$HF/huihui-ai/Huihui-Inkling-2-Mini-abliterated-GGUF/resolve/main/ggml-org/mmproj-Inkling-2-Mini-BF16.gguf" \
         "$ROOT/models/Inkling-2-Mini-mmproj-BF16.gguf" 641805984 || exit 1
 fi
-if want ornith; then ok=1
+if [[ "$WHAT" == ornith ]]; then ok=1
   fetch "$M/Huihui-Ornith-1.5-9B-abliterated-GGUF/resolve/main/Huihui-Ornith-1.5-9B-abliterated.Q6_K.gguf" \
         "$ROOT/models/Ornith-1.5-9B-abliterated-Q6_K.gguf" 7359260096 || exit 1
   fetch "$M/Huihui-Ornith-1.5-9B-abliterated-GGUF/resolve/main/Huihui-Ornith-1.5-9B-abliterated.mmproj-Q8_0.gguf" \

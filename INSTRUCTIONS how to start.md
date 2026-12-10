@@ -56,12 +56,23 @@ Instalare (o singură dată, pornește apoi singur la login):
   Zoom, Meet, Teams…), transcrise local. În timpul ședinței: „ce a zis despre buget?”. **■ Stop → notes**: transcrierea
   întreagă și notițele (decizii, sarcini, cifre, întrebări deschise) într-o conversație nouă, în limba ședinței.
   Prima dată: Privacy & Security › Microphone și › Screen & System Audio Recording › Chat Rapid. Sunetul nu se salvează nicăieri.
+- **Calendar și Reminders**: „pune în calendar întâlnirea cu Ion joi la 10”, „adaugă în Reminders să sun la bancă mâine
+  la 9” sau, cu un email atașat, „pune-l în calendar” → un card cu detaliile, pe care le poți schimba. Se salvează doar după
+  **Add**, apoi ai Undo. Sub notițele unei ședințe: **Add tasks to Reminders**. Prima dată macOS cere permisiunea
+  (la Calendar doar de adăugare).
+- **Citire cu voce (⌘⇧R)**: „Read aloud” sub răspuns îl citește offline, cu vocile macOS (Esc oprește). Dacă întrebi ținând
+  ⌥Space, răspunsul se citește singur; meniul ✨ › Read answers aloud: Off / After questions asked by voice / Always.
 - **Memorie (⌘M)**: „ține minte că …” în chat salvează un fapt despre tine; „uită …” îl scoate; panoul ⌘M le arată pe toate.
   Prima dată: meniul ✨ → „Preia textul selectat” și permiți Chat Rapid la Privacy › Accessibility.
 - **Răspunsul înapoi**: butonul „Înlocuiește în …” sau **⌘↵** pune răspunsul direct în aplicația de unde
   a venit textul. **⌘,** (sau ⚡) = acțiunile tale; bifa „↩ auto” le face să înlocuiască singure textul.
 - **Lucru în fundal**: poți ascunde fereastra; primești notificare când răspunsul e gata.
-- **Imagini**: ⌘V, trage în fereastră sau ⌘⇧S (captură de ecran); le citește modelul 27B.
+- **Imagini**: ⌘V, trage în fereastră sau ⌘⇧S (captură de ecran); le văd ambele modele.
+- **Model: Auto · Fast · Smart (⌘0/⌘1/⌘2)**: Auto alege singur 9B sau 27B la fiecare întrebare (27B pentru cod, matematică,
+  fact-check, ședințe, Research, texte lungi); sub răspuns vezi „auto · 27B” și, cu mouse-ul pe el, de ce.
+- **Istoric (⌘Y)**: caută și după sens („mâncare cu varză” găsește rețeta de sarmale), și pe perioade („buget săptămâna
+  trecută”). Sau întrebi direct: „ce am discutat ieri despre buget?” → răspuns din conversațiile salvate, cu surse.
+  Necesită o dată `./download-model.sh embed` (~0.3 GB).
 - **Tab+⌥+Space (sau ⌥⇧Space), de oriunde**: decupezi o zonă din ecran și apare direct în chat, atașată.
 - **Imagini în răspuns**: la „cum arată…”, „poze cu…”, „logo”, „hartă”, „cine e…” apar câteva imagini de pe internet deasupra răspunsului; click = mărește.
 - **Butoanele** sunt iconițe: ține mouse-ul pe una ca să vezi ce face. Toate scurtăturile: iconița ⌨ sau **⌘/**. Research = **⌘R**, Doar poze = **⌘P**.

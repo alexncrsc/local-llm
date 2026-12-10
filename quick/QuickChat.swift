@@ -11,6 +11,7 @@ import UserNotifications
 import ScreenCaptureKit
 import Vision
 import CoreAudio
+import EventKit
 
 final class Panel: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -36,6 +37,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
     var voice: Voice!
     var dictation: Dictation!
+    lazy var speaker: Speaker = { let s = Speaker(); s.app = self; return s }()   // răspunsurile citite cu voce
+    lazy var agenda = Agenda()                                                     // Calendar și Reminders
+    lazy var embedder = Embedder(root: root)                                       // căutare după sens în istoric
+    lazy var histVec: HistVec = { let h = HistVec(base: support, emb: embedder); h.app = self; return h }()
+    var speakItems: [NSMenuItem] = []
+    // citirea cu voce a răspunsurilor: 0 = oprită, 1 = după întrebările puse cu vocea (⌥Space ținut), 2 = mereu
+    var speakMode: Int {
+        get { UserDefaults.standard.object(forKey: "speakMode") as? Int ?? 1 }
+        set { UserDefaults.standard.set(newValue, forKey: "speakMode"); callJS("setSpeakMode", newValue) }
+    }
     var dictItem = NSMenuItem(), cleanItem = NSMenuItem(), meetItem = NSMenuItem()
     var meeting: Meeting?                  // înregistrarea unei ședințe (⌘⇧M în fereastră sau din meniu)
     var targetApp: NSRunningApplication?   // aplicația din față la ⌥Space: aici se pune răspunsul
@@ -71,6 +82,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var movingProgrammatically = false
     let root = Bundle.main.object(forInfoDictionaryKey: "LLMRoot") as? String
         ?? ProcessInfo.processInfo.environment["LLMROOT"] ?? ""
+
+    func applicationWillTerminate(_ note: Notification) { embedder.stop() }
 
     func applicationDidFinishLaunching(_ note: Notification) {
         voice = Voice(root: root)
@@ -210,6 +223,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         meetItem = add("Record a meeting (your mic + the call's sound)", #selector(toggleMeeting))
         dictItem = add("Dictate into any app  (hold right ⌥)", #selector(toggleDictate))
         cleanItem = add("…clean up the text with AI (uses the loaded model)", #selector(toggleCleanup))
+        let speakMenu = NSMenu()
+        for (k, t) in ["Off", "After questions asked by voice (hold ⌥Space)", "Always"].enumerated() {
+            let it = NSMenuItem(title: t, action: #selector(setSpeak(_:)), keyEquivalent: "")
+            it.target = self; it.tag = k; speakMenu.addItem(it); speakItems.append(it)
+        }
+        speakMenu.addItem(.separator())
+        let tip = NSMenuItem(title: "Better voices: System Settings › Accessibility › Spoken Content › System voice › Manage Voices…",
+                             action: #selector(openVoiceSettings), keyEquivalent: "")
+        tip.target = self; speakMenu.addItem(tip)
+        let speakRoot = NSMenuItem(title: "Read answers aloud", action: nil, keyEquivalent: "")
+        speakRoot.submenu = speakMenu; m.addItem(speakRoot)
         _ = add("Reset window position and size", #selector(resetPlacement))
         m.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Chat Rapid", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -259,6 +283,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     var loadedModel: String? { models.first { $0.value == "loaded" }?.key }
+
+    // pentru Auto: presiunea pe memorie (1 normal, 2 avertisment, 4 critic), memoria disponibilă, wired, swap
+    static func memInfo() -> [String: Any] {
+        func level(_ n: String) -> Int { var v: Int32 = 0; var sz = MemoryLayout<Int32>.size; return sysctlbyname(n, &v, &sz, nil, 0) == 0 ? Int(v) : 1 }
+        var st = vm_statistics64()
+        var cnt = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / MemoryLayout<integer_t>.size)
+        let kr = withUnsafeMutablePointer(to: &st) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(cnt)) { host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &cnt) } }
+        var sw = xsw_usage(); var ssz = MemoryLayout<xsw_usage>.size
+        let gb = 1_073_741_824.0, page = Double(vm_kernel_page_size)
+        let avail = kr == KERN_SUCCESS ? Double(UInt64(st.free_count) + UInt64(st.inactive_count) + UInt64(st.speculative_count)) * page / gb : 0
+        return ["pressure": level("kern.memorystatus_vm_pressure_level"), "availGB": avail,
+                "wiredGB": kr == KERN_SUCCESS ? Double(st.wire_count) * page / gb : 0,
+                "swapGB": sysctlbyname("vm.swapusage", &sw, &ssz, nil, 0) == 0 ? Double(sw.xsu_used) / gb : 0,
+                "totalGB": Double(ProcessInfo.processInfo.physicalMemory) / gb]
+    }
 
     func wiredGB() -> Double {
         // memorie „wired” = practic modelul de pe GPU
@@ -330,6 +369,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             dictItem.title = !voice.installed ? "Dictate into any app  (needs ./install-quick.sh --voice)"
                 : d.enabled && !trusted ? "Dictate into any app  (hold right ⌥; needs permission…)" : "Dictate into any app  (hold right ⌥)"
             cleanItem.state = d.cleanup ? .on : .off
+            for it in speakItems { it.state = it.tag == speakMode ? .on : .off }
             cleanItem.isEnabled = d.enabled
         }
     }
@@ -341,6 +381,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         paintMenu()
     }
     @objc func toggleCleanup() { dictation.cleanup.toggle(); paintMenu() }
+    @objc func setSpeak(_ it: NSMenuItem) { speakMode = it.tag; if it.tag == 0 { speaker.stop() }; paintMenu() }
+    @objc func openVoiceSettings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Accessibility-Settings.extension?SpokenContent")!)
+    }
 
     @objc func toggleAutoAsk() { autoAsk.toggle(); paintMenu() }
 
@@ -1122,6 +1166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
     // ședința: pornită din meniu, din fereastră (⌘⇧M) sau din chat („începe ședința”); textul curge în pagină
     func startMeeting(_ reply: (([String: Any]) -> Void)? = nil) {
+        speaker.stop()
         if meeting == nil {
             let m = Meeting(voice: voice)
             m.onSeg = { [weak self] s in self?.callJS("meetSeg", s) }
@@ -1425,10 +1470,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         case "histSave":
             History.save(id: body["id"] as? String ?? "", data: body["data"] as? String ?? "",
                          meta: body["meta"] as? [String: Any] ?? [:], in: support)
+            histVec.changed()
             replyHandler(true, nil)
         case "histDelete":
-            History.delete(body["id"] as? String ?? "", in: support); replyHandler(true, nil)
+            History.delete(body["id"] as? String ?? "", in: support); histVec.remove(body["id"] as? String ?? ""); replyHandler(true, nil)
+        case "memInfo":
+            replyHandler(Self.memInfo(), nil)
+        case "histSemantic":
+            histVec.search(body["q"] as? String ?? "", from: body["from"] as? Double, to: body["to"] as? Double,
+                           k: body["k"] as? Int ?? 30) { replyHandler($0, nil) }
+        case "calAdd":
+            agenda.calAdd(body) { replyHandler($0, nil) }
+        case "todoLists":
+            agenda.todoLists { replyHandler($0, nil) }
+        case "todoAdd":
+            agenda.todoAdd(body["items"] as? [[String: Any]] ?? [], list: body["list"] as? String ?? "") { replyHandler($0, nil) }
+        case "agendaUndo":
+            agenda.undo(body["ids"] as? [String] ?? []) { replyHandler($0, nil) }
+        case "agendaOpen":
+            NSWorkspace.shared.open(URL(fileURLWithPath: body["app"] as? String == "reminders" ? "/System/Applications/Reminders.app" : "/System/Applications/Calendar.app"))
+            replyHandler(true, nil)
+        case "speak":
+            speaker.speak(id: body["id"] as? String ?? "", text: body["text"] as? String ?? "", lang: body["lang"] as? String ?? "")
+            replyHandler(true, nil)
+        case "speakStop":
+            speaker.stop(); replyHandler(true, nil)
+        case "speakMode":
+            replyHandler(speakMode, nil)
         case "micStart":
+            speaker.stop()                     // microfonul nu trebuie să audă vocea care citește
             voice.start { replyHandler($0, nil) }
         case "micStop":
             voice.stop { replyHandler($0, nil) }
@@ -1784,6 +1854,397 @@ final class Voice: NSObject {
                 self.waitReady(deadline: deadline, done: done)
             }
         }
+    }
+}
+
+// MARK: căutare după sens în istoric: EmbeddingGemma-2 pe un llama-server separat (127.0.0.1:8083), pornit la nevoie și
+// oprit după 5 minute fără folosire (~0.4 GB; nu trece prin router, deci nu scoate modelul de chat din memorie).
+// Vectorii stau lângă istoric (history/vectors), nu pleacă de pe Mac.
+
+final class Embedder {
+    let root: String
+    let port = 8083
+    static let tag = "embeddinggemma-2-Q8_0/768"            // alt model → alt tag → se reindexează
+    private var proc: Process?
+    private var adopted = false                              // pornit de o instanță anterioară (închisă forțat): îl oprim tot noi
+    private var idle: DispatchWorkItem?
+    private let lock = NSLock()
+    init(root: String) { self.root = root }
+
+    var modelPath: String { root + "/models/embeddinggemma-2-Q8_0.gguf" }
+    private var args: [String] { ["-m", modelPath, "--embedding", "--pooling", "mean", "--host", "127.0.0.1", "--port", String(port),
+                                  "-ngl", "999", "-c", "8192", "-b", "2048", "-ub", "2048", "--parallel", "1"] }
+    var serverBin: String? {
+        let d = root + "/runtime"
+        let dirs = ((try? FileManager.default.contentsOfDirectory(atPath: d)) ?? []).filter { $0.hasPrefix("llama-b") }
+            .sorted { $0.compare($1, options: .numeric) == .orderedDescending }
+        return dirs.map { d + "/" + $0 + "/llama-server" }.first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+    var installed: Bool { FileManager.default.fileExists(atPath: modelPath) && serverBin != nil }
+    var running: Bool { lock.lock(); defer { lock.unlock() }; return proc?.isRunning == true }
+
+    private func sync(_ req: URLRequest) -> (Data, Int)? {
+        let sem = DispatchSemaphore(value: 0)
+        var out: (Data, Int)?
+        URLSession.shared.dataTask(with: req) { d, r, _ in
+            if let d = d, let h = r as? HTTPURLResponse { out = (d, h.statusCode) }
+            sem.signal()
+        }.resume()
+        sem.wait()
+        return out
+    }
+    private func health() -> Bool {
+        var req = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/health")!)
+        req.timeoutInterval = 1
+        return sync(req)?.1 == 200
+    }
+    // blocant (doar de pe coada de fundal): pornește serverul dacă nu răspunde și așteaptă să fie gata
+    func ready(timeout: TimeInterval = 60) -> Bool {
+        if health() {
+            lock.lock(); if proc?.isRunning != true { adopted = true }; lock.unlock()
+            touch(); return true
+        }
+        guard let bin = serverBin, FileManager.default.fileExists(atPath: modelPath) else { return false }
+        lock.lock()
+        if proc?.isRunning != true {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: bin)
+            p.arguments = args
+            let log = root + "/logs/embed.log"
+            FileManager.default.createFile(atPath: log, contents: nil)
+            if let h = FileHandle(forWritingAtPath: log) { p.standardOutput = h; p.standardError = h }
+            do { try p.run(); proc = p } catch { lock.unlock(); return false }
+        }
+        lock.unlock()
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if health() { touch(); return true }
+            if !running { return false }
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        return false
+    }
+    // vectori normalizați (cosinus = produs scalar); nil dacă serverul nu răspunde
+    func embed(_ texts: [String]) -> [[Float]]? {
+        var all: [[Float]] = []
+        for i in stride(from: 0, to: texts.count, by: 16) {
+            let part = Array(texts[i..<min(i + 16, texts.count)])
+            var req = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/v1/embeddings")!)
+            req.httpMethod = "POST"; req.timeoutInterval = 120
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try? JSONSerialization.data(withJSONObject: ["input": part, "model": "embed"])
+            guard let (d, code) = sync(req), code == 200,
+                  let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+                  let data = j["data"] as? [[String: Any]], data.count == part.count else { return nil }
+            for item in data.sorted(by: { ($0["index"] as? Int ?? 0) < ($1["index"] as? Int ?? 0) }) {
+                guard let e = item["embedding"] as? [Double], !e.isEmpty else { return nil }
+                var v = e.map { Float($0) }
+                let n = v.reduce(0) { $0 + $1 * $1 }.squareRoot()
+                if n > 0 { for k in v.indices { v[k] /= n } }
+                all.append(v)
+            }
+        }
+        touch()
+        return all
+    }
+    func touch() {
+        DispatchQueue.main.async {
+            self.idle?.cancel()
+            let w = DispatchWorkItem { [weak self] in self?.stop() }
+            self.idle = w
+            DispatchQueue.main.asyncAfter(deadline: .now() + 300, execute: w)
+        }
+    }
+    func stop() {
+        lock.lock(); defer { lock.unlock() }
+        if let p = proc, p.isRunning { p.terminate() }
+        proc = nil
+        if adopted {      // doar serverul nostru de embeddings (aceleași argumente), nu routerul de chat
+            adopted = false
+            let k = Process()
+            k.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
+            k.arguments = ["-f", NSRegularExpression.escapedPattern(for: args.joined(separator: " "))]
+            try? k.run()
+        }
+    }
+}
+
+// indexul: pentru fiecare conversație, bucăți (un tur sau o fereastră dintr-un răspuns lung) + vectorii lor
+final class HistVec {
+    let base: URL, emb: Embedder
+    weak var app: AppDelegate?
+    private let q = DispatchQueue(label: "chatrapid.histvec")       // indexarea și căutarea, pe rând
+    private struct Conv { var updated: Double; var turns: [Int]; var texts: [String]; var vecs: [Float] }
+    private var cache: [String: Conv] = [:]
+    private var loaded = false
+    private var pending = 0
+    init(base: URL, emb: Embedder) { self.base = base; self.emb = emb }
+    var dir: URL {
+        let d = History.dir(base).appendingPathComponent("vectors", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }
+
+    // turul k → bucăți de ≤1400 caractere (întrebarea + răspunsul; ferestre cu suprapunere pentru răspunsuri lungi)
+    static func chunks(_ conv: [String: Any]) -> [(turn: Int, text: String)] {
+        let turns = conv["turns"] as? [[String: Any]] ?? []
+        var out: [(Int, String)] = []
+        func clean(_ s: String) -> String {
+            s.replacingOccurrences(of: "\\[\\d+\\]", with: "", options: .regularExpression)
+             .replacingOccurrences(of: "[*#`>|]+", with: "", options: .regularExpression)
+             .replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
+             .replacingOccurrences(of: "\\n{2,}", with: "\n", options: .regularExpression)
+             .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        for (k, t) in turns.enumerated() {
+            if t["photos"] != nil { continue }
+            // răspunsurile despre istoric („ce am discutat…?”) nu intră în index: ar deveni surse pentru ele însele
+            if let src = t["src"] as? [[String: Any]], !src.isEmpty, src.allSatisfy({ $0["kind"] as? String == "hist" }) { continue }
+            let ask = clean(String((t["ask"] as? String ?? "").prefix(300)))
+            let ans = clean(t["answer"] as? String ?? "")
+            if ask.isEmpty && ans.isEmpty { continue }
+            if ask.count + ans.count <= 1400 { out.append((k, ask + "\n" + ans)); continue }
+            let a = Array(ans), head = String(ask.prefix(150)), step = 1200, w = 1400 - head.count
+            var i = 0
+            while i < a.count && out.count < 80 {
+                out.append((k, head + "\n" + String(a[i..<min(i + w, a.count)])))
+                i += step
+            }
+        }
+        return Array(out.prefix(80))
+    }
+
+    private func load() {
+        guard !loaded else { return }
+        loaded = true
+        let fm = FileManager.default
+        for f in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where f.hasSuffix(".json") {
+            let id = String(f.dropLast(5))
+            guard let d = try? Data(contentsOf: dir.appendingPathComponent(f)),
+                  let m = try? JSONSerialization.jsonObject(with: d) as? [String: Any], m["model"] as? String == Embedder.tag,
+                  let turns = m["turns"] as? [Int], let texts = m["texts"] as? [String], turns.count == texts.count,
+                  let raw = try? Data(contentsOf: dir.appendingPathComponent(id + ".f32")), raw.count == turns.count * 768 * 4 else { continue }
+            let vecs = raw.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+            cache[id] = Conv(updated: m["updated"] as? Double ?? 0, turns: turns, texts: texts, vecs: vecs)
+        }
+    }
+
+    // ce s-a schimbat de la ultima indexare (conversații noi/continuate, șterse); doar pe coada q
+    private func syncIndex(progress: @escaping (Int, Int) -> Void) -> Bool {
+        load()
+        let idx = History.list(in: base)
+        let ids = Set(idx.compactMap { $0["id"] as? String })
+        for id in cache.keys where !ids.contains(id) { drop(id) }
+        let todo = idx.filter { e in
+            guard let id = e["id"] as? String else { return false }
+            return cache[id]?.updated != (e["updated"] as? Double ?? 0)
+        }
+        if todo.isEmpty { return true }
+        guard emb.ready() else { return false }
+        for (n, e) in todo.enumerated() {
+            guard let id = e["id"] as? String, let s = History.load(id, in: base),
+                  let conv = try? JSONSerialization.jsonObject(with: Data(s.utf8)) as? [String: Any] else { continue }
+            let title = ((e["title"] as? String) ?? "none").replacingOccurrences(of: "|", with: " ")
+            let ch = Self.chunks(conv)
+            var vecs: [Float] = []
+            if !ch.isEmpty {
+                guard let v = emb.embed(ch.map { "title: \(title.prefix(100)) | text: \($0.text)" }), v.allSatisfy({ $0.count == 768 }) else { return false }
+                vecs = v.flatMap { $0 }
+            }
+            let c = Conv(updated: e["updated"] as? Double ?? 0, turns: ch.map { $0.turn }, texts: ch.map { $0.text }, vecs: vecs)
+            cache[id] = c
+            let meta: [String: Any] = ["model": Embedder.tag, "updated": c.updated, "turns": c.turns, "texts": c.texts]
+            if let d = try? JSONSerialization.data(withJSONObject: meta) {
+                try? vecs.withUnsafeBufferPointer { Data(buffer: $0) }.write(to: dir.appendingPathComponent(id + ".f32"), options: .atomic)
+                try? d.write(to: dir.appendingPathComponent(id + ".json"), options: .atomic)
+            }
+            if todo.count > 3 { progress(n + 1, todo.count) }
+        }
+        return true
+    }
+    private func drop(_ id: String) {
+        cache[id] = nil
+        for ext in [".json", ".f32"] { try? FileManager.default.removeItem(at: dir.appendingPathComponent(id + ext)) }
+    }
+    func remove(_ id: String) { guard History.safe(id) != nil else { return }; q.async { self.drop(id) } }
+
+    // după o salvare: dacă serverul e deja pornit, indexăm în fundal (peste 15 s, o dată); altfel la următoarea căutare
+    func changed() {
+        guard emb.running else { return }
+        pending += 1
+        let mine = pending
+        q.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self = self, mine == self.pending else { return }
+            _ = self.syncIndex { _, _ in }
+        }
+    }
+
+    // cele mai apropiate bucăți de întrebare; from/to (ms) filtrează după data conversației
+    func search(_ text: String, from: Double?, to: Double?, k: Int, done: @escaping ([String: Any]) -> Void) {
+        let reply = { (r: [String: Any]) in DispatchQueue.main.async { done(r) } }
+        guard emb.installed else { reply(["why": "missing"]); return }
+        q.async {
+            let ok = self.syncIndex { n, total in DispatchQueue.main.async { self.app?.callJS("histIndexing", n, total) } }
+            guard ok, let qv = self.emb.embed(["task: search result | query: " + text])?.first, qv.count == 768 else { reply(["why": "server"]); return }
+            let meta = Dictionary(History.list(in: self.base).compactMap { e in (e["id"] as? String).map { ($0, e) } }, uniquingKeysWith: { a, _ in a })
+            var hits: [(Float, String, Int)] = []
+            for (id, c) in self.cache {
+                let upd = meta[id]?["updated"] as? Double ?? c.updated
+                if let f = from, upd < f { continue }
+                if let t = to, upd > t { continue }
+                c.vecs.withUnsafeBufferPointer { v in
+                    for i in 0..<c.turns.count {
+                        var dot: Float = 0
+                        let o = i * 768
+                        for j in 0..<768 { dot += v[o + j] * qv[j] }
+                        hits.append((dot, id, i))
+                    }
+                }
+            }
+            hits.sort { $0.0 > $1.0 }
+            let out: [[String: Any]] = hits.prefix(k).map { h in
+                let c = self.cache[h.1]!, m = meta[h.1]
+                return ["id": h.1, "turn": c.turns[h.2], "text": c.texts[h.2], "score": Double(h.0),
+                        "title": m?["title"] as? String ?? "", "updated": m?["updated"] as? Double ?? c.updated]
+            }
+            reply(["hits": out, "chunks": hits.count])
+        }
+    }
+}
+
+// MARK: Calendar și Reminders (EventKit): se scrie doar după click pe „Add” în cardul de confirmare din chat.
+// Calendar: acces doar de scriere (aplicația adaugă evenimente, nu-ți citește calendarul). Reminders: macOS nu are acces doar
+// de scriere, deci e acces complet, dar citim doar numele listelor (ca să alegi unde pui sarcinile).
+
+final class Agenda {
+    let store = EKEventStore()
+    private var added: [String: EKCalendarItem] = [:]     // pentru Undo, cât rulează aplicația
+    static let fmt: (DateFormatter, DateFormatter) = {
+        let a = DateFormatter(), b = DateFormatter()
+        a.locale = Locale(identifier: "en_US_POSIX"); a.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        b.locale = Locale(identifier: "en_US_POSIX"); b.dateFormat = "yyyy-MM-dd"
+        return (a, b)
+    }()
+    // „2026-12-11T10:00” (ora locală) sau „2026-12-11” (toată ziua)
+    static func date(_ v: Any?) -> (Date, Bool)? {
+        guard let s = v as? String else { return nil }
+        if s.count >= 16, let d = fmt.0.date(from: String(s.prefix(16))) { return (d, true) }
+        if s.count >= 10, let d = fmt.1.date(from: String(s.prefix(10))) { return (d, false) }
+        return nil
+    }
+    private func keep(_ it: EKCalendarItem) -> String { let id = UUID().uuidString; added[id] = it; return id }
+    private static func text(_ v: Any?) -> String? {
+        let s = (v as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines); return s.isEmpty ? nil : s
+    }
+
+    func calAdd(_ b: [String: Any], done: @escaping ([String: Any]) -> Void) {
+        store.requestWriteOnlyAccessToEvents { ok, _ in DispatchQueue.main.async {
+            guard ok else { done(["why": "denied"]); return }
+            guard let (start, timed) = Self.date(b["start"]) else { done(["why": "date"]); return }
+            let allDay = b["allDay"] as? Bool ?? !timed
+            let e = EKEvent(eventStore: self.store)
+            e.title = Self.text(b["title"]) ?? "Event"
+            e.startDate = start
+            e.endDate = Self.date(b["end"]).map { $0.0 }.flatMap { $0 > start ? $0 : nil } ?? start.addingTimeInterval(allDay ? 86400 : 3600)
+            e.isAllDay = allDay
+            e.location = Self.text(b["location"])
+            e.notes = Self.text(b["notes"])
+            guard let cal = self.store.defaultCalendarForNewEvents else { done(["why": "nocal"]); return }
+            e.calendar = cal
+            do {
+                try self.store.save(e, span: .thisEvent, commit: true)
+                done(["ids": [self.keep(e)], "where": cal.title])
+            } catch { done(["why": error.localizedDescription]) }
+        } }
+    }
+
+    func todoLists(done: @escaping ([String: Any]) -> Void) {
+        store.requestFullAccessToReminders { ok, _ in DispatchQueue.main.async {
+            guard ok else { done(["why": "denied"]); return }
+            let def = self.store.defaultCalendarForNewReminders()?.calendarIdentifier ?? ""
+            done(["lists": self.store.calendars(for: .reminder).map { ["id": $0.calendarIdentifier, "title": $0.title] }, "default": def])
+        } }
+    }
+
+    func todoAdd(_ items: [[String: Any]], list: String, done: @escaping ([String: Any]) -> Void) {
+        store.requestFullAccessToReminders { ok, _ in DispatchQueue.main.async {
+            guard ok else { done(["why": "denied"]); return }
+            guard let cal = self.store.calendar(withIdentifier: list) ?? self.store.defaultCalendarForNewReminders() else { done(["why": "nolist"]); return }
+            var made: [EKReminder] = []
+            for i in items {
+                guard let title = Self.text(i["title"]) else { continue }
+                let r = EKReminder(eventStore: self.store)
+                r.title = title; r.calendar = cal; r.notes = Self.text(i["notes"])
+                if let (d, timed) = Self.date(i["due"]) {
+                    r.dueDateComponents = Calendar.current.dateComponents(timed ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day], from: d)
+                    if timed { r.addAlarm(EKAlarm(absoluteDate: d)) }
+                }
+                do { try self.store.save(r, commit: false); made.append(r) } catch { continue }
+            }
+            do { try self.store.commit() } catch { done(["why": error.localizedDescription]); return }
+            done(["ids": made.map { self.keep($0) }, "where": cal.title])
+        } }
+    }
+
+    func undo(_ ids: [String], done: @escaping ([String: Any]) -> Void) {
+        var failed = 0
+        for id in ids {
+            guard let it = added[id] else { failed += 1; continue }
+            do {
+                if let e = it as? EKEvent { try store.remove(e, span: .thisEvent, commit: false) }
+                else if let r = it as? EKReminder { try store.remove(r, commit: false) }
+                added[id] = nil
+            } catch { failed += 1 }
+        }
+        do { try store.commit() } catch { failed = ids.count }
+        done(failed == 0 ? ["ok": true] : ["why": "undo", "failed": failed])
+    }
+}
+
+// MARK: citire cu voce: vocile macOS (offline); răspunsul e citit propoziție cu propoziție, pe măsură ce se scrie
+
+final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
+    let synth = AVSpeechSynthesizer()
+    weak var app: AppDelegate?
+    private(set) var id = ""            // răspunsul citit acum (id din JS)
+    private var queued = 0              // propoziții încă necitite
+
+    override init() { super.init(); synth.delegate = self }
+
+    // cea mai bună voce instalată pentru limbă (Premium > Enhanced > implicită), fără vocile „novelty” și Personal Voice
+    static func voice(_ lang: String) -> AVSpeechSynthesisVoice? {
+        let l = lang.lowercased()
+        let want = l.isEmpty ? "en" : String(l.prefix(2))
+        let pref = want == "en" ? (Locale.current.region?.identifier == "GB" ? "en-gb" : "en-us") : ""
+        let all = AVSpeechSynthesisVoice.speechVoices().filter {
+            $0.language.lowercased().hasPrefix(want) && !$0.voiceTraits.contains(.isNoveltyVoice) && !$0.voiceTraits.contains(.isPersonalVoice)
+        }
+        func rank(_ v: AVSpeechSynthesisVoice) -> Int { v.quality.rawValue * 10 + (v.language.lowercased() == pref ? 1 : 0) }
+        return all.max { rank($0) < rank($1) } ?? AVSpeechSynthesisVoice(language: want == "ro" ? "ro-RO" : "en-US")
+    }
+
+    func speak(id: String, text: String, lang: String) {
+        if id != self.id { stop(); self.id = id }
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        let u = AVSpeechUtterance(string: t)
+        u.voice = Self.voice(lang)
+        queued += 1
+        synth.speak(u)
+        if queued == 1 { app?.callJS("speakState", id, true) }
+    }
+
+    func stop() {
+        guard queued > 0 || synth.isSpeaking else { return }
+        queued = 0
+        synth.stopSpeaking(at: .immediate)
+        app?.callJS("speakState", id, false)
+    }
+
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
+        guard queued > 0 else { return }
+        queued -= 1
+        if queued == 0 { app?.callJS("speakState", id, false) }
     }
 }
 
@@ -2217,6 +2678,7 @@ final class Dictation {
         guard rightDown, !inUse else { return }
         if NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid() { return }
         active = true; started = false
+        app.speaker.stop()                   // dictarea nu trebuie să audă vocea care citește
         app.paintIcon()
         hud.show("Listening… release ⌥ to type", mode: .recording)
         app.voice.start { [weak self] r in
@@ -2667,6 +3129,37 @@ if let i = argv.firstIndex(of: "--test-meeting-live"), i + 1 < argv.count {
         }
     }
     a.run()
+}
+
+// citirea cu voce, fără sunet: sintetizează în memorie (AVSpeechSynthesizer.write) și numără mostrele, pe limbă
+if let i = argv.firstIndex(of: "--test-speak"), i + 1 < argv.count {
+    let path = argv[i + 1]
+    let synth = AVSpeechSynthesizer()
+    var res: [String: Any] = ["voices": ["ro": AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("ro") }.map { "\($0.name) q\($0.quality.rawValue)" },
+                                         "en": AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") }.count]]
+    let cases = [("ro", "Bună ziua. Acesta este un test de citire cu voce, cu diacritice: mâine, ședință, țară."),
+                 ("en", "Hello. This is a short read-aloud test of the answer.")]
+    func run(_ k: Int) {
+        guard k < cases.count else { writeTestResult(res, path); exit(0) }
+        let (lang, text) = cases[k]
+        let v = Speaker.voice(lang)
+        let u = AVSpeechUtterance(string: text); u.voice = v
+        var frames = 0, rate = 0.0, ended = false
+        func finish() {
+            guard !ended else { return }; ended = true
+            res[lang] = ["voice": v?.name ?? "", "voiceLang": v?.language ?? "", "quality": v?.quality.rawValue ?? 0,
+                         "frames": frames, "seconds": rate > 0 ? (Double(frames) / rate * 10).rounded() / 10 : 0]
+            run(k + 1)
+        }
+        synth.write(u) { buf in
+            guard let pcm = buf as? AVAudioPCMBuffer else { return }
+            if pcm.frameLength == 0 { DispatchQueue.main.async { finish() } }
+            else { frames += Int(pcm.frameLength); rate = pcm.format.sampleRate }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { finish() }
+    }
+    run(0)
+    dispatchMain()
 }
 
 if let i = argv.firstIndex(of: "--test-dictate"), i + 2 < argv.count {

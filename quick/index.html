@@ -135,6 +135,24 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 .meta button:hover { color: var(--accent); }
 .meta button.primary { color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 2px 8px; }
 .meta .sep { flex: 1; }
+/* card de confirmare: Calendar / Reminders */
+.card { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--faint); font-size: 12.5px; display: grid; gap: 7px; }
+.card .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.card input[type=text], .card input[type=date], .card input[type=time], .card input[type=datetime-local], .card select, .card textarea {
+  border: 0; outline: 0; background: var(--chip); color: var(--fg); border-radius: 6px; padding: 4px 7px; font: 12.5px -apple-system, sans-serif; color-scheme: dark; }
+.card input.wide, .card textarea { flex: 1; min-width: 180px; }
+.card textarea { resize: vertical; min-height: 22px; }
+.card label { color: var(--muted); display: flex; align-items: center; gap: 4px; }
+.card .warn { color: var(--ok); font-size: 11.5px; }
+.card .ops { display: flex; gap: 8px; align-items: center; }
+.card button { border: 0; border-radius: 7px; padding: 4px 11px; font: 500 12px -apple-system, sans-serif; background: var(--chip); color: var(--fg); }
+.card button.primary { background: var(--accent); color: #111; }
+.card button:disabled { opacity: .5; }
+.card .done { color: var(--muted); display: flex; gap: 10px; align-items: center; }
+.card .done button { background: transparent; padding: 0; color: var(--muted); }
+.card .done button:hover { color: var(--fg); }
+.card input[type=checkbox] { accent-color: #e9e9ec; }
+.card .item { display: grid; grid-template-columns: 18px 1fr auto; gap: 6px; align-items: center; }
 .act .n { font-size: 10px; color: var(--muted); margin-right: 4px; }
 /* editorul de acțiuni */
 :is(#acts,#memp,#tasksp) { border-top: 1px solid var(--line); padding: 10px 14px 14px; }
@@ -222,6 +240,10 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 .hrow .x { visibility: hidden; }
 .hrow:hover .x, .hrow.sel .x { visibility: visible; }
 .empty { color: var(--muted); font-size: 12.5px; padding: 8px; }
+.hsec { font-size: 11px; color: var(--muted); padding: 10px 8px 4px; text-transform: uppercase; letter-spacing: .04em; }
+.hrow.mean .t small { display: block; color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+.src.hist b::before { content: "💬 "; }
+.turn.hit { background: var(--faint); border-radius: 10px; transition: background 1.5s; }
 </style>
 </head>
 <body>
@@ -236,8 +258,9 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
   <div class="ctx" id="ctx" hidden></div>
   <div class="controls">
     <div class="seg" id="model">
-      <button data-m="qwen-9b" title="Small model 9B: fast, ~9 GB (⌘1)">9B</button>
-      <button data-m="qwen-27b" title="Large model 27B: smarter, sees images, ~16 GB (⌘2)">27B</button>
+      <button data-m="auto" title="Auto: Fast for most questions, Smart for code, math, fact-checks, long texts, Research, longer thinking (⌘0)">Auto</button>
+      <button data-m="qwen-9b" title="Fast: the 9B model, ~32 tok/s, sees images, ~8 GB (⌘1)">Fast</button>
+      <button data-m="qwen-27b" title="Smart: the 27B model, more accurate, sees images, ~16 GB (⌘2)">Smart</button>
     </div>
     <button class="tog" id="web"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span class="bd" id="webb"></span></button>
     <button class="tog" id="deep" title="Research (⌘R): multi-step research, reads ~10 pages, report with sources (1–3 minutes)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8M8 8.5h5M8 11h5M8 13.5h3"/></svg></button>
@@ -261,7 +284,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
   <div id="memp" hidden></div>
   <div id="tasksp" hidden></div>
   <div id="out"></div>
-  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘1 / ⌘2</kbd><span>model 9B / 27B</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌘J</kbd><span>tasks & reminders (news, price watch…)</span><kbd>⌘⇧M</kbd><span>record a meeting → notes (decisions, tasks)</span><kbd>⌘⇧F</kbd><span>fact-check: typed / selected text or the last answer</span><kbd>⌘L</kbd><span>use the window you came from (page, email, chat, terminal…)</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>hold right ⌥</kbd><span>dictate into any app (types at the cursor)</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
+  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘0 / ⌘1 / ⌘2</kbd><span>model: Auto / Fast (9B) / Smart (27B)</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history (also by meaning: “cabbage food” finds the sarmale recipe)</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌘J</kbd><span>tasks & reminders (news, price watch…)</span><kbd>⌘⇧M</kbd><span>record a meeting → notes (decisions, tasks)</span><kbd>⌘⇧F</kbd><span>fact-check: typed / selected text or the last answer</span><kbd>⌘⇧R</kbd><span>read the last answer aloud (again: stop)</span><kbd>⌘L</kbd><span>use the window you came from (page, email, chat, terminal…)</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>hold right ⌥</kbd><span>dictate into any app (types at the cursor)</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
   <div id="tip" hidden></div>
 </div>
 
@@ -277,6 +300,7 @@ const state = Object.assign({ model: "qwen-9b", web: -1, think: false },
   JSON.parse(localStorage.getItem("qc") || "{}"));
 state.web = state.web === true ? 1 : +state.web || 0;   // versiunea veche ținea true/false
 if (!state.v3) { state.web = -1; state.v3 = true; }      // v3: internetul pornește pe Auto
+if (!state.v4) { state.auto = true; state.v4 = true; }   // v4: modelul se alege singur (Auto), ⌘1/⌘2 rămân manuale
 state.think = state.think === true ? 2 : +state.think || 0;   // înainte era pornit/oprit → acum nivel 0–3
 let turns = [], convId = null, busy = false, ctrl = null, pinned = false, statuses = {}, conv = 0;
 let target = "";                                          // aplicația din față la ⌥Space (acolo se pune răspunsul)
@@ -288,7 +312,7 @@ const sizeOf = c => typeof c === "string" ? c.length : c.reduce((n, p) => n + (p
 /* ---------- preferințe ---------- */
 function save() { localStorage.setItem("qc", JSON.stringify(state)); }
 function paint() {
-  document.querySelectorAll("#model button").forEach(b => b.classList.toggle("on", b.dataset.m === state.model));
+  document.querySelectorAll("#model button").forEach(b => b.classList.toggle("on", state.auto ? b.dataset.m === "auto" : b.dataset.m === state.model));
   const w = state.web, special = w === 3 || w === 4;
   $("web").classList.toggle("on", w === 1 || w === 2);
   $("web").classList.toggle("off", w === 0 || special);
@@ -307,8 +331,14 @@ function paint() {
   paintStatus();
 }
 document.querySelectorAll("#model button").forEach(b => b.onclick = () => {
-  if (state.model === b.dataset.m) return;
-  state.model = b.dataset.m; save(); paint(); warm(); q.focus();
+  if (b.dataset.m === "auto") {
+    if (state.auto) return;
+    state.auto = true; save(); paint(); q.focus();
+    flash(`Auto: ${LABEL[FAST]} usually, ${LABEL[SMART]} when needed`);
+    return;
+  }
+  if (!state.auto && state.model === b.dataset.m) return;
+  state.auto = false; state.model = b.dataset.m; save(); paint(); warm(); q.focus();
 });
 // apelat din meniul de sus când alegi un model acolo
 window.setModel = m => { state.model = m; save(); paint(); refresh(); };
@@ -351,15 +381,24 @@ function toggleKeys(on = !keysOpen) {
   fit(); q.focus();
 }
 $("keysb").onclick = () => toggleKeys();
-// Nivelurile de gândire: buget de tokeni de raționament per model (după viteza măsurată pe M4 Pro:
-// 9B ≈ 32 tok/s, 27B ≈ 23 tok/s). La buget atins, llama.cpp oprește gândirea și modelul scrie răspunsul.
-const THINK = {
-  1: { name: "Short", short: "short", tip: "quick check, for simple questions", budget: { "qwen-9b": 768, "qwen-27b": 512 } },
-  2: { name: "Medium", short: "medium", tip: "good for most questions", budget: { "qwen-9b": 2560, "qwen-27b": 1536 } },
-  3: { name: "Long", short: "long", tip: "hard problems: math, code, logic", budget: { "qwen-9b": 6144, "qwen-27b": 4096 } },
+// Modelele aplicației, într-un singur loc (testate pe M4 Pro 24 GB cu tools/eval-models.py, dec. 2026):
+// rol (fast/smart), etichetă, viteza de scris măsurată (tok/s), memoria ocupată, bugetele de gândire pe niveluri
+// (Scurtă/Medie/Lungă, în tokeni: la buget atins, llama.cpp oprește gândirea și modelul scrie răspunsul).
+// Dacă vede imagini aflăm din router (--mmproj în argumentele modelului).
+const MODELS = {
+  "qwen-9b":  { label: "9B",  role: "fast",  tps: 32, gb: 8,  budget: [0, 768, 2560, 6144] },
+  "qwen-27b": { label: "27B", role: "smart", tps: 23, gb: 16, budget: [0, 512, 1536, 4096] },
 };
-const TPS = { "qwen-9b": 32, "qwen-27b": 23 };
-const thinkEta = (lvl, m = state.model) => {
+const FAST = Object.keys(MODELS).find(m => MODELS[m].role === "fast"), SMART = Object.keys(MODELS).find(m => MODELS[m].role === "smart");
+const byModel = f => Object.fromEntries(Object.entries(MODELS).map(([id, m]) => [id, f(m)]));
+const THINK = {
+  1: { name: "Short", short: "short", tip: "quick check, for simple questions", budget: byModel(m => m.budget[1]) },
+  2: { name: "Medium", short: "medium", tip: "good for most questions", budget: byModel(m => m.budget[2]) },
+  3: { name: "Long", short: "long", tip: "hard problems: math, code, logic", budget: byModel(m => m.budget[3]) },
+};
+const TPS = byModel(m => m.tps);
+const thinkKwargs = (model, lvl) => ({ enable_thinking: lvl > 0 });
+const thinkEta = (lvl, m = state.auto ? (lvl >= 2 ? SMART : FAST) : state.model) => {
   const s = Math.round(THINK[lvl].budget[m] / TPS[m] / 5) * 5;
   return s < 60 ? `up to ~${s} s` : `up to ~${Math.round(s / 60 * 2) / 2} min`;
 };
@@ -397,7 +436,25 @@ $("attach").onclick = async () => {
 $("mic").onclick = () => rec ? micStop() : micStart();
 
 /* ---------- starea modelelor ---------- */
-const LABEL = { "qwen-9b": "9B", "qwen-27b": "27B" };
+const LABEL = byModel(m => m.label);
+// Auto: Fast (9B) pentru majoritatea întrebărilor; Smart (27B) când merită așteptarea. O conversație începută pe Smart
+// rămâne pe Smart; dacă Smart e deja în memorie, îl folosim (altfel s-ar descărca); cu memoria sub presiune, Fast.
+const RE_HARD = /```|(?<![\p{L}])(?:programming|compil\w*|stack\s?trace|excep[țt]ie|exception|script\w*|func[țt]i[ae]|function|regex|sql|python|javascript|typescript|swift|bash|bug|debug\w*|algoritm\w*|algorithm|demonstr\w*|prove|proof|ecua[țt]i\w*|equations?|integral\w*|derivat[ăa]|derivative|probabilit\w*|matematic\w*|math|calculeaz[ăa]|calculate|logic[ăa]?|puzzle|ghicitoare|riddle)(?![\p{L}])/iu;
+let memNow = null;                 // presiunea pe memorie la ultima întrebare (native memInfo)
+function pickModel({ question = "", ctxLen = 0, imgs = 0, think = 0, research = false, fact = false, notes = false } = {}) {
+  const prev = turns.filter(t => !t.memo && MODELS[t.model]).at(-1)?.model;
+  const needSee = imgs > 0 && !canSee(FAST);
+  let why = needSee ? "image" : notes ? "meeting notes" : fact ? "fact-check" : research ? "Research" : think >= 2 ? "thinking " + THINK[think].short
+    : ctxLen > 12000 ? "long text attached" : question.length > 600 ? "long question" : RE_HARD.test(question) ? "code / math / logic" : "";
+  if (!why && prev === SMART) why = "this chat is on " + LABEL[SMART];
+  if (!why && statuses[SMART] === "loaded" && statuses[FAST] !== "loaded") why = LABEL[SMART] + " is already loaded";
+  if (!why) return { model: FAST, why: "quick question" };
+  if (!needSee && statuses[SMART] !== "loaded" && (memNow?.pressure || 1) >= 2)
+    return { model: FAST, why: `memory is tight (would use ${LABEL[SMART]} for ${why})`, tight: true };
+  return { model: SMART, why };
+}
+let sees = { [SMART]: true };            // ce model vede imagini (din router); până la primul răspuns: doar cel mare
+const canSee = m => !!sees[m];
 let serverUp = null, ports = {}, flashMsg = null, flashT = null;
 async function refresh() {
   try {
@@ -405,11 +462,14 @@ async function refresh() {
     const j = await r.json();
     statuses = {};
     ports = {};
+    const s2 = {};
     for (const m of j.data) {
       statuses[m.id] = m.status?.value || "loaded";
       const a = m.status?.args || [], k = a.indexOf("--port");
       if (k >= 0) ports[m.id] = a[k + 1];
+      s2[m.id] = a.includes("--mmproj") || (!a.length && m.id === SMART);
     }
+    sees = s2;
     serverUp = true;
   } catch { serverUp = false; statuses = {}; }
   paintStatus();
@@ -657,7 +717,7 @@ async function addImage(url) {
   ctx.images.push(s);
   if (ctx.images.length > 4) ctx.images.shift();
   paintCtx(); q.focus();
-  if (state.model !== "qwen-27b") flash("Only 27B sees images: switching automatically on send");
+  if (!canSee(state.model) && statuses[state.model] !== undefined) flash(`${LABEL[state.model]} doesn't see images: switching to ${LABEL[SMART]} on send`);
 }
 const readFile = f => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(null); fr.readAsDataURL(f); });
 async function addFile(f) {
@@ -732,7 +792,7 @@ async function micStop(autoSend = false) {
   const r = await native("micStop");
   transcribing = false; paintMic();
   if (r?.error) flash(r.error);
-  else if (r?.text) { lastDictation = { text: r.text.trim(), lang: r.language || "" }; insertText(r.text); if (autoSend) send(); }
+  else if (r?.text) { lastDictation = { text: r.text.trim(), lang: r.language || "" }; insertText(r.text); if (autoSend) send(undefined, undefined, { voice: true }); }
   else if (autoSend) flash("Didn't hear anything");
 }
 function micCancel() { pttHold = false; if (rec) { rec = false; altHold = false; native("micCancel"); paintMic(); } }
@@ -772,19 +832,21 @@ document.addEventListener("keydown", e => {
     else if (memOpen) closeMem();
     else if (tasksOpen) closeTasks();
     else if (histOpen) closeHist();
+    else if (speaking()) { speakStop(); if (busy && ctrl) ctrl.abort(); }
     else if (busy && ctrl) ctrl.abort();
     else native("hide");
   }
   else if (histOpen && document.activeElement === $("hq") && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
     e.preventDefault(); histSel = Math.max(0, Math.min(shown.length - 1, histSel + (e.key === "ArrowDown" ? 1 : -1))); renderHist(true);
   }
-  else if (e.key === "Enter" && histOpen && document.activeElement === $("hq")) { e.preventDefault(); if (shown[histSel]) loadConv(shown[histSel].id); }
+  else if (e.key === "Enter" && histOpen && document.activeElement === $("hq")) { e.preventDefault(); if (shown[histSel]) loadConv(shown[histSel].id, shown[histSel].turn); }
   else if (e.key === "Enter" && e.metaKey) { e.preventDefault(); if (!busy) insertAnswer(turns[turns.length - 1]); }
   else if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code) && !actsOpen && !memOpen && !tasksOpen && !histOpen) { e.preventDefault(); if (!busy) runAction(+e.code.slice(5) - 1); }
   else if (e.metaKey && e.key === ",") { e.preventDefault(); $("actb").click(); }
   else if (e.metaKey && !e.shiftKey && k === "m") { e.preventDefault(); $("memb").click(); }
   else if (e.metaKey && e.shiftKey && k === "m") { e.preventDefault(); meet.on ? meetStop() : meetStart(); }
   else if (e.metaKey && e.shiftKey && k === "f") { e.preventDefault(); factCheck(); }
+  else if (e.metaKey && e.shiftKey && k === "r") { e.preventDefault(); if (speaking()) speakStop(); else sayTurn([...turns].reverse().find(t => !t.photos && !t.memo && t.answer)); }
   else if (e.metaKey && !e.shiftKey && k === "j") { e.preventDefault(); $("taskb").click(); }
   else if (e.metaKey && !e.shiftKey && k === "l") { e.preventDefault(); if (page && !busy) attachPage().then(() => q.focus()); else if (!page) flash("Nothing to read: open Chat Rapid with ⌥Space from the app or page you want"); }
   else if (e.key === "Enter" && !e.shiftKey && !e.isComposing && document.activeElement === q) { e.preventDefault(); send(); }
@@ -801,7 +863,7 @@ document.addEventListener("keydown", e => {
   else if (e.metaKey && (k === "/" || e.code === "Slash")) { e.preventDefault(); toggleKeys(); }
   else if (e.metaKey && k === "o") { e.preventDefault(); $("attach").click(); }
   else if (e.metaKey && k === "y") { e.preventDefault(); $("histb").click(); }
-  else if (e.metaKey && (e.key === "1" || e.key === "2")) { e.preventDefault(); document.querySelectorAll("#model button")[+e.key - 1].click(); }
+  else if (e.metaKey && (e.key === "0" || e.key === "1" || e.key === "2")) { e.preventDefault(); document.querySelectorAll("#model button")[+e.key].click(); }
 });
 document.addEventListener("keyup", e => {
   if (e.key !== "Alt") return;
@@ -824,6 +886,7 @@ function fit() {
 }
 window.addEventListener("resize", fit);
 function reset() {
+  if (speaking()) speakStop();
   if (ctrl) ctrl.abort();
   if (histOpen) closeHist();
   conv++; busy = false; ctrl = null; convId = null; turns = [];
@@ -837,7 +900,7 @@ async function openHist() {
   if (actsOpen) closeActs();
   if (memOpen) closeMem();
   if (tasksOpen) closeTasks();
-  histOpen = true; histSel = 0;
+  histOpen = true; histSel = 0; histMean = []; histMeanQ = ""; histNote = "";
   $("hist").hidden = false; out.hidden = true; $("hq").value = "";
   histItems = (await native("histList")) || [];
   renderHist(); $("hq").focus();
@@ -852,29 +915,62 @@ function ago(ms) {
   return new Date(ms).toLocaleDateString("en-US", { day: "numeric", month: "short" });
 }
 function renderHist(keepScroll) {
-  const f = $("hq").value.trim().toLowerCase();
-  shown = histItems.filter(h => !f || (h.title || "").toLowerCase().includes(f) || (h.text || "").toLowerCase().includes(f));
+  const raw = $("hq").value.trim(), r = histRange(raw), f = r.rest.toLowerCase();
+  const inRange = h => (r.from == null || (h.updated || 0) >= r.from) && (r.to == null || (h.updated || 0) < r.to);
+  const kw = histItems.filter(h => inRange(h) && (!f || (h.title || "").toLowerCase().includes(f) || (h.text || "").toLowerCase().includes(f)));
+  const seen = new Set(kw.map(h => h.id)), mean = histMeanQ === raw ? histMean.filter(m => !seen.has(m.id)) : [];
+  shown = [...kw, ...mean];
   histSel = Math.max(0, Math.min(histSel, shown.length - 1));
-  $("hlist").innerHTML = shown.length ? shown.map((h, k) =>
-    `<div class="hrow${k === histSel ? " sel" : ""}" data-id="${esc(h.id)}"><span class="t">${esc(h.title || "(untitled)")}</span>` +
-    `<span class="d">${LABEL[h.model] || ""} · ${h.n || 1} ${h.n === 1 ? "message" : "messages"} · ${ago(h.updated || 0)}</span>` +
-    `<button class="x" data-del title="Delete">×</button></div>`).join("")
-    : `<div class="empty">${histItems.length ? "Nothing found." : "No saved chats yet. They save automatically after each answer."}</div>`;
+  const row = (h, k) => `<div class="hrow${h.mean ? " mean" : ""}${k === histSel ? " sel" : ""}" data-id="${esc(h.id)}"${h.mean ? ` data-turn="${h.turn}"` : ""}>` +
+    `<span class="t">${esc(h.title || "(untitled)")}${h.mean ? `<small>${esc(h.snip.replace(/\s*\n\s*/g, " · ").slice(0, 220))}</small>` : ""}</span>` +
+    `<span class="d">${h.mean ? "" : `${LABEL[h.model] || ""} · ${h.n || 1} ${h.n === 1 ? "message" : "messages"} · `}${ago(h.updated || 0)}</span>` +
+    `<button class="x" data-del title="Delete">×</button></div>`;
+  const waiting = !!f && f.length >= 3 && histMeanQ !== raw;
+  $("hlist").innerHTML = (r.label ? `<div class="hsec">${esc(r.label)}</div>` : "") + kw.map(row).join("") +
+    (mean.length ? `<div class="hsec">By meaning</div>` + mean.map((h, k) => row(h, kw.length + k)).join("") : "") +
+    (!shown.length ? `<div class="empty">${!histItems.length ? "No saved chats yet. They save automatically after each answer."
+                       : waiting ? "Searching by meaning…" : "Nothing found."}</div>` : "") +
+    (histNote ? `<div class="empty">${esc(histNote)}</div>` : "");
   if (keepScroll) $("hlist").querySelector(".sel")?.scrollIntoView({ block: "nearest" });
   fit();
 }
-$("hq").addEventListener("input", () => { histSel = 0; renderHist(); });
+// căutare după sens: EmbeddingGemma pe Mac (serverul pornește la prima căutare); rezultatele vin sub cele pe cuvinte
+let histMean = [], histMeanQ = "", histNote = "", histTimer = null;
+const HIST_MIN = 0.6;            // EmbeddingGemma-2: potrivirile reale ies ~0.67–0.81, cele întâmplătoare ~0.55–0.65 (10 conversații de test RO/EN)
+function groupHits(hits, n) {
+  const best = new Map(), top = hits[0]?.score || 0;
+  for (const h of hits) if (!best.has(h.id)) best.set(h.id, h);          // vin sortate: prima bucată = cea mai apropiată
+  return [...best.values()].filter(h => h.score >= Math.max(HIST_MIN, top - 0.06)).slice(0, n)
+    .map(h => ({ id: h.id, title: h.title, updated: h.updated, turn: h.turn, snip: h.text, score: h.score, mean: true }));
+}
+async function histMeaning(raw) {
+  const r = histRange(raw);
+  if (r.rest.length < 3) { histMean = []; histMeanQ = raw; renderHist(); return; }
+  const res = await native("histSemantic", { q: r.rest, from: r.from, to: r.to, k: 60 }).catch(() => null);
+  if (!histOpen || $("hq").value.trim() !== raw) return;          // ai scris între timp
+  histNote = res?.why === "missing" ? "Search by meaning needs the small embedding model: ./download-model.sh embed"
+    : res && !res.hits ? "Search by meaning isn't available right now (see logs/embed.log)." : "";
+  histMean = res?.hits ? groupHits(res.hits, 8) : []; histMeanQ = raw;
+  renderHist(true);
+}
+window.histIndexing = (n, total) => { histNote = n < total ? `Preparing search by meaning: ${n} of ${total} chats…` : ""; if (histOpen) renderHist(true); };
+$("hq").addEventListener("input", () => {
+  histSel = 0; renderHist();
+  clearTimeout(histTimer);
+  const raw = $("hq").value.trim();
+  if (raw.length >= 3) histTimer = setTimeout(() => histMeaning(raw), 400);
+});
 $("hlist").addEventListener("click", async e => {
   const row = e.target.closest(".hrow"); if (!row) return;
   if (e.target.closest("[data-del]")) {
     await native("histDelete", { id: row.dataset.id });
-    histItems = histItems.filter(h => h.id !== row.dataset.id);
+    histItems = histItems.filter(h => h.id !== row.dataset.id); histMean = histMean.filter(h => h.id !== row.dataset.id);
     if (convId === row.dataset.id) convId = null;
     renderHist(); $("hq").focus(); return;
   }
-  loadConv(row.dataset.id);
+  loadConv(row.dataset.id, row.dataset.turn);
 });
-async function loadConv(id) {
+async function loadConv(id, turn) {
   const s = await native("histLoad", { id });
   if (!s) { flash("That chat no longer exists"); return; }
   const c = JSON.parse(s);
@@ -883,8 +979,39 @@ async function loadConv(id) {
   for (const t of turns) paintDone(makeTurn(t), t);
   if (turns.length) out.classList.add("has");
   fit();
-  requestAnimationFrame(() => { out.scrollTop = out.scrollHeight; });
+  const hit = turn != null && turn !== "" ? out.querySelectorAll(".turn")[+turn] : null;   // găsit „după sens”: chiar la turul acela
+  requestAnimationFrame(() => setTimeout(() => {
+    if (hit) { out.scrollTop = hit.offsetTop - 8; hit.classList.add("hit"); setTimeout(() => hit.classList.remove("hit"), 1800); }
+    else out.scrollTop = out.scrollHeight;
+  }, hit ? 200 : 0));
   q.focus();
+}
+// perioada din căutare / întrebare: „ieri”, „săptămâna trecută”, „în noiembrie”, „last week”… → [from, to) în ms + restul textului
+const MONTHS = ["ianuarie|january|jan", "februarie|february|feb", "martie|march", "aprilie|april|apr", "mai|may", "iunie|june|jun",
+                "iulie|july|jul", "august|aug", "septembrie|september|sept", "octombrie|october|oct", "noiembrie|november|nov", "decembrie|december|dec"];
+function histRange(text, now = new Date()) {
+  const D = 86400e3, today = new Date(now); today.setHours(0, 0, 0, 0);
+  const monday = k => new Date(+today - ((today.getDay() + 6) % 7) * D + k * 7 * D);
+  const B = "(?<![\\p{L}])", E = "(?![\\p{L}])";
+  const rules = [
+    [B + "(?:alaltăieri|alaltaieri|day before yesterday)" + E, () => [+today - 2 * D, +today - D]],
+    [B + "(?:ieri|yesterday)" + E, () => [+today - D, +today]],
+    [B + "(?:azi|astăzi|astazi|today)" + E, () => [+today, null]],
+    [B + "(?:s[ăa]pt[ăa]m[âa]na (?:asta|aceasta)|this week)" + E, () => [+monday(0), null]],
+    [B + "(?:s[ăa]pt[ăa]m[âa]na trecut[ăa]|last week)" + E, () => [+monday(-1), +monday(0)]],
+    [B + "(?:luna (?:asta|aceasta)|this month)" + E, () => [+new Date(now.getFullYear(), now.getMonth(), 1), null]],
+    [B + "(?:luna trecut[ăa]|last month)" + E, () => [+new Date(now.getFullYear(), now.getMonth() - 1, 1), +new Date(now.getFullYear(), now.getMonth(), 1)]],
+    [B + "(?:acum (\\d{1,2}) zile|(\\d{1,2}) days ago)" + E, m => { const n = +(m[1] || m[2]); return [+today - (n + 1) * D, +today - (n - 2) * D]; }],
+    [B + "(?:[îi]n|din|in|from|during)\\s+(?:luna\\s+)?(" + MONTHS.join("|") + ")" + E + "(?!\\s+(?:mult|multe|mul[țt]i|pu[țt]in|bine|departe|t[âa]rziu|devreme|nou|noi|vechi|des|rar|ales|degrab[ăa]|jos|sus|repede|ok)(?![\\p{L}]))", m => {
+      const k = MONTHS.findIndex(x => x.split("|").includes(m[1].toLowerCase())), y = now.getFullYear() - (k > now.getMonth() ? 1 : 0);
+      return [+new Date(y, k, 1), +new Date(y, k + 1, 1)];
+    }],
+  ];
+  for (const [re, f] of rules) {
+    const m = text.match(new RegExp(re, "iu"));
+    if (m) { const [from, to] = f(m); return { from, to, label: m[0].trim(), rest: text.replace(m[0], " ").replace(/\s+/g, " ").trim() }; }
+  }
+  return { from: null, to: null, label: "", rest: text };
 }
 function persist() {
   if (!turns.length) return;
@@ -1655,19 +1782,338 @@ function paintMeta(turn, t) {
   const k = turns.indexOf(t), last = k === turns.length - 1;
   const m = turn.querySelector(".meta");
   m.hidden = false;
-  m.innerHTML = `<span>${esc(t.meta || "")}</span><span class="sep"></span>` +
+  m.innerHTML = `<span${t.why ? ` title="Auto picked ${esc(LABEL[t.model] || t.model)}: ${esc(t.why)}"` : ""}>${esc(t.meta || "")}</span><span class="sep"></span>` +
     (k >= 0 && !t.photos && !t.memo ? `<button data-ins="${k}"${(t.sel && t.action) || t.draft ? ' class="primary"' : ""} title="⌘↵ for the last answer"${target ? "" : " hidden"}>${esc(insLabel(t))}</button>` : "") +
-    (t.photos ? "" : `<button data-c>Copy</button>`) +
-    (last && t.model === "qwen-9b" && !t.photos && !t.memo ? `<button data-redo title="Ask the large model the same question (same sources)">Redo with 27B</button>` : "");
+    (t.notes && last ? `<button data-todo title="Pick the action items to add to Apple Reminders">Add tasks to Reminders</button>` : "") +
+    (t.photos || t.card ? "" : `<button data-c>Copy</button>`) +
+    (t.photos || t.memo ? "" : `<button data-say="${t.sid || ""}"></button>`) +
+    (last && t.model !== SMART && MODELS[t.model] && !t.photos && !t.memo ? `<button data-redo title="Ask the large model the same question (same sources)">Redo with ${LABEL[SMART]}</button>` : "");
   if (t.photos) return;
-  m.querySelector("[data-c]").onclick = e => { copy(t.answer); e.target.textContent = "Copied ✓"; };
+  const cb = m.querySelector("[data-c]");
+  if (cb) cb.onclick = e => { copy(t.answer); e.target.textContent = "Copied ✓"; };
+  m.querySelector("[data-todo]")?.addEventListener("click", () => {
+    if (busy) return;
+    ctx.text = t.answer; ctx.from = "meeting notes"; ctx.kind = "meet";
+    native("busy", { on: true });
+    const ro = langOf(t.answer) === "Romanian";
+    agendaFlow("todo", ro ? "Adaugă în Reminders sarcinile din aceste notițe." : "Add the action items (tasks) from these meeting notes to my reminders.",
+               "☑️ Meeting tasks → Reminders", state.auto ? pickModel({}).model : state.model)
+      .finally(() => native("busy", { on: false }));
+  });
   m.querySelector("[data-ins]")?.addEventListener("click", () => insertAnswer(t));
   m.querySelector("[data-redo]")?.addEventListener("click", () => redo(t));
+  const say = m.querySelector("[data-say]");
+  if (say) { say._turn = t; say.onclick = () => sayTurn(t); paintSpeak(); }
 }
 function redo(t) {
   if (busy) return;
-  state.model = "qwen-27b"; save(); paint(); warm();
+  state.model = SMART; save(); paint(); warm();
   send(null, null, { redo: t });
+}
+
+/* ---------- întrebări despre conversațiile trecute ---------- */
+const RE_HIST = /(?<![\p{L}])(?:(?:ce|despre ce|c[âa]nd|cum)\s+(?:am|ai|ne-am|mi-ai|ți-am|ti-am)\s+(?:mai\s+)?(?:discutat|vorbit|zis|spus|stabilit|hot[ăa]r[âa]t|decis|povestit|recomandat|g[ăa]sit|întrebat|intrebat|scris)|(?:ți|ti)-am\s+(?:zis|spus|povestit|scris|ar[ăa]tat)|ce\s+s-a\s+(?:decis|stabilit|hot[ăa]r[âa]t|discutat|spus|vorbit)|(?:[îi]n|la|din)\s+(?:ședința|sedinta|ședință|întâlnirea|intalnirea|call-ul|conversația|conversatia|discuția|discutia)\s+(?:de|din|cu|despre|trecut[ăa])|what\s+did\s+(?:we|i|you)\s+(?:discuss|talk\s+about|say|decide|agree|recommend|find|ask)|did\s+i\s+(?:tell|mention|ask)|(?:in|from)\s+(?:the|our|that|last)\s+(?:meeting|call|chat|conversation)|search\s+my\s+(?:history|chats))(?![\p{L}])/iu;
+const RE_PAST = /(?<![\p{L}])(?:data\s+trecut[ăa]|alt[ăa]\s+dat[ăa]|mai\s+demult|zilele\s+trecute|[îi]nainte|odat[ăa]|[șs]edin[țt]a|last\s+time|the\s+other\s+day|earlier|before|meeting)(?![\p{L}])/iu;
+// bucățile cele mai apropiate (cel mult 3 din aceeași conversație), ca surse [n] care deschid conversația
+function histChunks(hits, n) {
+  const top = hits[0]?.score || 0, per = new Map(), out = [];
+  for (const h of hits) {
+    if (out.length >= n || h.score < Math.max(HIST_MIN, top - 0.08)) break;
+    if ((per.get(h.id) || 0) >= 3) continue;
+    per.set(h.id, (per.get(h.id) || 0) + 1);
+    out.push({ kind: "hist", title: h.title || "chat", url: `hist:${h.id}#${h.turn}`, content: h.text, date: h.updated });
+  }
+  return out;
+}
+
+/* ---------- Calendar și Reminders: „pune în calendar…”, „adaugă în Reminders…” ---------- */
+// modelul citește detaliile (din cerere + textul atașat: email, fereastră, ședință) → card de confirmare; nimic nu se
+// salvează până nu apeși „Add”. Datele relative („joi”, „mâine”, „next Tuesday”) le calculăm noi, nu modelul.
+const RE_CAL = /(?<![\p{L}])(?:(?:pune|pui|adaug[ăa]|adaugi|trece|treci|salveaz[ăa]|salvezi|noteaz[ăa]|notezi|bag[ăa])(?:-mi|-l|-o|-le)?(?![\p{L}])[^?\n]{0,60}(?:[îi]n|in)\s+calendar(?:ul)?|programeaz[ăa](?:-mi)?\s+(?:o|un)\s+(?:[îi]nt[âa]lnire|[șs]edin[țt][ăa]|meeting|call|apel|programare)|creeaz[ăa](?:-mi)?\s+(?:un\s+)?eveniment|(?:add|put|save)\b[^?\n]{0,60}\b(?:to|in|on|into)\s+(?:my\s+)?calendar|(?:create|schedule|book)\s+(?:an?\s+)?(?:calendar\s+)?(?:event|meeting|appointment|call))(?![\p{L}])/iu;
+const RE_TODO = /(?<![\p{L}])(?:(?:pune|pui|adaug[ăa]|adaugi|trece|treci|salveaz[ăa]|salvezi|noteaz[ăa]|notezi)(?:-mi|-l|-o|-le)?(?![\p{L}])[^?\n]{0,80}(?:[îi]n|in|pe)\s+(?:reminders|remindere|lista\s+(?:mea\s+)?de\s+(?:sarcini|to-?do|f[ăa]cut)|to-?do)|(?:add|put|save)\b[^?\n]{0,80}\b(?:to|in|on|into)\s+(?:my\s+)?(?:reminders|to-?do(?:\s+list)?|task\s+list|tasks))(?![\p{L}])/iu;
+const MONTH = { ian: 0, jan: 0, feb: 1, mar: 2, apr: 3, mai: 4, may: 4, iun: 5, jun: 5, iul: 6, jul: 6, aug: 7, sep: 8, oct: 9, noi: 10, nov: 10, dec: 11 };
+const RE_MONTH = "(ianuarie|februarie|martie|aprilie|mai(?!\\s+(?:mult|multe|mul[țt]i|pu[țt]in|bine|t[âa]rziu|devreme|des|ales|departe|repede))|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie|january|february|march|april|may|june|july|august|september|october|november|december|ian|feb|apr|aug|sep|sept|oct|nov|dec|jan|jun|jul)\\.?";
+const RE_MONTH_EN = "(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\\.?";   // „Dec 3”; nu „mai 2 ore”
+const pad2 = n => String(n).padStart(2, "0");
+const isoDay = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+// ziua și ora dintr-o frază scrisă de tine („joi la 10”, „mâine la 9:30”, „on Dec 3 at 7pm”, „pe 3 ianuarie”), față de `now`
+function resolveWhen(text, now = new Date()) {
+  const low = " " + text.toLowerCase() + " ";
+  let day = null, m;
+  const plus = n => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d; };
+  if (/(?<![\p{L}])(poim[âa]ine|day after tomorrow)(?![\p{L}])/u.test(low)) day = plus(2);
+  else if (/(?<![\p{L}])(m[âa]ine|tomorrow)(?![\p{L}])/u.test(low)) day = plus(1);
+  else if (/(?<![\p{L}])(azi|ast[ăa]zi|today|tonight|disear[ăa]|desear[ăa])(?![\p{L}])/u.test(low)) day = plus(0);
+  if (!day && (m = low.match(new RegExp("(?<![\\p{L}\\d])(\\d{1,2})\\s+(?:de\\s+)?" + RE_MONTH + "(?:\\s+(\\d{4}))?(?![\\p{L}])", "u")) ||
+                   low.match(new RegExp("(?<![\\p{L}])" + RE_MONTH_EN + "\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?(?![\\p{L}\\d])", "u")))) {
+    const num = /^\d/.test(m[1]) ? +m[1] : +m[2], mon = MONTH[(/^\d/.test(m[1]) ? m[2] : m[1]).slice(0, 3)], yr = m[3] ? +m[3] : 0;
+    if (mon !== undefined && num >= 1 && num <= 31) {
+      day = new Date(yr || now.getFullYear(), mon, num);
+      if (!yr && day < plus(0)) day.setFullYear(day.getFullYear() + 1);     // „pe 3 ianuarie” spus în decembrie = anul viitor
+    }
+  }
+  if (!day && (m = low.match(/(?<![\d.\/])(?<!(?:\bla|\bora|\bat|@)\s*)(\d{1,2})[.\/](\d{1,2})(?:[.\/](\d{2,4}))?(?![\d.\/])/)) && +m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31) {
+    day = new Date(m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : now.getFullYear(), +m[2] - 1, +m[1]);
+    if (!m[3] && day < plus(0)) day.setFullYear(day.getFullYear() + 1);
+  }
+  if (!day && (m = low.match(/(?<![\p{L}])(luni|marți|marti|miercuri|joi|vineri|sâmbătă|sambata|duminică|duminica|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?![\p{L}])/u))) {
+    const wd = DOW[m[1]];
+    if (/(?<![\p{L}])(s[ăa]pt[ăa]m[âa]na viitoare|next week)(?![\p{L}])/u.test(low)) {     // „joi săptămâna viitoare”: în săptămâna următoare (luni–duminică)
+      day = plus(((8 - now.getDay()) % 7 || 7) + (wd + 6) % 7);
+    } else { let n = (wd - now.getDay() + 7) % 7; day = plus(n || 7); }       // „joi”, spus joi = joia viitoare
+
+  }
+  let time = null;
+  if ((m = low.match(/(?<![\p{L}\d])(?:la(?:\s+ora)?|ora|at|@)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?(?!\s*(?:ore|oră|minute|lei|ron|euro|eur|%|\$|mil|de\s))/u) ||
+      low.match(/(?<![\p{L}\d:])(\d{1,2}):(\d{2})\s*(am|pm)?(?![\d])/u) || low.match(/(?<![\p{L}\d])(\d{1,2})\s*(am|pm)(?![\p{L}])/u))) {
+    let h = +m[1]; const mi = +(m[2] || 0), suf = (m[3] || "").replace(/\./g, "");
+    if (suf === "pm" && h < 12) h += 12; else if (suf === "am" && h === 12) h = 0;
+    else if (!suf && h < 12 && /(?<![\p{L}])(seara|seară|evening|tonight|disear[ăa]|după-amiaz|dupa-amiaz|afternoon)(?![\p{L}])/u.test(low)) h += 12;
+    else if (!suf && h >= 1 && h <= 6 && !/(?<![\p{L}])(diminea[țt]a|morning|noaptea)(?![\p{L}])/u.test(low)) h += 12;   // „la 3” = 15:00
+    if (h <= 23 && mi <= 59) time = pad2(h) + ":" + pad2(mi);
+  }
+  if (!time && /(?<![\p{L}])(noon|midday|pr[âa]nz|amiaz[ăa])(?![\p{L}])/u.test(low)) time = "12:00";
+  return { day, time };
+}
+// „cum adaug în calendar…?” e o întrebare, nu o cerere; „poți să pui în calendar…?” e o cerere
+const isQuestion = t => /\?\s*$/.test(t) && !/^\s*(?:te rog,?\s*)?(?:po[țt]i|ai putea|vrei s[ăa]|can you|could you|would you|will you|please)(?![\p{L}])/iu.test(t);
+const EVENT_SCHEMA = { type: "object", properties: { title: { type: "string" }, start: { type: "string" }, end: { type: "string" },
+  allDay: { type: "boolean" }, location: { type: "string" }, notes: { type: "string" } }, required: ["title", "start", "end", "allDay", "location", "notes"] };
+const TODO_SCHEMA = { type: "object", properties: { items: { type: "array", items: { type: "object", properties: {
+  title: { type: "string" }, due: { type: "string" }, notes: { type: "string" } }, required: ["title", "due", "notes"] } } }, required: ["items"] };
+const parseLocal = s => { const m = String(s || "").match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/); return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)) : null; };
+const isoLocal = d => isoDay(d) + "T" + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+// o dată fără an trecută de mult (modelul a pus anul curent): anul viitor
+function bumpYear(d, now) {
+  if (d && d < new Date(now.getTime() - 86400e3) && new Date(d).setFullYear(d.getFullYear() + 1) > now.getTime()) { const x = new Date(d); x.setFullYear(d.getFullYear() + 1); return x; }
+  return d;
+}
+async function agendaExtract(kind, typed, src, from, model, signal, now = new Date()) {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const today = `${now.toLocaleDateString("en-US", { weekday: "long" })}, ${isoDay(now)}, ${pad2(now.getHours())}:${pad2(now.getMinutes())}, time zone ${tz}`;
+  const sysMsg = `Today is ${today}. ` + (kind === "event"
+    ? "Extract the ONE calendar event the user wants to add, from their request and the attached text (the request wins when they differ). " +
+      "start/end: local time as YYYY-MM-DDTHH:MM; an event without a time: allDay true and start YYYY-MM-DD. A weekday without a date means its next " +
+      "occurrence; a date without a year means the next such date. No end and no duration: one hour. Title: short (2–6 words), in the language of the " +
+      "request, without the date or time. Location: as written, or empty. Notes: one short line with useful details (who, agenda, a link), or empty."
+    : "List the tasks the user wants in their to-do list (Apple Reminders), from their request and the attached text: one item per concrete task " +
+      "(for meeting notes: the action items). due: only from an explicit deadline — YYYY-MM-DDTHH:MM if a time of day is given, YYYY-MM-DD if only a " +
+      "day, empty if none; a weekday means its next occurrence. Title: a short imperative phrase in the language of the attached text (or of the " +
+      "request when nothing is attached); if someone other than me owns the task, start with their name and a colon (\"Tom: …\"), for my own tasks " +
+      "(me, eu, I) no name. Notes: empty or one short line.");
+  // [12:40] din notițele unei ședințe = minutul din înregistrare, nu o oră: îl scoatem, altfel devine termen
+  const clean = (src || "").replace(/\s*\[\d{1,3}:\d{2}(?::\d{2})?\]/g, "");
+  const user = (clean ? `Attached text${from ? " (" + from + ")" : ""}:\n"""\n${clean.slice(0, 12000)}\n"""\n\n` : "") + "Request: " + typed;
+  const r = await fetch(API + "/v1/chat/completions", { method: "POST", headers: { "Content-Type": "application/json" }, signal,
+    body: JSON.stringify({ model, temperature: 0.1, max_tokens: 900, chat_template_kwargs: thinkKwargs(model, 0),
+      messages: [{ role: "system", content: sysMsg }, { role: "user", content: user }],
+      response_format: { type: "json_schema", json_schema: { name: kind, schema: kind === "event" ? EVENT_SCHEMA : TODO_SCHEMA } } }) });
+  if (!r.ok) throw new Error((await r.text()).slice(0, 200) || "HTTP " + r.status);
+  const j = await r.json();
+  let d; try { d = JSON.parse(j.choices?.[0]?.message?.content || ""); } catch { throw new Error("the model didn't return the details"); }
+  return agendaFix(kind, d, typed, now);
+}
+// datele: ce ai scris tu are prioritate față de ce a calculat modelul; anul trecut → anul viitor
+function agendaFix(kind, d, typed, now = new Date()) {
+  const w = resolveWhen(typed, now), notes = [];
+  if (kind === "event") {
+    let start = parseLocal(d.start), end = parseLocal(d.end), allDay = !!d.allDay || !/T\d/.test(d.start || "");
+    const dur = start && end && end > start ? end - start : 3600e3;
+    if (w.day) { const x = new Date(w.day); if (start && !allDay) x.setHours(start.getHours(), start.getMinutes()); start = x; }
+    if (w.time) { start = start || new Date(now); const [h, mi] = w.time.split(":"); start.setHours(+h, +mi, 0, 0); allDay = false; }
+    if (!start) { start = new Date(now); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() + 1); allDay = true; notes.push("No date found: check it"); }
+    const b = bumpYear(start, now); if (b !== start) { start = b; notes.push("Year set to " + b.getFullYear()); }
+    if (start < now && !allDay) notes.push("This is in the past");
+    end = new Date(start.getTime() + (allDay ? 86400e3 : dur));
+    return { title: (d.title || "").trim() || "Event", start: allDay ? isoDay(start) : isoLocal(start), end: allDay ? isoDay(end) : isoLocal(end),
+             allDay, location: (d.location || "").trim(), notes: (d.notes || "").trim(), warn: notes };
+  }
+  const items = (Array.isArray(d.items) ? d.items : []).filter(i => (i.title || "").trim()).slice(0, 25).map(i => {
+    let due = parseLocal(i.due); const timed = /T\d/.test(i.due || "");
+    if (due) due = bumpYear(due, now);
+    return { title: i.title.trim(), due: due ? (timed ? isoLocal(due) : isoDay(due)) : "", notes: (i.notes || "").trim(), on: true };
+  });
+  // o singură sarcină cerută direct („adaugă în Reminders să sun la bancă mâine la 9”): ziua și ora din ce ai scris
+  if (items.length === 1 && (w.day || w.time)) {
+    const x = w.day ? new Date(w.day) : parseLocal(items[0].due) || new Date(now);
+    if (w.time) { const [h, mi] = w.time.split(":"); x.setHours(+h, +mi, 0, 0); items[0].due = isoLocal(x); } else items[0].due = isoDay(x);
+  }
+  return { items };
+}
+const SESSION = Date.now();                // Undo merge doar cât rulează aplicația (Swift ține obiectele)
+function cardEl(t) {
+  const c = t.card, box = document.createElement("div");
+  box.className = "card";
+  const app = c.kind === "event" ? "Calendar" : "Reminders";
+  if (c.status === "added" || c.status === "undone" || c.status === "cancelled") {
+    box.innerHTML = `<div class="done">${c.status === "added" ? `✓ Added to ${esc(app)}${c.where ? " · " + esc(c.where) : ""}` : c.status === "undone" ? "↶ Removed again" : "Not added"}` +
+      (c.status === "added" ? `<button data-open>Open ${app}</button>` + (c.session === SESSION && c.ids?.length ? `<button data-undo>Undo</button>` : "") : "") + `</div>`;
+    box.querySelector("[data-open]")?.addEventListener("click", () => native("agendaOpen", { app: c.kind === "event" ? "calendar" : "reminders" }));
+    box.querySelector("[data-undo]")?.addEventListener("click", async () => {
+      const r = await native("agendaUndo", { ids: c.ids });
+      if (r?.ok) { c.status = "undone"; persist(); box.replaceWith(cardEl(t)); }
+      else flash(`Couldn't undo: remove it in ${app}`);
+    });
+    return box;
+  }
+  const warn = (c.warn || []).length ? `<div class="warn">⚠︎ ${esc(c.warn.join(" · "))}</div>` : "";
+  if (c.kind === "event") {
+    const [d0, t0] = (c.start || "").split("T"), [, t1] = (c.end || "").split("T");
+    box.innerHTML = `<div class="row"><input type="text" class="wide" data-f="title" value="${esc(c.title || "")}" placeholder="Title"></div>` +
+      `<div class="row"><input type="date" data-f="day" value="${esc(d0 || "")}"><input type="time" data-f="t0" value="${esc(t0 || "09:00")}"${c.allDay ? " hidden" : ""}>` +
+      `<span data-f="dash"${c.allDay ? " hidden" : ""}>–</span><input type="time" data-f="t1" value="${esc(t1 || "")}"${c.allDay ? " hidden" : ""}>` +
+      `<label><input type="checkbox" data-f="allDay"${c.allDay ? " checked" : ""}> all day</label></div>` +
+      `<div class="row"><input type="text" class="wide" data-f="location" value="${esc(c.location || "")}" placeholder="Location"></div>` +
+      `<div class="row"><textarea rows="1" data-f="notes" placeholder="Notes">${esc(c.notes || "")}</textarea></div>` + warn +
+      `<div class="ops"><button class="primary" data-add>Add to Calendar</button><button data-cancel>Cancel</button></div>`;
+    const f = k => box.querySelector(`[data-f="${k}"]`);
+    f("allDay").onchange = () => { for (const k of ["t0", "t1", "dash"]) f(k).hidden = f("allDay").checked; };
+    box.querySelector("[data-add]").onclick = async e => {
+      const allDay = f("allDay").checked, day = f("day").value;
+      if (!day) { flash("Pick a date first"); return; }
+      let end = allDay ? day : day + "T" + (f("t1").value || f("t0").value);
+      if (!allDay && f("t1").value && f("t1").value <= f("t0").value) {    // 22:00–01:00 = peste noapte; altfel, o oră
+        const x = parseLocal(day + "T" + (f("t0").value >= "18:00" && f("t1").value <= "06:00" ? f("t1").value : f("t0").value));
+        if (f("t0").value >= "18:00" && f("t1").value <= "06:00") x.setDate(x.getDate() + 1); else x.setHours(x.getHours() + 1);
+        end = isoLocal(x);
+      }
+      Object.assign(c, { title: f("title").value.trim(), allDay, start: allDay ? day : day + "T" + f("t0").value, end,
+                         location: f("location").value.trim(), notes: f("notes").value.trim() });
+      e.target.disabled = true;
+      const r = await native("calAdd", c);
+      if (r?.ids) { Object.assign(c, { status: "added", ids: r.ids, where: r.where, session: SESSION }); persist(); box.replaceWith(cardEl(t)); }
+      else { e.target.disabled = false; flash(r?.why === "denied" ? "Allow Chat Rapid in System Settings › Privacy & Security › Calendars" : `Couldn't add it${r?.why ? ": " + r.why : ""}`); }
+    };
+  } else {
+    box.innerHTML = `<div class="row"><label>List <select data-f="list"><option value="">Default list</option></select></label></div>` +
+      c.items.map((i, k) => `<div class="item"><input type="checkbox" data-k="${k}"${i.on !== false ? " checked" : ""}>` +
+        `<input type="text" class="wide" data-t="${k}" value="${esc(i.title)}"><input type="${/T\d/.test(i.due) || !i.due ? "datetime-local" : "date"}" data-d="${k}" value="${esc(i.due || "")}"></div>`).join("") + warn +
+      `<div class="ops"><button class="primary" data-add>Add ${c.items.length === 1 ? "to Reminders" : c.items.length + " to Reminders"}</button><button data-cancel>Cancel</button></div>`;
+    const sel = box.querySelector('[data-f="list"]');
+    native("todoLists").then(r => {
+      if (!r?.lists) return;
+      sel.innerHTML = r.lists.map(l => `<option value="${esc(l.id)}"${l.id === (c.list || r.default) ? " selected" : ""}>${esc(l.title)}</option>`).join("");
+    });
+    const count = () => { const n = box.querySelectorAll("input[data-k]:checked").length; const b = box.querySelector("[data-add]"); b.textContent = `Add ${n === 1 ? "to Reminders" : n + " to Reminders"}`; b.disabled = !n; };
+    box.querySelectorAll("input[data-k]").forEach(x => x.onchange = count);
+    box.querySelector("[data-add]").onclick = async e => {
+      c.items.forEach((i, k) => { i.on = box.querySelector(`[data-k="${k}"]`).checked; i.title = box.querySelector(`[data-t="${k}"]`).value.trim(); i.due = box.querySelector(`[data-d="${k}"]`).value; });
+      c.list = sel.value;
+      e.target.disabled = true;
+      const r = await native("todoAdd", { items: c.items.filter(i => i.on && i.title), list: c.list });
+      if (r?.ids) { Object.assign(c, { status: "added", ids: r.ids, where: r.where, session: SESSION }); persist(); box.replaceWith(cardEl(t)); }
+      else { e.target.disabled = false; flash(r?.why === "denied" ? "Allow Chat Rapid in System Settings › Privacy & Security › Reminders" : `Couldn't add them${r?.why ? ": " + r.why : ""}`); }
+    };
+  }
+  box.querySelector("[data-cancel]").onclick = () => { c.status = "cancelled"; persist(); box.replaceWith(cardEl(t)); };
+  return box;
+}
+// cererea → turul cu cardul (fără streaming): modelul citește doar detaliile, apoi tu confirmi
+async function agendaFlow(kind, typed, ask, model) {
+  const src = ctx.text, from = ctx.from;
+  ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.kind = ""; ctx.priv = false; ctx.images = []; paintCtx();
+  q.value = ""; grow();
+  busy = true; ctrl = new AbortController();
+  const myConv = conv, t0 = performance.now();
+  out.classList.add("has");
+  const t = { ask, title: ask, ctxLabel: src ? `${from ? from + " · " : ""}${src.length.toLocaleString("en-US")} chars` : "", content: typed, model,
+              src: [], imgs: [], action: false, sel: false, memo: true, answer: "" };
+  const turn = makeTurn(t); pinTurn(turn);
+  const st = turn.querySelector(".state"); st.hidden = false;
+  st.querySelector("span").textContent = kind === "event" ? "Reading the event details…" : "Reading the tasks…";
+  try {
+    const d = await agendaExtract(kind, typed, src, from, model, ctrl.signal);
+    if (kind === "todo" && !d.items.length) throw new Error("no tasks found");
+    t.card = { kind, ...d, status: "new" };
+    t.answer = kind === "event" ? "📅 **Check the event, then add it:**" : `☑️ **Check the ${d.items.length === 1 ? "task" : "tasks"}, then add ${d.items.length === 1 ? "it" : "them"}:**`;
+  } catch (e) {
+    t.answer = e.name === "AbortError" ? "_(stopped)_" : `Couldn't read the details: ${e.message || e}`;
+  }
+  busy = false; ctrl = null;
+  if (myConv !== conv) return;
+  st.hidden = true;
+  t.meta = `${LABEL[model] || model} · ${kind === "event" ? "calendar" : "reminders"} · ${((performance.now() - t0) / 1000).toFixed(1)} s · nothing is saved until you click Add`;
+  turns.push(t); persist();
+  paintDone(turn, t); fit();
+}
+
+/* ---------- citire cu voce (vocile macOS, offline) ---------- */
+// 0 = oprită, 1 = după întrebările puse cu vocea (⌥Space ținut), 2 = mereu; se alege din meniul ✨ › Read answers aloud
+let speakMode = 1;
+native("speakMode").then(m => { if (typeof m === "number") speakMode = m; });
+window.setSpeakMode = m => { speakMode = +m; };
+var speech = { id: "", pos: 0, lang: "", on: false, streaming: false, inTable: false };   // var: reset() o poate verifica și la pornire
+const LANG_CODE = { Romanian: "ro", English: "en", French: "fr", German: "de", Spanish: "es", Italian: "it",
+                    Portuguese: "pt", Russian: "ru", Hungarian: "hu", Dutch: "nl", Polish: "pl" };
+function speechLang(answer, question = "") {
+  if (/[ăâîșțşţ]/i.test(answer)) return "ro";
+  const ro = (answer.match(RO_W) || []).length, en = (answer.match(EN_W) || []).length;
+  if (en >= 2 && en > ro * 1.5) return "en";
+  if (ro >= 2 && ro > en * 1.5) return "ro";
+  return LANG_CODE[langOf(question)] || (lastDictation?.lang || "").slice(0, 2) || (navigator.language || "en").slice(0, 2);
+}
+// markdown → text de citit: fără cod, tabele, linkuri, citări [n], emoji; titlurile și punctele din liste devin propoziții
+function speakable(md, lang) {
+  const ro = lang === "ro", out = [];
+  md = md.replace(/^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*\1[^\n]*$/gm, () => ro ? "Codul e pe ecran." : "The code is on screen.");
+  for (let l of md.split("\n")) {
+    if (/^\s*\|/.test(l)) { if (!speech.inTable) out.push(ro ? "Tabelul e pe ecran." : "The table is on screen."); speech.inTable = true; continue; }
+    if (l.trim()) speech.inTable = false;
+    if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(l)) continue;
+    l = l.replace(/^\s{0,3}#{1,6}\s+/, "").replace(/^\s{0,3}>\s?/, "").replace(/^\s*([-*+•]|\d{1,3}[.)])\s+/, "")
+      .replace(/!\[[^\]\n]*\]\([^)\s]*\)/g, "").replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1")
+      .replace(/https?:\/\/\S+/g, ro ? "linkul" : "the link").replace(/\[\d{1,2}(?:\s*,\s*\d{1,2})*\]/g, "")
+      .replace(/[*_~`#]+/g, "").replace(/\p{Extended_Pictographic}️?/gu, "").replace(/\s+/g, " ").replace(/\s+([.,;:!?…])/g, "$1").trim();
+    if (l) out.push(/[.!?…:;,]$/.test(l) ? l : l + ".");
+  }
+  return out.join("\n");
+}
+const lastStop = s => { let k = -1; for (const m of s.matchAll(/[.!?…](?=\s)/g)) k = m.index + 1; return k; };
+// trimite la citit ce s-a adăugat de la ultima oară: rânduri întregi și propoziții terminate (cât se scrie), tot restul la final;
+// un bloc de cod sau un rând de tabel neterminat așteaptă să se termine
+function speakFeed(id, raw, final) {
+  if (!id || id !== speech.id) return;
+  const seg = raw.slice(speech.pos);
+  let cut = seg.length;
+  if (!final) {
+    const ls = seg.lastIndexOf("\n") + 1, tail = seg.slice(ls);
+    cut = /^\s*(\||`{3}|~{3})/.test(tail) ? ls : Math.max(ls, lastStop(seg));
+    if (cut < 20 && ls === 0) return;
+  }
+  const fences = [...seg.slice(0, cut).matchAll(/^[ \t]*(`{3,}|~{3,})/gm)];
+  if (fences.length % 2) cut = fences[fences.length - 1].index;   // cod început, neterminat: îl citim (anunțăm) când se termină
+  if (cut <= 0) return;
+  const text = speakable(seg.slice(0, cut), speech.lang);
+  speech.pos += final && fences.length % 2 ? seg.length : cut;
+  if (text.trim()) (window.__speakSink ? window.__speakSink.push({ id, text, lang: speech.lang }) : native("speak", { id, text, lang: speech.lang }));   // __speakSink: teste, fără sunet
+}
+function speakStart(lang) {
+  if (speech.id) native("speakStop");
+  Object.assign(speech, { id: "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), pos: 0, lang, on: false, streaming: false, inTable: false });
+  return speech.id;
+}
+function speakStop() {
+  if (speech.id) native("speakStop");
+  Object.assign(speech, { id: "", on: false, streaming: false });
+  paintSpeak();
+}
+function speaking() { return !!speech?.id && (speech.on || speech.streaming); }
+window.speakState = (id, on) => { if (id === speech.id) { speech.on = !!on; paintSpeak(); } };
+function paintSpeak() {
+  out.querySelectorAll("[data-say]").forEach(b => {
+    const on = !!b.dataset.say && b.dataset.say === speech.id && speaking();
+    b.textContent = on ? "■ Stop reading" : "Read aloud";
+    b.title = on ? "Stop the voice · Esc" : "Read this answer aloud · ⌘⇧R for the last one";
+  });
+}
+// 🔊 sub răspuns (sau ⌘⇧R): citește tot răspunsul; încă o dată = oprește
+function sayTurn(t) {
+  if (!t || t.photos || t.memo) return;
+  if (t.sid && t.sid === speech.id && speaking()) { speakStop(); return; }
+  t.sid = speakStart(speechLang(t.answer, t.ask));
+  speakFeed(t.sid, t.answer, true);
+  out.querySelectorAll(".meta [data-say]").forEach(b => { if (b._turn === t) b.dataset.say = t.sid; });
+  paintSpeak();
 }
 
 /* ---------- markdown (fără dependențe, totul escapat) ---------- */
@@ -1756,6 +2202,14 @@ function md(text, src) {
   }
   return o.join("");
 }
+document.addEventListener("click", e => {
+  const a = e.target.closest('a[href^="hist:"]');
+  if (!a) return;
+  e.preventDefault(); e.stopPropagation();
+  if (busy) { flash("Wait for the answer to finish"); return; }
+  const [id, turn] = a.getAttribute("href").slice(5).split("#");
+  loadConv(id, turn);
+}, true);
 out.addEventListener("click", e => {
   const b = e.target.closest("[data-copy]");
   if (b) {
@@ -1802,12 +2256,19 @@ function sys(noDate = false) {     // noDate: notițele de ședință (altfel mo
     "apoi detalii doar dacă ajută. Folosește Markdown (liste, **bold**, tabele, blocuri de cod) când face răspunsul mai clar.";
 }
 function withSources(text, src, report = false) {
-  const hasDoc = src.some(r => r.kind === "doc"), hasWeb = src.some(r => r.kind !== "doc");
+  const hasDoc = src.some(r => r.kind === "doc"), hasWeb = src.some(r => r.kind !== "doc" && r.kind !== "hist");
   const lines = src.map((r, k) => {
-    const body = r.notes || r.full || r.content || "", lim = r.notes ? 1500 : r.link ? 24000 : r.full ? 6000 : r.kind === "doc" ? 1600 : 500;
-    const head = r.kind === "doc" ? `Din documentul meu „${r.title}”` : `${r.title}\n${r.url}${r.full ? "\n(textul paginii)" : ""}`;
+    const body = r.notes || r.full || r.content || "", lim = r.notes ? 1500 : r.link ? 24000 : r.full ? 6000 : r.kind === "doc" || r.kind === "hist" ? 1600 : 500;
+    const head = r.kind === "doc" ? `Din documentul meu „${r.title}”`
+      : r.kind === "hist" ? `Din conversația noastră „${r.title}” (${new Date(r.date || 0).toLocaleDateString("ro-RO", { weekday: "long", day: "numeric", month: "long", year: "numeric" })})`
+      : `${r.title}\n${r.url}${r.full ? "\n(textul paginii)" : ""}`;
     return `[${k + 1}] ${head}\n${body.slice(0, lim)}`;
   }).join("\n\n");
+  if (src.length && src.every(r => r.kind === "hist"))
+    return `Fragmente din conversațiile mele anterioare cu tine (istoricul Chat Rapid de pe Mac; „Me”/întrebarea e ce am scris eu, ` +
+      `restul e ce ai răspuns tu sau notițele/transcrierea unei ședințe):\n\n${lines}\n\nRăspunde la întrebarea mea folosind doar aceste fragmente ` +
+      `și citează-le cu [1], [2] etc. imediat după afirmații. Spune și când a fost discuția, dacă ajută. Dacă fragmentele nu conțin ` +
+      `răspunsul, spune clar că nu găsești asta în conversațiile salvate; nu inventa.\n\nÎntrebarea mea:\n${text}`;
   const onlyLinks = src.every(r => r.link), someLinks = src.some(r => r.link);
   const what = onlyLinks ? "Conținutul linkurilor pe care ți le-am dat (citit acum)"
     : someLinks && !hasDoc ? "Conținutul linkurilor date de mine și rezultate de pe internet"
@@ -2046,7 +2507,9 @@ function makeTurn(t) {
 }
 function paintSources(turn, src, notes = []) {
   const box = turn.querySelector(".sources");
-  const chips = src.map((r, k) => r.kind === "doc"
+  const chips = src.map((r, k) => r.kind === "hist"
+    ? `<a class="src hist" href="${esc(r.url)}" title="${esc(r.title)}"><b>${k + 1}. ${esc(r.title)}</b><span>your chat · ${esc(ago(r.date || 0))}</span></a>`
+    : r.kind === "doc"
     ? `<a class="src doc" href="${esc(r.url)}" title="${esc(r.title)}"><b>${k + 1}. ${esc(r.title)}</b><span>${esc(r.dir || "your document")}</span></a>`
     : `<a class="src" href="${esc(r.url)}" title="${esc(r.title)}"><b>${k + 1}. ${esc(r.title)}</b><span>${esc(host(r.url))}${r.full || r.read ? " · read" : ""}</span></a>`);
   for (const [title, sub, open] of notes)
@@ -2113,6 +2576,7 @@ function paintDone(turn, t) {
     if (t.thinkSecs) el(".think summary").textContent = `Thought for ${t.thinkSecs} s`;
   }
   el(".ans").innerHTML = md(t.answer, t.src || []);
+  if (t.card) el(".ans").appendChild(cardEl(t));
   paintMeta(turn, t);
 }
 
@@ -2120,6 +2584,7 @@ function paintDone(turn, t) {
 let waitingPage = false;
 async function send(action, label, opts = {}) {
   if (busy) return;
+  if (speaking()) speakStop();
   // pagina/fereastra încă se citește (click pe chip, apoi Enter repede): așteptăm o dată, nu pierdem întrebarea
   if (pageLoading) {
     if (waitingPage) return;
@@ -2143,7 +2608,7 @@ async function sendInner(action, label, opts) {
   const ownCtx = !!ctx.text && !privCtx();
   const claim = !fact ? "" : ownCtx ? ctx.text : typed.replace(RE_FACT, "").trim() || typed;
   let question, ask;
-  if (redoOf) { question = textOf(redoOf.content); ask = "↻ 27B · " + redoOf.ask; }
+  if (redoOf) { question = textOf(redoOf.content); ask = `↻ ${LABEL[SMART]} · ` + redoOf.ask; }
   else if (fact) {
     const extra = ownCtx && typed && !RE_FACT.test(typed) ? typed : "";
     question = factPrompt(claim, ownCtx, extra);
@@ -2172,6 +2637,9 @@ async function sendInner(action, label, opts) {
       return;
     }
   }
+  // „pune în calendar…” / „adaugă în Reminders…”: card de confirmare, nu un răspuns
+  const agendaKind = !redoOf && !action && !fact && typed && typed.length <= 500 && !isQuestion(typed) ? (RE_CAL.test(typed) ? "event" : RE_TODO.test(typed) ? "todo" : "") : "";
+  if (agendaKind) return agendaFlow(agendaKind, typed, ask, state.auto ? pickModel({ question: typed, ctxLen: ctx.text.length }).model : state.model);
   // contextul atașat pleacă cu această întrebare
   const cText = redoOf ? "" : ctx.text, cFrom = redoOf ? "" : ctx.from, cUrl = redoOf ? redoOf.ctxUrl || "" : ctx.url, cImgs = redoOf ? [] : ctx.images.slice();
   const cKind = redoOf ? "" : ctx.kind, cPriv = !redoOf && (ctx.kind === "win" || ctx.kind === "meet" || (ctx.kind === "page" && !!ctx.priv));
@@ -2182,8 +2650,16 @@ async function sendInner(action, label, opts) {
   const signal = ctrl.signal;
   out.classList.add("has");
 
-  let model = state.model, switched = false;
-  if (cImgs.length && model !== "qwen-27b") { state.model = model = "qwen-27b"; save(); paint(); switched = true; }
+  let model = state.model, switched = false, autoWhy = "";
+  if (state.auto && !redoOf) {
+    memNow = await native("memInfo").catch(() => null);
+    const p = pickModel({ question: typed || question, ctxLen: cText.length, imgs: cImgs.length, think: state.think || 0,
+                          research: !action && !fact && state.web === 3, fact,
+                          notes: !!opts.auto && label === "🎙 Meeting notes" });
+    model = p.model; autoWhy = p.why;
+    if (state.model !== model) { state.model = model; save(); paint(); }
+    if (p.tight) flash(`Using ${LABEL[FAST]}: memory is tight`);
+  } else if (cImgs.length && !canSee(model)) { state.model = model = SMART; save(); paint(); switched = true; }
   const ctxLabel = redoOf ? redoOf.ctxLabel : cText ? `${cFrom ? cFrom + " · " : ""}${cText.length.toLocaleString("en-US")} chars` : "";
   const drafting = !action && !redoOf && !fact && !!typed && RE_REPLY.test(typed);
   const qText = question + (drafting ? "\n\n(Scrie doar mesajul de trimis, exact cum îl trimit eu, fără nimic altceva.)" : "");
@@ -2220,6 +2696,10 @@ async function sendInner(action, label, opts) {
   // acțiunile rapide (Tradu, Rezumă…) lucrează doar pe textul atașat, fără căutări
   const thinkLvl = state.think || 0, think = thinkLvl > 0;
   let webMode = action || redoOf ? 0 : fact ? (state.web === 3 ? 3 : 2) : state.web, autoNote = "";   // fact-check: mereu cu pagini citite
+  // „ce am discutat ieri despre buget?”, „what did we decide in the meeting?” → din conversațiile salvate, fără internet
+  const askHist = !redoOf && !action && !fact && !cText && !cImgs.length && !!typed && typed.length <= 400 && RE_HIST.test(typed) &&
+    (!turns.length || !!histRange(typed).label || RE_PAST.test(typed));
+  if (askHist) webMode = 0;
   // fragmentul de context ajută la cuvintele cheie; textul unei ferestre (email, chat…) nu pleacă niciodată de pe Mac
   const qbase = fact ? claim.slice(0, 400) : question + (cText && !cPriv ? CTX_SEP + cText.slice(0, 400) : "");
   const src = redoOf ? (redoOf.src || []).map(r => ({ ...r })) : [], notes = [];
@@ -2262,6 +2742,28 @@ async function sendInner(action, label, opts) {
   const imgP = redoOf ? Promise.resolve(redoOf.imgs || []) : !wantImg ? Promise.resolve([])
     : native("search", { q: imgQuery(question) || question, cat: "images" }).catch(() => [])
         .then(list => { list = (list || []).slice(0, 8); if (!signal.aborted && myConv === conv) paintGallery(turn, list); return list; });
+  if (askHist) {
+    setStep("hist", "Searching your saved chats…");
+    const r = histRange(typed);
+    const res = await orAbort(native("histSemantic", { q: r.rest || typed, from: r.from, to: r.to, k: 40 }).catch(() => null), signal);
+    if (signal.aborted || myConv !== conv) return bail();
+    const hs = histChunks(res?.hits || [], 6);
+    setStep("hist", "", `your chats (${hs.length})`);
+    src.push(...hs);
+    if (!hs.length) {     // nimic găsit: spunem asta direct (altfel modelul ar ghici ce „am vorbit”)
+      const en = langOf(typed) === "English", when = r.label ? ` (${r.label})` : "";
+      const t = { ask, title: ask, ctxLabel: "", content: question, model, src: [], imgs: [], action: false, sel: false, memo: true,
+                  answer: res?.why === "missing" ? "_Search in your chats needs the small embedding model: run `./download-model.sh embed` in the local-llm folder._"
+                    : res && !res.hits ? (en ? "_Couldn't search your saved chats right now (see logs/embed.log)._" : "_Nu am putut căuta acum în conversațiile salvate (vezi logs/embed.log)._")
+                    : en ? `_I couldn't find anything about that in your saved chats${when}._` : `_N-am găsit nimic despre asta în conversațiile salvate${when}._`,
+                  meta: "your chats · ⌘Y to browse them" };
+      setState(null);
+      turns.push(t); persist();
+      paintDone(turn, t); fit();
+      busy = false; ctrl = null; q.focus();
+      return;
+    }
+  }
   if (webMode === -1 && cPriv) { webMode = 0; setStep("auto", "", "no internet"); }   // textul ferestrei rămâne pe Mac
   if (webMode === -1) {
     setStep("auto", "Checking if the internet is needed…", "auto");
@@ -2314,6 +2816,9 @@ async function sendInner(action, label, opts) {
   else setStep("load", s === "sleeping" ? `Waking ${LABEL[model]}…` : `Loading ${LABEL[model]} (a few seconds)…`, LABEL[model] + " ready");
 
   let text = "", reasoning = "", timings = null, t0 = performance.now(), queued = false, finished = false;
+  // citit cu voce cât se scrie: modul „Always” sau o întrebare pusă cu vocea (⌥Space ținut)
+  const autoSay = !opts.paste && (speakMode === 2 || (speakMode === 1 && !!opts.voice));
+  let sayId = "";
   let thinkT0 = 0, thinkSecs = 0;
   const render = (final) => {
     if (reasoning) {
@@ -2384,6 +2889,10 @@ async function sendInner(action, label, opts) {
         if (d.reasoning_content || d.content) setState(null);
         if (d.reasoning_content) { if (!thinkT0) thinkT0 = performance.now(); reasoning += d.reasoning_content; }
         if (d.content) { if (thinkT0 && !thinkSecs) thinkSecs = Math.max(1, Math.round((performance.now() - thinkT0) / 1000)); text += d.content; }
+        if (autoSay && d.content) {
+          if (!sayId && text.length >= 60) { sayId = speakStart(speechLang(text, typed)); speech.streaming = true; }
+          speakFeed(sayId, text, false);
+        }
         schedule();
       }
     }
@@ -2400,6 +2909,11 @@ async function sendInner(action, label, opts) {
   if (pumping) await new Promise(r => { drained = r; });
   if (myConv !== conv) return;   // între timp s-a început o conversație nouă
   setState(null);
+  if (sayId && sayId === speech.id) speech.streaming = false;
+  if (autoSay && !signal.aborted && text) {
+    if (!sayId) sayId = speakStart(speechLang(text, typed));
+    if (sayId === speech.id) { speech.streaming = false; speakFeed(sayId, text, true); }
+  }
   // ciornă de trimis: fără „Mama:” / „Tu:” copiat din conversație, fără ghilimele în jur
   if (drafting && text) {
     const who = (cFrom.split(" – ")[1] || "").trim();
@@ -2412,15 +2926,18 @@ async function sendInner(action, label, opts) {
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
     const tps = timings?.predicted_per_second ? ` · ${timings.predicted_per_second.toFixed(0)} tok/s` : "";
     if (reasoning && !thinkSecs) thinkSecs = Math.max(1, Math.round((performance.now() - thinkT0) / 1000));
-    const meta = `${LABEL[model]}${switched ? " (auto-picked for image)" : ""}${think ? " · thinking " + THINK[thinkLvl].short : ""}${autoNote}` +
+    const meta = `${autoWhy ? "auto · " : ""}${LABEL[model]}${switched ? " (auto-picked for image)" : ""}${think ? " · thinking " + THINK[thinkLvl].short : ""}${autoNote}` +
       `${src.length ? " · " + src.length + (src.length === 1 ? " source" : " sources") : ""}${webMode === 2 && !fact ? " · deep" : ""}${fact ? " · fact-check" : ""}${webMode === 3 ? " · research " + researchSecs + " s" : ""} · ${secs} s${tps}`;
     const title = redoOf ? redoOf.title : cText && action ? `${label}: „${cText.slice(0, 60).replace(/\s+/g, " ")}…”`
       : imgParts.length && action ? `${label} (image)` : ask;
     const t = { ask, title, ctxLabel, ctxUrl: cUrl, content: redoOf ? redoOf.content : content, answer: text, reasoning, thinkSecs, model, meta,
                 action: redoOf ? redoOf.action : !!action, sel: redoOf ? redoOf.sel : cKind !== "win" && !!cText && !!cFrom && cFrom === target,
                 ...(drafting || redoOf?.draft ? { draft: true } : {}),
-                src: src.map(({ title, url, kind, read }) => ({ title, url, kind, read })),
+                ...(opts.auto && label === "🎙 Meeting notes" ? { notes: true } : {}),
+                src: src.map(({ title, url, kind, read, date }) => ({ title, url, kind, read, ...(date ? { date } : {}) })),
+                ...(autoWhy ? { why: autoWhy } : {}),
                 imgs: await imgP.catch(() => []) };
+    if (sayId) t.sid = sayId;
     turns.push(t);
     persist();
     out.querySelectorAll("[data-redo]").forEach(b => b.remove());

@@ -18,7 +18,11 @@ CUM ÎL PORNEȘTI
 CHAT RAPID (⌥Space + iconița din bara de sus)
 - Instalare o singură dată: ./install-quick.sh (pornește apoi singur la login)
 - ⌥Space (Option+Space) oriunde în macOS: fereastră tip Spotlight pentru întrebări rapide
-- Alegi din fereastră: Rapid · 9B sau Deștept · 27B (⌘1 / ⌘2)
+- Modelul: Auto · Fast (9B) · Smart (27B) (⌘0 / ⌘1 / ⌘2). Auto (implicit) alege la fiecare întrebare: Fast pentru
+  majoritatea; Smart pentru cod, matematică, logică, fact-check, notițe de ședință, Research, gândire Medie/Lungă, texte
+  atașate lungi (peste ~12.000 de caractere) sau întrebări lungi. O conversație începută pe Smart rămâne pe Smart; dacă
+  Smart e deja în memorie îl folosește (altfel l-ar descărca); când macOS semnalează memorie puțină, rămâne pe Fast.
+  Sub răspuns scrie „auto · 27B”; ținând mouse-ul pe el vezi de ce l-a ales.
 - Fereastra se mută trăgând de marginea de sus; se micșorează/mărește din colțul dreapta-jos
   (își ține minte poziția și mărimea; dublu-click sus sau meniul ✨ o readuc la mijloc)
 - Interfață minimalistă, negru închis: doar iconițe mici, descrierea apare instant pe hover; scurtăturile sunt în panoul ⌨ (⌘/).
@@ -57,7 +61,7 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
 - Pașii de lucru: doar pasul curent, discret.
 - Status: punctul portocaliu = modelul e încărcat și gata.
 - Imagini: lipești (⌘V), tragi în fereastră, butonul +, sau ⌘⇧S / Tab+⌥+Space pentru o zonă de ecran;
-  merg automat pe 27B (singurul care vede imagini): Descrie · Extrage textul · Explică
+  le văd ambele modele (9B și 27B): Descrie · Extrage textul · Explică
 - Fișiere trase în fereastră: PDF / text / Markdown devin context pentru întrebare
 - Dictare în ORICE aplicație: ține apăsat ⌥ din DREAPTA (singur), vorbește, eliberează → textul apare scris unde e
   cursorul (Mail, Word, WhatsApp, Notes, browser…), fără să se deschidă chatul. Jos pe ecran apare „● Listening…”.
@@ -118,11 +122,39 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   - totul rămâne pe Mac: sunetul nu se salvează nicăieri, transcrierea nu intră în căutări web; dacă Chat Rapid se
     închide în timpul ședinței, transcrierea de până atunci apare în istoric, cu „(interrupted)”
   - necesită Whisper (./install-quick.sh --voice); merge cu ecranul deblocat (macOS oprește microfonul și captura când e blocat)
+- Calendar și Reminders: scrii „pune în calendar întâlnirea cu Ion joi la 10 la Origo”, „add dinner with Sarah next
+  Tuesday at 7:30pm to my calendar”, „adaugă în Reminders să sun la bancă mâine la 9” sau, cu un email / o fereastră
+  atașată, „pune-l în calendar” → modelul local citește detaliile și apare un card cu titlu, zi, oră, loc, notițe (le poți
+  schimba). Nimic nu se salvează până nu apeși Add to Calendar / Add to Reminders; după aceea ai Undo (cât e aplicația
+  pornită) și Open Calendar. Ziua o calculăm noi din ce ai scris („joi”, „mâine”, „pe 3 ianuarie”, „marți săptămâna
+  viitoare”, „15.01”), nu modelul; o dată trecută fără an = anul viitor; „la 3” = 15:00, „la 8 seara” = 20:00.
+  - sub notițele unei ședințe: „Add tasks to Reminders” → sarcinile, cu bife, termen și lista în care le pui
+  - prima dată macOS cere permisiunea: la Calendar doar de adăugare (Chat Rapid nu îți citește calendarul); la
+    Reminders e acces complet (macOS nu are altfel), dar se citesc doar numele listelor
+  - „amintește-mi peste 20 de minute…” rămâne o notificare (fără Reminders)
+- Citire cu voce: „Read aloud” sub fiecare răspuns (sau ⌘⇧R pentru ultimul) îl citește cu vocile macOS, offline; încă o
+  dată (sau Esc) oprește. Codul, tabelele, linkurile și citările [n] nu se citesc („Codul e pe ecran.”); gândirea niciodată.
+  Vocea e aleasă după limba răspunsului (română: Ioana; engleză: cea mai bună voce instalată).
+  - mod vocal: ții ⌥Space, întrebi, iar răspunsul se citește singur pe măsură ce se scrie (de la prima propoziție).
+    Meniul ✨ › Read answers aloud: Off / After questions asked by voice (implicit) / Always.
+  - voci mai naturale: System Settings › Accessibility › Spoken Content › System voice › Manage Voices… (Enhanced/Premium)
+  - o întrebare nouă, dictarea, o ședință sau Esc opresc vocea
 - Memorie personală (⌘M sau iconița semn de carte): scrii în chat „ține minte că lucrez ca avocat” / „remember that
   I prefer short answers” → se salvează instant, fără model; „uită …” / „forget …” scoate faptul. În panou le vezi,
   editezi, ștergi sau oprești. Preferințele (stil, lungime, limbă) se aplică mereu; celelalte fapte doar când întrebarea
   e despre tine (eu/meu/-mi/my/me) sau are legătură cu ele, ca să nu apară unde n-au ce căuta. Nu intră în acțiunile pe text.
 - Istoric (⌘Y): conversațiile se salvează singure (ultimele 150), cu căutare; click = continui
+  - căutare după sens: sub rezultatele pe cuvinte apare „By meaning”, cu conversațiile despre același lucru chiar dacă
+    ai folosit alte cuvinte sau altă limbă („mâncare cu varză” → rețeta de sarmale; „advertising budget” → bugetul de
+    marketing), cu fragmentul găsit; click deschide conversația exact la mesajul acela. Merge și cu perioade: „buget
+    săptămâna trecută”, „ieri”, „în noiembrie”, „last week”.
+  - întrebi direct: „ce am discutat ieri despre buget?”, „ce s-a decis în ședința cu Delta?”, „what did we decide about
+    the launch?” → răspunde din conversațiile salvate, cu surse [n] care deschid conversația; fără internet. Dacă nu găsește
+    nimic, spune asta (nu ghicește). Într-o conversație deja începută, „ce am discutat” se referă la ea, cu excepția
+    cazului în care pomenești o perioadă („ieri”, „data trecută”) sau o ședință.
+  - folosește un model mic de embeddings (EmbeddingGemma-2, ~0.3 GB: ./download-model.sh embed) pe un server separat,
+    pornit la prima căutare și oprit după 5 minute; prima dată pregătește toate conversațiile (câteva secunde).
+    Vectorii stau lângă istoric, pe Mac; ștergerea unei conversații îi șterge și vectorii.
 - Buton Gândire: click deschide nivelurile Oprită / Scurtă / Medie / Lungă (⌘T le schimbă pe rând);
   fiecare nivel are o limită de gândire (tokeni) potrivită vitezei modelului:
     Scurtă  ~20–25 s  (9B 768 tokeni, 27B 512)
@@ -160,7 +192,11 @@ CE O FACE SPECIALĂ
 
 MODELE
 - Qwen3.8-27B abliterated (i1-IQ3_M): calitate maximă, vede imagini, ~17-29 tokeni/s, ~16 GB
-- Qwen3.5-9B abliterated (Q6_K): rapid (~33 tokeni/s), ~9 GB, ideal când Mac-ul e ocupat
+- Qwen3.5-9B abliterated (Q6_K): rapid (~33 tokeni/s), vede imagini, ~8 GB, ideal când Mac-ul e ocupat
+- EmbeddingGemma-2 (Q8_0, ~0.3 GB): doar pentru căutarea după sens în istoric
+- Testate în dec. 2026 cu tools/eval-models.py (aceleași cereri ca aplicația, 19 verificări) și nefolosite:
+  Inkling-2-Mini (MoE): mai lent decât 27B pe M4 Pro 24 GB și crește swap-ul; Ornith-1.5-9B: mai bun la logică,
+  dar mai slab la română și pune ghilimele/bold în textele corectate. Le descarci cu ./download-model.sh inkling / ornith.
 - Schimbare model direct din interfață, fără Terminal
 - Un singur model în memorie; celălalt iese automat la schimbare (~5-10 s)
 - Eliberare automată a memoriei după 15 min fără mesaje, revenire în ~3 s
@@ -177,7 +213,7 @@ CONVERSAȚIE
 - Buton „Gândire” per mesaj: Rapid (răspuns imediat) sau Gândește (raționează pas cu pas)
 - Căutare pe internet prin SearXNG local (privat, fără Google API), cu surse citate
 - Documente atașate (PDF, text, cod): trimise întregi modelului
-- Imagini: descriere, analiză, citire text din poze (cu 27B)
+- Imagini: descriere, analiză, citire text din poze (9B și 27B)
 - Istoric conversații salvat local, căutare în conversații, foldere, export
 - Interfață în română
 

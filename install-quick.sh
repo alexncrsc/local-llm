@@ -31,12 +31,13 @@ command -v swiftc >/dev/null || { echo "Lipsește swiftc. Rulează: xcode-select
 
 osascript -e "tell application \"$NAME\" to quit" >/dev/null 2>&1 || true
 pkill -x ChatRapid 2>/dev/null || true
+pkill -f "embeddinggemma-2-Q8_0.gguf --embedding" 2>/dev/null || true   # căutarea după sens în istoric: pornește din nou la nevoie
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$ROOT/logs"
 echo "Compilez…"
 swiftc -O -swift-version 5 "$ROOT/quick/QuickChat.swift" -o "$APP/Contents/MacOS/ChatRapid" \
-  -framework Cocoa -framework WebKit -framework Carbon -framework PDFKit -framework AVFoundation -framework UserNotifications -framework ScreenCaptureKit -framework Vision -lsqlite3
+  -framework Cocoa -framework WebKit -framework Carbon -framework PDFKit -framework AVFoundation -framework UserNotifications -framework ScreenCaptureKit -framework Vision -framework EventKit -lsqlite3
 cp "$ROOT/quick/index.html" "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -54,6 +55,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
   <key>LLMRoot</key><string>$ROOT</string>
   <key>NSAppleEventsUsageDescription</key><string>Ca să vadă pagina deschisă în browser (adresa tabului curent), când întrebi despre ea.</string>
+  <key>NSCalendarsWriteOnlyAccessUsageDescription</key><string>Ca să adauge în calendar evenimentul pe care îl confirmi în chat. Chat Rapid doar adaugă, nu îți citește calendarul.</string>
+  <key>NSRemindersFullAccessUsageDescription</key><string>Ca să adauge în Reminders sarcinile pe care le confirmi în chat (de exemplu, cele dintr-o ședință). Citește doar numele listelor, ca să alegi unde le pui.</string>
   <key>NSMicrophoneUsageDescription</key><string>Pentru dictare: vocea e transcrisă local, pe Mac, cu Whisper.</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
 </dict></plist>
