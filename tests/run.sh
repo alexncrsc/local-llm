@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Testele Chat Rapid, offscreen: fără sunet, fără taste, fără Calendar/Reminders reale, cu istoric izolat.
+#   ./tests/run.sh unit [filtru]    fără model (API pe un port gol), ~1–2 min
+#   ./tests/run.sh live [filtru]    cu routerul de modele pornit (:8080); schimbă modelul încărcat
+# filtru = regex pe numele cazurilor, ex. ./tests/run.sh unit calendar
+set -euo pipefail
+cd "$(dirname "$0")"; R="$(cd .. && pwd)"; B="$PWD/.build"
+MODE="${1:-unit}"; FILTER="${2:-}"
+case "$MODE" in
+  unit) PORT=8091; FILES="unit.js"; export HARNESS_OFFLINE=1 ;;
+  live) PORT=8080; FILES="live.js"; curl -sf http://127.0.0.1:8080/health >/dev/null || { echo "Routerul nu rulează: ./start-chat.sh" >&2; exit 1; } ;;
+  *) echo "folosire: $0 unit|live [filtru]" >&2; exit 2 ;;
+esac
+PORT=$PORT ./build.sh >/dev/null
+# fișiere de test generate local (Word, RTF, PDF, un binar), ajung în pagină ca base64 (fixtures.js)
+FX="$B/fx"; mkdir -p "$FX"
+printf 'Raport intern Delta\nBugetul de marketing pentru 2027 este de 48.500 de euro.\nResponsabil: Andreea Pop.\n' > "$FX/doc.txt"
+textutil -convert docx -output "$FX/doc.docx" "$FX/doc.txt"; textutil -convert rtf -output "$FX/doc.rtf" "$FX/doc.txt"
+cupsfilter "$FX/doc.txt" > "$FX/doc.pdf" 2>/dev/null
+head -c 3000 /dev/urandom > "$FX/blob.bin"; printf 'PK\x03\x04' | cat - "$FX/blob.bin" > "$FX/blob.zip"
+python3 -I - "$FX" > "$B/fixtures.js" <<'PY'
+import base64, json, os, sys
+d = sys.argv[1]
+print("const FX = " + json.dumps({f.replace(".", "_"): base64.b64encode(open(os.path.join(d, f), "rb").read()).decode() for f in os.listdir(d)}) + ";")
+print("const fxFile = (k, name, type = '') => new File([Uint8Array.from(atob(FX[k]), c => c.charCodeAt(0))], name, { type });")
+PY
+SUP="$(mktemp -d "${TMPDIR:-/tmp}/chatrapid-test.XXXXXX")"; export CAPTURE="$SUP/capture"; mkdir -p "$CAPTURE"
+trap 'pkill -f "$B/harness" 2>/dev/null || true' EXIT
+python3 -I - "$B/steps.json" "$FILTER" lib.js "$B/fixtures.js" $FILES <<'PY'
+import json, sys
+out, flt, *files = sys.argv[1:]
+code = "\n".join(open(f, encoding="utf-8").read() for f in files)
+steps = [{"wait": 1.5},
+         {"js": "localStorage.clear(); location.reload(); 'reset'", "wait": 2.5},
+         {"js": code + "\n;ttRun(" + json.dumps(flt) + "); 'started'", "wait": 0.5},
+         {"until": "window.__T && window.__T.done", "timeout": 7200},
+         {"js": "JSON.stringify(window.__T.results)", "print": True}]
+json.dump(steps, open(out, "w"), ensure_ascii=False)
+PY
+CHATRAPID_SUPPORT="$SUP" LLMROOT="$R" "$B/harness" "$B/steps.json" "$B/shots" > "$B/out-$MODE.log" 2>&1 || true
+python3 -I report.py "$B/out-$MODE.log" "$B/report-$MODE.txt"

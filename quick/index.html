@@ -727,8 +727,15 @@ async function addFile(f) {
     const t = await native("pdfText", { data });
     return t ? setContext(t, f.name) : flash("The PDF has no text (scanned?)");
   }
+  if (/\.(docx|doc|odt|rtf)$/i.test(f.name)) {        // Word & co.: textul îl scoate macOS, nu arhiva brută
+    const data = ((await readFile(f)) || "").split(",")[1] || "";
+    const t = await native("docText", { data, name: f.name });
+    return t?.trim() ? setContext(t, f.name) : flash("Couldn't read the text of " + f.name);
+  }
   if (f.size > 3e6) return flash("File too large");
-  setContext(await f.text(), f.name);
+  const t = await f.text();
+  if (/\u0000/.test(t.slice(0, 4000))) return flash("Can't read this kind of file: add PDF, Word, or text");
+  setContext(t, f.name);
 }
 async function fromClipboard() {
   const r = await native("clipboard");
@@ -2706,7 +2713,11 @@ async function sendInner(action, label, opts) {
   }
   // „pune în calendar…” / „adaugă în Reminders…”: card de confirmare, nu un răspuns
   const agendaKind = !redoOf && !action && !fact && typed && typed.length <= 500 && !isQuestion(typed) ? (RE_CAL.test(typed) ? "event" : RE_TODO.test(typed) ? "todo" : "") : "";
-  if (agendaKind) return agendaFlow(agendaKind, typed, ask, state.auto ? pickModel({ question: typed, ctxLen: ctx.text.length }).model : state.model);
+  if (agendaKind) {
+    // starea modelelor proaspătă: altfel Auto poate alege 9B cu 27B deja în memorie și schimbă modelul degeaba
+    if (state.auto) { await refresh(); memNow = await native("memInfo").catch(() => null); }
+    return agendaFlow(agendaKind, typed, ask, state.auto ? pickModel({ question: typed, ctxLen: ctx.text.length }).model : state.model);
+  }
   // contextul atașat pleacă cu această întrebare
   const cText = redoOf ? "" : ctx.text, cFrom = redoOf ? "" : ctx.from, cUrl = redoOf ? redoOf.ctxUrl || "" : ctx.url, cImgs = redoOf ? [] : ctx.images.slice();
   const cKind = redoOf ? "" : ctx.kind, cPriv = !redoOf && (ctx.kind === "win" || ctx.kind === "meet" || (ctx.kind === "page" && !!ctx.priv));
@@ -2969,7 +2980,12 @@ async function sendInner(action, label, opts) {
       let msg = String(e.message || e);
       if (/image|mmproj|multimodal/i.test(msg) && imgParts.length) msg = "The model couldn't read the image. " + msg;
       el(".ans").insertAdjacentHTML("beforeend", `<p class="err">Error: ${esc(msg)}</p>`);
-      if (serverUp === false || /fetch|load failed|connect/i.test(msg)) native("startBackend");
+      if (serverUp === false || /fetch|load failed|connect/i.test(msg)) {
+        native("startBackend");
+        // întrebarea nu se pierde: revine în casetă, ↵ din nou după ce pornește serverul
+        if (typed && !q.value.trim()) { q.value = typed; grow(); }
+        el(".ans").insertAdjacentHTML("beforeend", `<p class="err">Starting the model server… ${typed ? "your question is back in the box: press ↵ again in a few seconds." : "try again in a few seconds."}</p>`);
+      }
     } else if (!text) text = "_(stopped)_";
   }
   streamDone = true;

@@ -1452,6 +1452,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             screenshot { replyHandler($0, nil) }
         case "pickFiles":
             pickFiles { replyHandler($0, nil) }
+        case "docText":                        // Word/RTF/ODT tras în fereastră: textul, citit din memorie (nimic pe disc)
+            let d = Data(base64Encoded: body["data"] as? String ?? "") ?? Data()
+            let ext = ((body["name"] as? String ?? "") as NSString).pathExtension.lowercased()
+            let type: NSAttributedString.DocumentType = ext == "rtf" ? .rtf : ext == "doc" ? .docFormat : ext == "odt" ? .openDocument : .officeOpenXML
+            replyHandler((try? NSAttributedString(data: d, options: [.documentType: type], documentAttributes: nil))?.string ?? "", nil)
         case "pdfText":
             let d = Data(base64Encoded: body["data"] as? String ?? "") ?? Data()
             replyHandler(PDFDocument(data: d)?.string ?? "", nil)

@@ -13,3 +13,4 @@ searxng/limiter.toml
 __pycache__/
 .DS_Store
 backups/
+tests/.build/

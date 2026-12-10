@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Construiește harness-ul offscreen: QuickChat.swift (până la // END STREAM) + tests/runner.swift → tests/.build/harness
+# și tests/.build/index.html cu API-ul pe portul $PORT (8091 = niciun server: teste fără model).
+set -euo pipefail
+cd "$(dirname "$0")"; R="$(cd .. && pwd)"; B="$PWD/.build"; PORT="${PORT:-8091}"
+mkdir -p "$B/shots"
+awk '/^\/\/ END STREAM/{exit} {print}' "$R/quick/QuickChat.swift" > "$B/h.swift"
+cat runner.swift >> "$B/h.swift"
+python3 -I - "$B/h.swift" <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+def put(old, new):
+    global s
+    assert s.count(old) == 1, old
+    s = s.replace(old, new)
+# toate comenzile din pagină trec întâi prin HarnessFake
+put('''            replyHandler(nil, "bad message"); return
+        }
+        switch cmd {''', '''            replyHandler(nil, "bad message"); return
+        }
+        if let r = HarnessFake.reply(cmd, body) { replyHandler(r, nil); return }
+        switch cmd {''')
+# corpul fiecărei cereri spre model, dacă CAPTURE e setat (pentru testele de confidențialitate)
+put("    func start(id: String, url: String, body: String) {\n", '''    func start(id: String, url: String, body: String) {
+        if let dir = ProcessInfo.processInfo.environment["CAPTURE"] {
+            var n = 1; while FileManager.default.fileExists(atPath: "\\(dir)/req-\\(n).json") { n += 1 }
+            try? body.write(toFile: "\\(dir)/req-\\(n).json", atomically: true, encoding: .utf8)
+        }
+''')
+put("synth.speak(u)", "_ = u   // harness: fără sunet")
+open(p, "w").write(s)
+PY
+swiftc -O "$B/h.swift" -o "$B/harness" -framework Cocoa -framework WebKit -framework Carbon -framework PDFKit -framework AVFoundation \
+  -framework UserNotifications -framework ScreenCaptureKit -framework Vision -framework EventKit -lsqlite3 2> "$B/build.log" \
+  || { grep -m5 error: "$B/build.log"; exit 1; }
+sed "s#http://127.0.0.1:8080#http://127.0.0.1:$PORT#" "$R/quick/index.html" > "$B/index.html"
+echo "harness ok (API :$PORT)"
