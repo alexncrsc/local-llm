@@ -6,7 +6,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
-export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
+export PATH="$HOME/.docker/bin:$HOME/Applications/Docker.app/Contents/Resources/bin:/Applications/Docker.app/Contents/Resources/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"
 
 CURRENT="$(ls -d runtime/llama-b* 2>/dev/null | sort -V | tail -1 | xargs basename 2>/dev/null || true)"
 # ultimul build „bNNNN” cu binar pentru macOS arm64 (release-urile „vX.Y.Z” nu au binare macOS)

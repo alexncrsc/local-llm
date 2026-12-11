@@ -9,7 +9,7 @@
 #
 # Un singur model stă în memorie la un moment dat. Când alegi alt model în interfață,
 # primul e descărcat automat. După IDLE_MIN minute fără mesaje, modelul eliberează memoria
-# și se reîncarcă singur (~3 s) la următorul mesaj.
+# și se reîncarcă singur la următorul mesaj (~1–5 s 9B, ~5–10 s 27B; măsurat cu tools/bench.py).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
@@ -25,24 +25,17 @@ IDLE_MIN="${IDLE_MIN:-15}"
 PORT=8080
 PRESETS="$ROOT/logs/models.ini"
 SERVER_BIN="$(ls -d "$ROOT"/runtime/llama-b*/llama-server 2>/dev/null | sort -V | tail -1)"
-export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"   # docker, și când rulează din launchd
+# docker: Docker Desktop îl pune în ~/.docker/bin (sau în Docker.app), nu mereu în /usr/local/bin; launchd nu citește profilul
+export PATH="$HOME/.docker/bin:$HOME/Applications/Docker.app/Contents/Resources/bin:/Applications/Docker.app/Contents/Resources/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"
 
 [[ -x "$SERVER_BIN" ]] || { echo "llama-server lipsește: rulează ./install.sh" >&2; exit 1; }
 [[ -f "$BIG" || -f "$SMALL" ]] || { echo "Niciun model descărcat: rulează ./download-model.sh" >&2; exit 1; }
 mkdir -p "$ROOT/logs"
 
-# 1) Docker (pentru interfață și căutare)
-if ! docker info >/dev/null 2>&1; then
-  echo "Pornesc Docker Desktop..."
-  open -a Docker
-  until docker info >/dev/null 2>&1; do sleep 2; done
-fi
-docker compose up -d open-webui searxng
-
-# 2) Lista de modele pentru router (doar ce există pe disc)
+# 1) Lista de modele pentru router (doar ce există pe disc)
 CTX_SIZE="$CTX_SIZE" "$ROOT/models-ini.sh" > "$PRESETS"
 
-# 3) Serverul de modele (router), dacă nu rulează deja.
+# 2) Serverul de modele (router), dacă nu rulează deja.
 # Blocare: dacă scriptul e pornit de două ori deodată (login + Chat Rapid), doar unul pornește serverul.
 LOCK="$ROOT/logs/.server-start.lock"
 if ! curl -sf "http://127.0.0.1:$PORT/health" >/dev/null; then
@@ -70,7 +63,7 @@ if ! curl -sf "http://127.0.0.1:$PORT/health" >/dev/null; then
   fi
 fi
 
-# 4) Pre-încarcă modelul implicit, ca primul mesaj să fie rapid
+# 3) Pre-încarcă modelul implicit, ca primul mesaj să fie rapid
 FIRST=qwen-27b
 [[ "${MODEL:-}" == "9b" || ! -f "$BIG" ]] && FIRST=qwen-9b
 if [[ "$FIRST" == qwen-27b && -z "${NO_PRELOAD:-}" ]]; then
@@ -86,7 +79,19 @@ if [[ -z "${NO_PRELOAD:-}" ]]; then
     -d "{\"model\":\"$FIRST\"}" >/dev/null 2>&1 || true
 fi
 
-# 5) Așteaptă interfața, aplică personajele și deschide browserul
+# 5) Docker (interfața web și căutarea). Serverul de modele pornește înainte, deci Chat Rapid merge și fără Docker.
+if ! command -v docker >/dev/null 2>&1; then
+  echo "Docker nu e instalat (sau nu-l găsesc); Open WebUI și căutarea web nu pornesc." >&2; exit 1
+fi
+if ! docker info >/dev/null 2>&1; then
+  echo "Pornesc Docker Desktop..."
+  open -a Docker || true
+  for _ in $(seq 1 90); do docker info >/dev/null 2>&1 && break; sleep 2; done
+  docker info >/dev/null 2>&1 || { echo "Docker nu a pornit în 3 minute; Open WebUI și căutarea web nu sunt disponibile." >&2; exit 1; }
+fi
+docker compose up -d open-webui searxng
+
+# 6) Așteaptă interfața, aplică personajele și deschide browserul
 echo "Aștept interfața..."
 for _ in $(seq 1 180); do curl -sf http://127.0.0.1:3000/health >/dev/null && break; sleep 2; done
 curl -sf http://127.0.0.1:3000/health >/dev/null || { echo "Interfața nu a pornit în 6 minute: docker logs open-webui" >&2; exit 1; }

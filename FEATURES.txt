@@ -208,7 +208,7 @@ MODELE
   dar mai slab la română și pune ghilimele/bold în textele corectate. Le descarci cu ./download-model.sh inkling / ornith.
 - Schimbare model direct din interfață, fără Terminal
 - Un singur model în memorie; celălalt iese automat la schimbare (~5-10 s)
-- Eliberare automată a memoriei după 15 min fără mesaje, revenire în ~3 s
+- Eliberare automată a memoriei după 15 min fără mesaje, revenire în ~1–5 s (9B) sau ~5–10 s (27B)
 - Context de 32.000 tokeni (configurabil până la 65k+)
 
 PERSONAJE

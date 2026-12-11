@@ -90,10 +90,10 @@ Sus, în lista de modele, alegi:
 | În listă | Model | Viteză | Memorie | Imagini |
 |---|---|---|---|---|
 | **Asistent** / Povestitor / Critic sincer | 27B | ~17–29 tokeni/s | ~16 GB | da |
-| **Asistent rapid (9B)** | 9B | ~33 tokeni/s | ~9 GB | nu |
+| **Asistent rapid (9B)** | 9B | ~33 tokeni/s | ~9 GB | da |
 
 Când schimbi modelul, cel vechi iese singur din memorie (durează ~5–10 secunde).
-După **15 minute fără mesaje**, modelul eliberează memoria; la următorul mesaj revine în ~3 secunde.
+După **15 minute fără mesaje**, modelul eliberează memoria; la următorul mesaj revine în ~1–5 secunde (9B) sau ~5–10 secunde (27B).
 
 ---
 

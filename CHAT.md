@@ -6,7 +6,7 @@ Două modele necenzurate („abliterated”) rulate de llama.cpp pe GPU-ul Apple
 | Model | Viteză (M4 Pro) | Memorie | Imagini | Pentru |
 |---|---|---|---|---|
 | **Qwen3.8-27B** i1-IQ3_M + MTP | ~17–29 tok/s | ~16 GB | da | calitate maximă (implicit) |
-| **Qwen3.5-9B** Q6_K | ~33 tok/s | ~9 GB | nu | răspunsuri rapide, memorie puțină |
+| **Qwen3.5-9B** Q6_K | ~33 tok/s | ~9 GB | da | răspunsuri rapide, memorie puțină |
 
 Pași concreți de pornire: [INSTRUCTIONS how to start.md](INSTRUCTIONS%20how%20to%20start.md). Lista funcțiilor: [FEATURES.txt](FEATURES.txt).
 
@@ -24,7 +24,7 @@ Necesită Docker Desktop (pentru interfață și căutare). Modelul de dictare (
 - **Stare:** `./status.sh` (ce model e încărcat, memorie, servicii)
 - **Schimbare model:** din lista de sus a interfeței (ex. *Asistent* = 27B, *Asistent rapid (9B)*).
   Doar un model stă în memorie; celălalt e descărcat automat (~5–10 s la schimbare).
-- **Memorie eliberată automat:** după 15 min fără mesaje modelul iese din memorie; la următorul mesaj revine în ~3 s.
+- **Memorie eliberată automat:** după 15 min fără mesaje modelul iese din memorie; la următorul mesaj revine în ~1–5 s (9B) sau ~5–10 s (27B).
   Altă durată: `IDLE_MIN=30 ./start-chat.sh`.
 - Context mai lung: `CTX_SIZE=65536 ./start-chat.sh` (mai multă memorie).
 

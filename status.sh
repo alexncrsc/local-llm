@@ -2,7 +2,7 @@
 # Arată ce rulează: modelul încărcat, memoria folosită, interfața și căutarea.
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
-export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
+export PATH="$HOME/.docker/bin:$HOME/Applications/Docker.app/Contents/Resources/bin:/Applications/Docker.app/Contents/Resources/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"
 
 echo "== Modele (http://127.0.0.1:8080)"
 if curl -sf http://127.0.0.1:8080/health >/dev/null; then
