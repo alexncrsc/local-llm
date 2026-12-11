@@ -250,6 +250,42 @@ tt("language detection", () => {
   ttEq(langOf("ce mai faci azi, cum a fost la muncă"), "Romanian");
   ttEq(langOf("ok"), "");
 });
+tt("language: an explicit request wins over the message's language", () => {
+  lastDictation = null;
+  ttEq(askedLang("Explain in English, in two sentences: ce înseamnă cuvântul românesc «dor»?"), "English");
+  ttEq(askedLang("răspunde-mi în engleză te rog: ce e dorul?"), "English");
+  ttEq(askedLang("In English: ce e dorul?"), "English");
+  ttEq(askedLang("explică-mi pe scurt în română what a monad is"), "Romanian");
+  ttEq(askedLang("Cum se spune dor în engleză?"), "", "a question about a word is not a request");
+  ttEq(askedLang("What is dor in Romanian?"), "");
+  ttHas(langRule("Explain in English: ce înseamnă «dor»?"), /in English\./);
+  ttHas(langRule("Cum se spune dor în engleză?"), /in Romanian\./);
+});
+tt("time zones in answers: the app computes the conversion", () => {
+  const now = new Date(2026, 11, 10, 22, 0);
+  const a = tzNotes("The Game Awards 2026 start on Thursday, December 10, at 7:30 p.m. ET.", now);
+  ttHas(a, /02:30/); ttHas(a, /Friday 11 December 2026/); ttHas(a, /\+7 h/); ttNot(a, /if today/);
+  ttHas(tzNotes("Kick-off 21:00 CET on 29 May 2027", now), /22:00/);
+  const y = tzNotes("The show started on Thursday, December 10, at 7:30 p.m. ET.", new Date(2026, 11, 11, 9, 0));
+  ttHas(tzNotes("The Game Awards 2026 start on Thursday, December 10, at 7:30 p.m. ET.", new Date(2026, 11, 11, 1, 0)), /Friday 11 December 2026/, "a year in the name is not the date's year");
+  ttHas(tzNotes("Final on December 10, 2027 at 8:00 PM ET", new Date(2026, 11, 11, 1, 0)), /Saturday 11 December 2027/, "explicit year kept");
+  ttHas(y, /Thursday 10 December/, "a date from yesterday stays in this year"); ttHas(y, /Friday 11 December 2026 (at )?02:30/);
+  ttHas(tzNotes("starts at 4:30 PM PT", now), /02:30.*if today|if today.*02:30/);
+  ttEq(tzNotes("5 GMT, 3 apples, ora 19:30 la noi", now), "", "no zone or ambiguous");
+  ttEq(tzNotes("20:00 EET", now), "", "the user's own zone");
+});
+tt("system prompt: Calendar is mentioned only when the user talks about it", () => {
+  ttNot(sys(false, "Extrage textul din imagine."), /Calendar/);
+  ttHas(sys(false, "Pot sa-mi setez-te frumos in calendar sau alarm in 10 minute?"), /Calendar/);
+  ttHas(sys(false, "set an alarm for 7"), /Calendar/);
+});
+tt("meeting question with Internet on Fast: no web search", async () => {
+  ttFresh({ web: 1 }); meet.on = true; meet.t0 = Date.now() - 30000;
+  meet.segs = [{ t: 0, who: "me", language: "ro", text: "Propun să lansăm aplicația pe 15 ianuarie." }, { t: 6, who: "them", language: "ro", text: "De acord, am decis." }];
+  await ttCalls();
+  try { q.value = "ce s-a decis despre lansare?"; await send(); ttOk(!(await ttCalls()).some(c => c.cmd === "search"), "searched the web"); }
+  finally { meet.on = false; meet.segs = []; }
+}, { timeout: 25 });
 tt("read aloud: what is spoken", () => {
   speech.inTable = false;
   const s = speakable("## Titlu\nPrima frază [1].\n- punct unu\n```js\nlet x = 1;\n```\n| a | b |\n|---|---|\n| 1 | 2 |\nVezi https://exemplu.ro acum 🎉", "ro");

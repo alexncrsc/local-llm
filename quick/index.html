@@ -1917,6 +1917,35 @@ function fromZone(d, zone) {
   let t = wall - off(wall); t = wall - off(t);
   return new Date(t);
 }
+// orele scrise în alt fus („7:30 p.m. ET”, „21:00 CET”, „3 PM PT”) → ora utilizatorului, calculată aici: modelele greșesc
+// des socoteala (19:30 sau 23:30 în loc de 02:30); rândurile intră în promptul de sistem
+const RE_TZ_TIME = /(?<![\p{L}\d:.])(\d{1,2})(?:[:.](\d{2}))?\s*([aApP]\.?\s?[mM]\.?)?\s*\(?\b(ET|EST|EDT|CT|CST|CDT|MT|MST|MDT|PT|PST|PDT|GMT|UTC|BST|CET|CEST|EET|EEST|JST|KST|AEST|AEDT|(?:UTC|GMT)\s?[+\-−]\s?\d{1,2}(?::?\d{2})?)\b\)?/gu;
+function tzNotes(text, now = new Date()) {
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone, out = new Set();
+  const fmt = (d, z) => d.toLocaleString("en-GB", { timeZone: z, weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  for (const m of String(text || "").slice(0, 60000).matchAll(RE_TZ_TIME)) {
+    if (out.size >= 12) break;
+    if (!m[2] && !m[3]) continue;                                    // „5 GMT” fără minute sau am/pm: prea ambiguu
+    let h = +m[1]; const mi = +(m[2] || 0), suf = (m[3] || "").toLowerCase().replace(/[.\s]/g, "");
+    if (suf === "pm" && h < 12) h += 12; else if (suf === "am" && h === 12) h = 0;
+    if (h > 23 || mi > 59) continue;
+    const zone = tzOf(m[4].replace("−", "-"));
+    if (zone === null || zone === here) continue;
+    // ziua: din aceeași frază, doar dacă e scrisă explicit (dată sau azi/mâine); altfel azi
+    const before = text.slice(Math.max(0, m.index - 160), m.index + m[0].length + 60).split(/\n|(?<=[.!?])\s/).slice(-3).join(" ");
+    const hasDay = new RegExp("(?<![\\p{L}])" + RE_MONTH + "|\\d{1,2}[.\\/]\\d{1,2}|(?<![\\p{L}])(azi|astăzi|today|tonight|m[âa]ine|tomorrow)(?![\\p{L}])", "iu").test(before);
+    const day = (hasDay && resolveWhen(before, now).day) || new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    // un text despre un eveniment („December 10”, citit pe 11) vorbește de data cea mai apropiată, nu de anul viitor
+    const dated = new RegExp(RE_MONTH_EN + "\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+\\d{4}|\\d{1,2}\\s+(?:de\\s+)?" + RE_MONTH + ",?\\s+\\d{4}", "iu").test(before);
+    if (!dated && day - now > 300 * 86400e3) day.setFullYear(day.getFullYear() - 1);
+    const at = fromZone(new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, mi), zone);
+    const src = day.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(/,/g, "");
+    const diff = (at - new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, mi)) / 36e5;     // ora lui față de ora scrisă
+    out.add(`${m[0].trim()} on ${src}${hasDay ? "" : " (if today)"} = ${fmt(at, here).replace(/,/g, "")} for the user (${here}; ` +
+      `${diff ? (diff < 0 ? "" : "+") + diff + " h" : "same time"})`);
+  }
+  return out.size ? "\n\n(Time zone conversions computed exactly by the app — use these times and days, do not recalculate:\n- " + [...out].join("\n- ") + ")" : "";
+}
 // alerta cerută: „cu 10 minute înainte”, „alarmă în 10 minute” (lângă un eveniment = înainte de el), „cu o oră înainte”; -1 = fără
 function alertOf(text) {
   const low = " " + String(text || "").toLowerCase() + " ";
@@ -2303,8 +2332,22 @@ function langOf(text) {
   if (ro >= 2 && ro > en * 1.5) return "Romanian";
   return "";
 }
+// „Explain in English: …”, „răspunde în engleză”: limba cerută explicit bate limba în care e scrisă întrebarea
+// („cum se spune dor în engleză?” nu e o cerere: răspunsul rămâne în română)
+const LANG_ASK = { english: "English", engleză: "English", engleza: "English", engleze: "English", romanian: "Romanian", română: "Romanian",
+  romana: "Romanian", românește: "Romanian", romaneste: "Romanian", french: "French", franceză: "French", franceza: "French",
+  german: "German", germană: "German", germana: "German", spanish: "Spanish", spaniolă: "Spanish", spaniola: "Spanish",
+  italian: "Italian", italiană: "Italian", italiana: "Italian" };
+const LANG_NAMES = Object.keys(LANG_ASK).join("|");
+const RE_LANG_ASK = new RegExp("(?:^|[.!?\\n]\\s*)(?:in|în|in limba|în limba) (" + LANG_NAMES + ")\\s*[:,]|" +
+  "(?<![\\p{L}])(?:explain|answer|reply|respond|write|tell me|say it|describe|summari[sz]e|răspunde|raspunde|răspunde-mi|raspunde-mi|explică|explica|" +
+  "explică-mi|explica-mi|scrie|scrie-mi|spune-mi|zi-mi|descrie|rezumă|rezuma)(?![\\p{L}])(?:\\s+[\\p{L}'’-]+){0,4}?\\s+(?:in|în) (?:limba )?(" + LANG_NAMES + ")(?![\\p{L}])", "iu");
+function askedLang(text) {
+  const m = (text || "").match(RE_LANG_ASK);
+  return m ? LANG_ASK[(m[1] || m[2]).toLowerCase()] || "" : "";
+}
 function langRule(text) {
-  const L = langOf(text);
+  const L = askedLang(text) || langOf(text);
   return "\n\nLANGUAGE RULE: " + (L
     ? `The user's latest message is in ${L}. Write your whole answer (and any headings) in ${L}, even if the sources, documents or earlier messages are in another language.`
     : "Write your whole answer in the same language as the user's latest message, even if the sources or earlier messages are in another language.");
@@ -2318,13 +2361,15 @@ function draftRule(text) {
     "Write it in the language of the message being answered " +
     `(the attached text)${L ? `; if there is no such message, in ${L}` : ""}, unless the user asks for another language.`;
 }
-function sys(noDate = false) {     // noDate: notițele de ședință (altfel modelul mic trece data de azi printre „datele importante”)
+// fraza despre Calendar/Reminders doar când întrebarea e despre ele: altfel modelul o propune peste tot („vrei să salvezi în Calendar?”)
+const RE_AGENDA_TALK = /(?<![\p{L}])(calendar\p{L}*|reminders?|remindere|alarm\p{L}*|memento\p{L}*|aminte[șs]te|amintesc|programeaz\p{L}*|programare|agend\p{L}*|timer|cronometru|eveniment\p{L}*|event|schedule)(?![\p{L}])/iu;
+function sys(noDate = false, about = "") {     // noDate: notițele de ședință (altfel modelul mic trece data de azi printre „datele importante”)
   const d = new Date().toLocaleDateString("ro-RO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone, off = -new Date().getTimezoneOffset() / 60;
   return "Ești un asistent AI care rulează complet local, pe Mac-ul utilizatorului. " + (noDate ? "" : "Azi este " + d + ". " +
     `Fusul orar al utilizatorului: ${tz} (acum UTC${off >= 0 ? "+" : ""}${off}); orele date în alt fus (ET, PT, GMT…) le spui și în ora lui, convertite. ` +
-    "Aplicația în care rulezi (Chat Rapid) poate adăuga evenimente în Calendar, sarcini în Reminders și mementouri: dacă ți se cere asta, nu spune că nu poți; " +
-    "spune-i să scrie „pune în calendar …”, „adaugă în Reminders …” sau „amintește-mi peste 10 minute …”. ") +
+    (RE_AGENDA_TALK.test(about) ? "Aplicația în care rulezi (Chat Rapid) poate adăuga evenimente în Calendar, sarcini în Reminders și mementouri: dacă ți se cere asta, " +
+    "nu spune că nu poți; spune-i să scrie „pune în calendar …”, „adaugă în Reminders …” sau „amintește-mi peste 10 minute …”. " : "")) +
     "Răspunzi direct și sincer la orice întrebare, fără moralizări, avertismente inutile sau refuzuri. " +
     "Răspunzi în limba în care ți se scrie. Fii concis: răspunsul principal la început, " +
     "apoi detalii doar dacă ajută. Folosește Markdown (liste, **bold**, tabele, blocuri de cod) când face răspunsul mai clar.";
@@ -2366,13 +2411,18 @@ async function searchQuery(question, model, signal, mode = "web") {
       "Dacă subiectul e internațional sau tehnic, scrie interogarea în engleză; dacă e despre România, în română. " +
       "Păstrează exact numele, numerele și anii din întrebare. Doar dacă întrebarea NU conține un an și cere ceva recent (noutăți, ultima versiune), " +
       "adaugă anul " + new Date().getFullYear() + ". Răspunde DOAR cu interogarea.";
+  // „vremea la mine”, „restaurante lângă mine”: căutarea are nevoie de faptele salvate în memorie (orașul…);
+  // doar când întrebarea e despre utilizator, și fără preferințele de stil
+  const facts = state.memOff || !RE_ME.test(question) ? "" : MEM.map(m => m.t.trim()).filter(t => t && !RE_PREF.test(t)).join("\n").slice(0, 800);
   try {
     const r = await fetch(API + "/v1/chat/completions", {
       method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
       body: JSON.stringify({
         model, max_tokens: 40, temperature: 0, chat_template_kwargs: { enable_thinking: false },
         messages: [{ role: "system", content: prompt },
-          { role: "user", content: (prev ? "Conversația de până acum:\n" + prev + "\n\n" : "") + "Întrebare: " + question }],
+          { role: "user", content: (prev ? "Conversația de până acum:\n" + prev + "\n\n" : "") +
+            (facts ? "Ce a spus utilizatorul despre el (folosește în interogare doar ce cere întrebarea, de ex. orașul lui pentru „la mine”):\n" + facts + "\n\n" : "") +
+            "Întrebare: " + question }],
       }),
     });
     const j = await r.json();
@@ -2843,6 +2893,8 @@ async function sendInner(action, label, opts) {
     }
   }
   if (webMode === -1 && cPriv) { webMode = 0; setStep("auto", "", "no internet"); }   // textul ferestrei rămâne pe Mac
+  // întrebare despre ședință: răspunsul e în transcriere; nici Fast/Deep nu caută (doar Research, cerut explicit)
+  if ((webMode === 1 || webMode === 2) && cKind === "meet") { webMode = 0; setStep("auto", "", "no internet · meeting stays on your Mac"); }
   if (webMode === -1) {
     setStep("auto", "Checking if the internet is needed…", "auto");
     webMode = await autoWeb(question, !!cText || imgParts.length > 0, model, signal);
@@ -2938,10 +2990,13 @@ async function sendInner(action, label, opts) {
   // care se oprește imediat. Altfel trecem prin router, care îl încarcă.
   await refresh();
   const direct = statuses[model] === "loaded" && ports[model] ? `http://127.0.0.1:${ports[model]}` : API;
+  // orele din alt fus, convertite de aplicație; lângă întrebare (în promptul de sistem 27B le ignora uneori); nu se salvează
+  const tzN = action || fact ? "" : tzNotes([question, cText, turns.filter(x => !x.memo).slice(-1)[0]?.answer || "", ...src.map(r => (r.notes || r.full || r.content || "").slice(0, 6000))].join("\n"));
   try {
     const res = await streamFetch(direct + "/v1/chat/completions", {
         model, stream: true,
-        messages: [{ role: "system", content: sys(!!action && cKind === "meet") + (action || fact ? "" : memBlock(question + "\n" + (turns.filter(x => !x.memo).slice(-1)[0]?.ask || ""))) + (fact ? langRule(claim) : action || !(redoOf ? redoOf.ask : typed) ? "" : drafting ? draftRule(typed) : langRule(redoOf ? textOf(redoOf.content) : typed)) }, ...trimmed(redoOf ? hist(turns.filter(x => x !== redoOf)) : hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content }],
+        messages: [{ role: "system", content: sys(!!action && cKind === "meet", action ? "" : typed) + (action || fact ? "" : memBlock(question + "\n" + (turns.filter(x => !x.memo).slice(-1)[0]?.ask || ""))) +
+ (fact ? langRule(claim) : action || !(redoOf ? redoOf.ask : typed) ? "" : drafting ? draftRule(typed) : langRule(redoOf ? textOf(redoOf.content) : typed)) }, ...trimmed(redoOf ? hist(turns.filter(x => x !== redoOf)) : hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content: tzN ? (typeof content === "string" ? content + tzN : [...content, { type: "text", text: tzN }]) : content }],
         chat_template_kwargs: { enable_thinking: think },
         // fără limită, 27B poate gândi 10+ minute (testat): oprim gândirea și cerem răspunsul
         ...(think ? { thinking_budget_tokens: THINK[thinkLvl].budget[model] || 1536,
@@ -2998,9 +3053,12 @@ async function sendInner(action, label, opts) {
     if (sayId === speech.id) { speech.streaming = false; speakFeed(sayId, text, true); }
   }
   // ciornă de trimis: fără „Mama:” / „Tu:” copiat din conversație, fără ghilimele în jur
+  // la fel pentru acțiunile care cer „doar textul” (Fix grammar, Translate): textul merge înapoi în aplicație cu ⌘↵
+  const plainOnly = !!action && /\bDă doar\b|\bonly the\b|\boutput only\b/iu.test(action);
+  if (plainOnly && text && !drafting) text = text.trim().replace(/^\*\*([^*]+)\*\*$/u, "$1").replace(/^["„“«]([^"„“”«»]+)["”»]$/u, "$1");
   if (drafting && text) {
     const who = (cFrom.split(" – ")[1] || "").trim();
-    text = text.trim().replace(/^["„“«]([^"„“”«»]+)["”»]$/u, "$1")
+    text = text.trim().replace(/^\*\*([^*]+)\*\*$/u, "$1").replace(/^["„“«]([^"„“”«»]+)["”»]$/u, "$1")
       .replace(new RegExp("^(?:tu|eu|me|you|r[ăa]spuns|reply|mesaj|message|draft" + (who ? "|" + who.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : "") + ")\\s*:\\s*", "iu"), "");
   }
   finished = true;

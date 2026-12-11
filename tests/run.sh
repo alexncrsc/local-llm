@@ -25,7 +25,14 @@ print("const FX = " + json.dumps({f.replace(".", "_"): base64.b64encode(open(os.
 print("const fxFile = (k, name, type = '') => new File([Uint8Array.from(atob(FX[k]), c => c.charCodeAt(0))], name, { type });")
 PY
 SUP="$(mktemp -d "${TMPDIR:-/tmp}/chatrapid-test.XXXXXX")"; export CAPTURE="$SUP/capture"; mkdir -p "$CAPTURE"
-trap 'pkill -f "$B/harness" 2>/dev/null || true' EXIT
+# serverul de embeddings pornit de harness (căutarea după sens) se oprește la final; cel al aplicației tale rămâne
+EMB_BEFORE="$(pgrep -f 'embeddinggemma-2-Q8_0.gguf --embedding' | tr '\n' ' ' || true)"
+cleanup() {
+  pkill -f "$B/harness" 2>/dev/null || true
+  for p in $(pgrep -f 'embeddinggemma-2-Q8_0.gguf --embedding' || true); do [[ " $EMB_BEFORE " == *" $p "* ]] || kill "$p" 2>/dev/null || true; done
+  rm -rf "$SUP"
+}
+trap cleanup EXIT
 python3 -I - "$B/steps.json" "$FILTER" lib.js "$B/fixtures.js" $FILES <<'PY'
 import json, sys
 out, flt, *files = sys.argv[1:]
@@ -37,5 +44,6 @@ steps = [{"wait": 1.5},
          {"js": "JSON.stringify(window.__T.results)", "print": True}]
 json.dump(steps, open(out, "w"), ensure_ascii=False)
 PY
-CHATRAPID_SUPPORT="$SUP" LLMROOT="$R" "$B/harness" "$B/steps.json" "$B/shots" > "$B/out-$MODE.log" 2>&1 || true
+# caffeinate -i -s: Mac-ul nu adoarme cât rulează (în sleep, ceasul sare și testele live expiră); doar pe durata rulării
+CHATRAPID_SUPPORT="$SUP" LLMROOT="$R" caffeinate -i -s "$B/harness" "$B/steps.json" "$B/shots" > "$B/out-$MODE.log" 2>&1 || true
 python3 -I report.py "$B/out-$MODE.log" "$B/report-$MODE.txt"

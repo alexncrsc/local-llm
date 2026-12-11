@@ -3,6 +3,7 @@
 
 Rulat automat de start-chat.sh; poate fi rulat oricând (actualizează, nu dublează).
 """
+import os
 import json
 import urllib.request
 
@@ -31,9 +32,12 @@ THINKING = {
     },
 }
 
+MODELS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models")
+MMPROJ = {BIG: "Qwen3.8-27B-abliterated-mmproj-Q8_0.gguf", SMALL: "Qwen3.5-9B-abliterated-mmproj-Q8_0.gguf"}
+
 def caps(base):
-    # imagini doar pe 27B (are mmproj)
-    return {"vision": base == BIG, "file_upload": True, "web_search": True, "citations": True}
+    # imagini: modelul vede doar dacă are proiectorul (mmproj) pe disc, ca în models-ini.sh
+    return {"vision": os.path.exists(os.path.join(MODELS, MMPROJ.get(base, ""))), "file_upload": True, "web_search": True, "citations": True}
 
 
 PRESETS = [

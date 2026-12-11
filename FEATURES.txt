@@ -56,7 +56,8 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
 - Doar poze: modul „Doar poze” din butonul Internet sau o cerere scurtă ca „poze cu tigri” / „arată-mi imagini cu Parisul”
   → doar o galerie de 16 imagini, fără text de la model (~1 s). „poze cu X și spune-mi…” sau o întrebare cu „?” primește și text.
 - Click în afara panoului îl ascunde instant (swipe-ul între desktopuri îl lasă pe desktopul lui).
-- Butonul + (⌘O): adaugi imagini sau documente (PDF, Word, text) în conversație; conversație nouă = creionul din dreapta sus (⌘N).
+- Butonul + (⌘O): adaugi imagini sau documente (PDF, Word, RTF, text) în conversație (și trase în fereastră; fișierele
+  binare necunoscute, ca un .zip, sunt refuzate cu un mesaj); conversație nouă = creionul din dreapta sus (⌘N).
 - Răspunsul curge lin; întrebarea nouă urcă sus, răspunsul sub ea; poți derula liber în timp ce scrie.
 - Pașii de lucru: doar pasul curent, discret.
 - Status: punctul portocaliu = modelul e încărcat și gata.
@@ -111,7 +112,7 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   înregistrează microfonul tău și sunetul Mac-ului (ceilalți din Zoom, Meet, Teams, WhatsApp…) și le transcrie local cu
   Whisper, replică cu replică, separat: Me (tu) / Them (ceilalți). Bara ședinței arată timpul, cine vorbește acum și ultima frază.
   - în timpul ședinței întrebi „ce a zis despre buget?” / „what did they decide about the launch?” → răspunde din ce s-a
-    spus până atunci (fără internet)
+    spus până atunci (fără internet, chiar dacă Internet e pe Fast/Deep)
   - ■ Stop → notes (sau ⌘⇧M / „stop the meeting”): conversație nouă cu transcrierea întreagă (cu minutul [m:ss]), apoi
     notițele: Pe scurt, Decizii, Sarcini (cine – ce – până când), Cifre și date, Întrebări deschise. Sunt scrise în limba în
     care s-a vorbit cel mai mult (Whisper o detectează) și au la fiecare decizie/sarcină minutul, ca să le verifici în transcriere.
@@ -146,6 +147,7 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   I prefer short answers” → se salvează instant, fără model; „uită …” / „forget …” scoate faptul. În panou le vezi,
   editezi, ștergi sau oprești. Preferințele (stil, lungime, limbă) se aplică mereu; celelalte fapte doar când întrebarea
   e despre tine (eu/meu/-mi/my/me) sau are legătură cu ele, ca să nu apară unde n-au ce căuta. Nu intră în acțiunile pe text.
+  La o întrebare despre tine cu căutare web („ce vreme e mâine la mine?”) căutarea folosește faptul potrivit (orașul).
 - Istoric (⌘Y): conversațiile se salvează singure (ultimele 150), cu căutare; click = continui
   - căutare după sens: sub rezultatele pe cuvinte apare „By meaning”, cu conversațiile despre același lucru chiar dacă
     ai folosit alte cuvinte sau altă limbă („mâncare cu varză” → rețeta de sarmale; „advertising budget” → bugetul de
@@ -166,7 +168,10 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   gândirea stă pliată (și cât gândește), doar cu cronometru; click pe ea ca s-o vezi; barele de pe buton arată nivelul
 - Progres vizibil: un singur rând cu pasul curent (Searching the web… · Reading pages 3 of 4…)
 - Buton Stop (pătrat, lângă stare) cât lucrează: oprește pe loc, în orice fază (căutare, pagini, Research, gândire, scris)
-- Limba răspunsului = limba în care scrii sau vorbești (din dictare se ia limba detectată de Whisper)
+- Limba răspunsului = limba în care scrii sau vorbești (din dictare se ia limba detectată de Whisper); o cerere explicită
+  („Explain in English: …”, „răspunde în engleză”) are prioritate
+- Orele din alt fus orar (în întrebare, text atașat sau surse: „7:30 PM ET”) sunt convertite exact de aplicație la ora ta,
+  nu de model (care greșea socoteala)
 - Interfața e în engleză
 - Lucrează și cu fereastra ascunsă: iconița din bara de sus arată 💬 cât scrie, iar la final
   primești o notificare macOS (click → redeschide fereastra)
@@ -179,7 +184,8 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   - Oprește tot / Pornește serverul
   - Preluarea textului selectat, readucerea ferestrei la mijloc
   - ✨ = model în memorie, 🌙 = memorie liberă, ⏳ = se încarcă
-- Dacă serverul e oprit, ⌥Space îl pornește singur
+- Dacă serverul e oprit, ⌥Space îl pornește singur; dacă trimiți o întrebare cât e oprit, îl pornește și întrebarea
+  rămâne în casetă (↵ din nou peste câteva secunde)
 - Semnată cu un certificat local stabil: permisiunile (Accessibility, microfon) nu se mai cer
   din nou după fiecare recompilare
 - Dezinstalare: ./install-quick.sh --remove
@@ -240,3 +246,5 @@ TEHNIC
 - Open WebUI + SearXNG în Docker, porturi legate doar de 127.0.0.1
 - Fără secrete în git; cheia SearXNG se generează local la instalare
 - Agent de research separat (research.sh) pentru rapoarte cu citări
+- Teste Chat Rapid: ./tests/run.sh unit (fără model, ~1 min) și ./tests/run.sh live [filtru] (cu routerul, ~1 oră);
+  rulează într-o fereastră invizibilă, cu istoric separat și Calendar/Reminders/sunet/tastare înlocuite cu variante false
