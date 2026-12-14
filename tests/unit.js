@@ -348,6 +348,41 @@ tt("server down: clear error, server started, question kept in the box", async (
   q.value = "";
 }, { timeout: 25 });
 
+/* ---------- chip „+ window: …”: click → textul ferestrei se atașează ---------- */
+tt("window chip: shown for an app window, click attaches its text", async () => {
+  ttFresh(); await ttCalls();
+  setWindow("Finder", "Proiecte", 4242);
+  const chip = $("ctx").querySelector("[data-page]");
+  ttOk(chip && !$("ctx").hidden, "no chip");
+  ttHas(chip.textContent, /\+ window: Finder – Proiecte/, "chip label");
+  const text = "Factura-Octombrie.pdf  12 KB\nContract-Chirie-2026.docx  30 KB\nbuget_trimestru3.xlsx  8 KB";
+  await ttFake("windowText", { text, how: "ax", title: "Proiecte" });
+  chip.click();
+  await ttUntil(() => ctx.text, 3000, 50);
+  ttEq(ctx.text, text, "attached text"); ttEq(ctx.kind, "win", "kind");
+  ttHas(ctx.from, /Finder – Proiecte/, "from");
+  const c = (await ttCalls()).find(c => c.cmd === "windowText");
+  ttEq(c?.pid, 4242, "pid sent to native");
+  ttHas($("ctx").textContent, /Finder – Proiecte: “Factura/, "attached chip");
+  ttOk(!$("ctx").querySelector("[data-page]"), "offer chip still there");
+  await ttFake("windowText", { text: "", why: "harness" });
+  ctx.text = ""; ctx.from = ""; ctx.kind = ""; setWindow("", "", 0);
+});
+tt("window chip: unreadable window → clear message, nothing attached", async () => {
+  ttFresh();
+  for (const [r, re] of [[{ text: "", why: "noaccess" }, /Accessibility/], [{ text: "", why: "screen" }, /Screen/], [{ text: "abc", why: "no window on screen" }, /Couldn't read/]]) {
+    setWindow("Finder", "", 7);
+    await ttFake("windowText", r);
+    $("ctx").querySelector("[data-page]").click();
+    await ttUntil(() => !pageLoading, 3000, 50);
+    ttEq(ctx.text, "", "attached anyway");
+    ttHas(flashMsg, re, "message");
+  }
+  await ttFake("windowText", { text: "", why: "harness" });
+  setWindow("", "", 0);
+  ttOk($("ctx").hidden, "chip without a window");
+});
+
 /* ---------- fișiere atașate (trase în fereastră) ---------- */
 for (const [k, name, type] of [["doc_docx", "raport.docx", ""], ["doc_rtf", "raport.rtf", "text/rtf"], ["doc_pdf", "raport.pdf", "application/pdf"], ["doc_txt", "raport.txt", "text/plain"]])
   tt(`files: ${name} → its text is attached`, async () => {

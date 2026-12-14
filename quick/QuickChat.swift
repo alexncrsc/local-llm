@@ -690,9 +690,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             if AXUIElementCopyAttributeValue(app, a as CFString, &v) == .success, let w = v,
                CFGetTypeID(w) == AXUIElementGetTypeID() { return (w as! AXUIElement) }
         }
+        // doar ferestre adevărate: Finder fără ferestre listează aici desktopul (AXScrollArea pe tot ecranul)
         var v: CFTypeRef?
         if AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &v) == .success,
-           let ws = v as? [AXUIElement] { return ws.first }
+           let ws = v as? [AXUIElement] {
+            return ws.first { w in
+                var r: CFTypeRef?
+                return AXUIElementCopyAttributeValue(w, kAXRoleAttribute as CFString, &r) == .success && r as? String == kAXWindowRole
+            }
+        }
         return nil
     }
 
@@ -796,6 +802,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             nodes += 1
             let v = info(e)
             let role = v[0] as? String ?? "", sub = v[1] as? String ?? ""
+            // Finder (iconițe, desktop): fișierele sunt imagini cu AXFilename; numele lor e conținutul ferestrei
+            if role == "AXImage" {
+                if let f = attr(e, "AXFilename") as? String, !f.isEmpty { emit(f); newline() }
+                return
+            }
             if skip.contains(role) || sub == "AXSecureTextField" { return }
             let kids = v[5] as? [AXUIElement] ?? []
             switch role {
@@ -3023,7 +3034,10 @@ if let i = argv.firstIndex(of: "--test-window"), i + 2 < argv.count {
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + (target == "self" ? 1.2 : 0)) {
         let t0 = Date()
-        AppDelegate.windowText(pid: pid, forceOCR: forceOCR) { r in
+        let axOnly: (Int32, Bool, @escaping ([String: Any]) -> Void) -> Void = { p, _, done in
+            let r = AppDelegate.windowTextAXSync(pid: p); done(["text": r["text"] ?? "", "how": "ax-only", "why": r["why"] ?? ""])
+        }
+        (argv.contains("--ax") ? axOnly : { AppDelegate.windowText(pid: $0, forceOCR: $1, done: $2) })(pid, forceOCR) { r in
             let t = r["text"] as? String ?? ""
             var info: [String: Any] = ["chars": t.count, "lines": t.components(separatedBy: "\n").count, "how": r["how"] ?? "",
                                        "why": r["why"] ?? "", "cut": r["cut"] ?? false, "ms": Int(Date().timeIntervalSince(t0) * 1000),
