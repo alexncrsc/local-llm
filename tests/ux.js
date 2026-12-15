@@ -325,3 +325,17 @@ tt("layout: the toolbar fits on one row from the minimum width (520) up", async 
   }
   await uxSize(760, undefined, false);
 });
+tt("flow: rename a chat from the list (✎ or double-click), esc cancels", async () => {
+  await freshAll(); await fakeLLM({ answer: "Unu." }); q.value = "titlul vechi"; await send(); const id = convId;
+  await native("full", { on: true }); await ttUntil(() => $("hlist").querySelector(`.hrow[data-id="${id}"]`), 3000, 100);
+  $("hlist").querySelector(`.hrow[data-id="${id}"] [data-ren]`).click();
+  let inp = $("hlist").querySelector(".ren"); ttOk(inp && document.activeElement === inp, "no edit box");
+  inp.value = "Titlu nou ✨"; inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  await ttUntil(() => $("hlist").querySelector(`.hrow[data-id="${id}"] .t`)?.textContent === "Titlu nou ✨", 3000, 100);
+  ttEq(JSON.parse(await native("histLoad", { id })).turns[0].title, "Titlu nou ✨", "not saved");
+  $("hlist").querySelector(`.hrow[data-id="${id}"] .t`).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  inp = $("hlist").querySelector(".ren"); inp.value = "altceva"; inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await ttSleep(300); ttEq($("hlist").querySelector(`.hrow[data-id="${id}"] .t`).textContent, "Titlu nou ✨", "esc didn't cancel");
+  ttOk(isFull, "esc in the rename box left the full window");
+  await native("full", { on: false });
+});

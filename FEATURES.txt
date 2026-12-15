@@ -19,7 +19,15 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
 - Fereastra mare: butonul ⤢ din dreapta sus (⌘E) sau „Open full window” din iconița de sus. Același chat, aceleași funcții
   și același istoric, dar: chaturile salvate în stânga (click = deschide, căutare deasupra, inclusiv după sens),
   răspunsurile sus, întrebarea jos; fereastră normală (în Dock și ⌘Tab), redimensionabilă din margini, nu dispare când
-  treci în altă aplicație și nu se închide cu esc (⌘W o ascunde). ⌘E (butonul ⤡) te întoarce la fereastra mică.
+  treci în altă aplicație și nu se închide cu esc (⌘W sau butonul roșu o ascund). Are butoanele macOS stânga-sus
+  (roșu ascunde, galben minimizează în Dock, verde mărește) și o bară sus de unde o tragi ca s-o muți (dublu-click = mărește). ⌘E (butonul ⤡) te întoarce la fereastra mică.
+  Chaturile sunt grupate pe zile (Today / Yesterday / …); ✎ sau dublu-click pe un chat îl redenumește, × îl șterge.
+  Memoria, sarcinile, acțiunile și scurtăturile se deschid ca o foaie peste conversație (Done sau esc le închide).
+- Cât se scrie răspunsul, fereastra îl urmărește dacă ești jos; dacă ai urcat să citești, rămâi acolo și apare
+  „↓ Jump to latest”. Un răspuns oprit cu Stop e marcat „■ Stopped”, unul întrerupt de server „⚠ Cut off”; ambele au
+  „Try again”. Erorile modelului apar în clar, tot cu „Try again”. ↵ în timp ce răspunde îți spune că întâi esc.
+- Pe hover, orice buton își arată descrierea imediat. Statusul arată ce model folosește Auto (ex. „Auto · 9B ready”).
+- Un text sau document prea lung e tăiat la 40.000 de caractere, iar sub chip scrie asta.
 - Modelul: Auto · Fast (9B) · Smart (27B) (⌘0 / ⌘1 / ⌘2). Auto (implicit) alege la fiecare întrebare: Fast pentru
   majoritatea; Smart pentru cod, matematică, logică, fact-check, notițe de ședință, Research, gândire Medie/Lungă, texte
   atașate lungi (peste ~12.000 de caractere) sau întrebări lungi. O conversație începută pe Smart rămâne pe Smart; dacă
@@ -250,5 +258,6 @@ TEHNIC
 - Open WebUI + SearXNG în Docker, porturi legate doar de 127.0.0.1
 - Fără secrete în git; cheia SearXNG se generează local la instalare
 - Agent de research separat (research.sh) pentru rapoarte cu citări
-- Teste Chat Rapid: ./tests/run.sh unit (fără model, ~1 min) și ./tests/run.sh live [filtru] (cu routerul, ~1 oră);
+- Teste Chat Rapid: ./tests/run.sh unit (fără model, ~1 min), ./tests/run.sh ux (interfața: ~27 de stări în 5 mărimi, cu capturi
+  în tests/.build/ux-shots, plus fluxuri: scurtături, Stop, erori, comutări; model fals, ~3 min) și ./tests/run.sh live [filtru] (cu routerul, ~1 oră);
   rulează într-o fereastră invizibilă, cu istoric separat și Calendar/Reminders/sunet/tastare înlocuite cu variante false

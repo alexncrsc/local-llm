@@ -166,7 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         streamer = Streamer(web: web)
 
         // bandă invizibilă sus pentru mutat fereastra (dublu-click = înapoi la mijloc)
-        let strip = DragStrip(frame: NSRect(x: 0, y: blur.bounds.height - 14, width: blur.bounds.width, height: 14))
+        strip = DragStrip(frame: NSRect(x: 0, y: blur.bounds.height - 14, width: blur.bounds.width, height: 14))
         strip.autoresizingMask = [.width, .minYMargin]
         strip.onDouble = { [weak self] in self?.resetPlacement() }
         blur.addSubview(strip)
@@ -1335,6 +1335,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     // MARK: fereastra mare (⌘E): același chat, cu istoricul în stânga; fereastră normală (în Dock, ⌘Tab),
     // nu se ascunde când treci în altă aplicație și nu-și mai schimbă înălțimea după conținut
     var full = false
+    var strip: DragStrip!
+    // fereastra mare are bara de titlu macOS: butoanele roșu / galben / verde și o bandă de 36 px sus pentru mutat
+    func setChrome(_ on: Bool) {
+        if on { panel.styleMask.formUnion([.titled, .closable, .miniaturizable, .resizable]) }
+        else { panel.styleMask.subtract([.titled, .closable, .miniaturizable, .resizable]) }
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        let blur = panel.contentView!, h: CGFloat = on ? 36 : 14
+        strip.frame = NSRect(x: 0, y: blur.bounds.height - h, width: blur.bounds.width, height: h)
+        blur.layer?.cornerRadius = on ? 10 : 18
+    }
+    func windowShouldClose(_ sender: NSWindow) -> Bool { hidePanel(); return false }   // butonul roșu = ⌘W: o ascunde
     var fullFrame: NSRect? {
         get { guard let a = UserDefaults.standard.array(forKey: "fullFrame") as? [Double], a.count == 4 else { return nil }
               return NSRect(x: a[0], y: a[1], width: a[2], height: a[3]) }
@@ -1351,11 +1363,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let f = fullFrame.flatMap { fr in NSScreen.screens.contains { $0.visibleFrame.intersects(fr) } ? fr : nil }
                 ?? NSRect(x: vf.midX - w / 2, y: vf.midY - h / 2, width: w, height: h)
             panel.level = .normal
-            panel.styleMask.insert(.resizable)
+            setChrome(true)
             panel.collectionBehavior = [.fullScreenAuxiliary, .managed]
             panel.setFrame(f, display: true, animate: panel.isVisible)
         } else {
-            panel.styleMask.remove(.resizable)
+            setChrome(false)
             panel.level = .floating
             panel.collectionBehavior = [.fullScreenAuxiliary]
             let vf = (panel.screen ?? NSScreen.main!).visibleFrame
@@ -1462,7 +1474,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc func resetPlacement() {
-        if full { fullFrame = nil; full = false; setFull(true); return }    // dublu-click sus: fereastra mare înapoi la mijloc
+        if full { panel.zoom(nil); return }    // dublu-click pe bara de sus a ferestrei mari: mărește / revine, ca în macOS
         savedTopLeft = nil; anchorTopLeft = nil
         width = 760; userMaxH = nil
         UserDefaults.standard.removeObject(forKey: "panelWidth")
@@ -3282,6 +3294,15 @@ if let i = argv.firstIndex(of: "--test-full"), i + 1 < argv.count {
                 check("full: normal window in Dock/⌘Tab", d.panel.level == .normal && a.activationPolicy() == .regular && d.panel.styleMask.contains(.resizable))
                 check("full: big and on screen", f.width >= 640 && f.height >= 420 && vis.contains(f), "\(f) in \(vis)")
                 js("isFull && document.body.classList.contains('full') && !document.getElementById('side').hidden") { r in check("full: page in full layout", (r as? Bool) == true) }
+                let cb = d.panel.standardWindowButton(.closeButton)
+                check("full: red/yellow/green buttons visible", cb != nil && cb!.isHidden == false && cb!.window === d.panel
+                      && d.panel.standardWindowButton(.miniaturizeButton)?.isHidden == false && d.panel.standardWindowButton(.zoomButton)?.isHidden == false)
+                let cv = d.panel.contentView!, top = NSPoint(x: cv.bounds.midX, y: cv.bounds.height - 10)
+                check("full: top bar drags the window", cv.hitTest(top) === d.strip && d.strip.frame.height == 36, "\(d.strip.frame)")
+                if let fv = cv.superview, let rep = fv.bitmapImageRepForCachingDisplay(in: fv.bounds) {
+                    fv.cacheDisplay(in: fv.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path + ".png"))
+                }
                 f1 = NSRect(x: f.minX + 30, y: f.minY + 20, width: f.width - 120, height: f.height - 60)
                 d.panel.setFrame(f1, display: true); d.windowDidEndLiveResize(Notification(name: NSWindow.didEndLiveResizeNotification)) }),
         (0.4, { check("full: resize remembered", d.fullFrame == f1, "\(String(describing: d.fullFrame)) vs \(f1)")
@@ -3289,12 +3310,13 @@ if let i = argv.firstIndex(of: "--test-full"), i + 1 < argv.count {
                 js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', code: 'Escape', bubbles: true})); 1") { _ in } }),
         (1.0, { check("full: stays open on focus loss and esc", d.panel.isVisible)
                 d.setFull(false) }),
-        (0.8, { check("back to small: floating, out of the Dock, small width", d.panel.level == .floating && a.activationPolicy() == .accessory && abs(d.panel.frame.width - d.width) < 1, "\(d.panel.frame)")
+        (0.8, { check("back to small: no title bar buttons", !d.panel.styleMask.contains(.titled) && d.strip.frame.height == 14)
+                check("back to small: floating, out of the Dock, small width", d.panel.level == .floating && a.activationPolicy() == .accessory && abs(d.panel.frame.width - d.width) < 1, "\(d.panel.frame)")
                 js("!isFull && !document.body.classList.contains('full')") { r in check("back to small: page layout", (r as? Bool) == true) }
                 d.setFull(true) }),
         (0.8, { check("full again: same size and place", d.panel.frame == f1, "\(d.panel.frame) vs \(f1)")
-                d.hidePanel() }),
-        (0.6, { check("⌘W hides", !d.panel.isVisible); d.showPanel() }),
+                d.panel.standardWindowButton(.closeButton)?.performClick(nil) }),
+        (0.6, { check("red button hides (like ⌘W)", !d.panel.isVisible); d.showPanel() }),
         (0.8, { check("⌥Space brings the big window back as it was", d.panel.isVisible && d.full && d.panel.frame == f1, "\(d.panel.frame)")
                 d.setFull(false) }),
         (0.6, { }),

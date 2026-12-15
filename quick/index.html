@@ -270,12 +270,15 @@ body.full.drop #app { outline: 0; }
 #jump:hover { background: #3a3a3e; }
 .turn.hit { background: var(--faint); border-radius: 10px; transition: background 1.5s; }
 .hrow.cur { background: var(--faint); } .hrow.cur .t { font-weight: 500; }
+.hrow .ren { width: 100%; border: 0; outline: 1px solid var(--muted); border-radius: 5px; background: var(--chip); color: var(--fg); font: inherit; padding: 2px 5px; }
+.hrow .x[data-ren] { font-size: 12px; }
+button:focus-visible, [data-page]:focus-visible, .hrow:focus-visible { outline: 2px solid rgba(255,255,255,.55); outline-offset: 1px; }
 
 /* fereastra mare (⌘E): chaturile în stânga, răspunsurile sus, întrebarea jos */
 .bar .fullb { margin: 2px -4px 0 0; }
 #side { display: none; }
 body.full { display: flex; height: 100vh; }
-body.full #side { display: flex; flex-direction: column; gap: 8px; width: 270px; flex: none; padding: 22px 10px 10px;
+body.full #side { display: flex; flex-direction: column; gap: 8px; width: 270px; flex: none; padding: 46px 10px 10px;
   border-right: 1px solid var(--line); background: rgba(255,255,255,.025); }
 #snew { display: flex; align-items: center; gap: 8px; border: 0; background: var(--chip); color: var(--fg); border-radius: 8px;
   padding: 7px 10px; font: 500 13px -apple-system, sans-serif; text-align: left; }
@@ -289,9 +292,11 @@ body.full #hist .hrow .x { visibility: hidden; }
 body.full #hist .hrow:hover .x, body.full #hist .hrow.sel .x { visibility: visible; }
 body.full #app { flex: 1; min-width: 0; height: 100vh; max-height: none; }
 body.full #out { display: block; flex: 1; order: -1; border-top: 0; border-bottom: 1px solid var(--line);
-  padding: 12px max(24px, calc((100% - 860px) / 2)) 22px; }
+  padding: 44px max(24px, calc((100% - 860px) / 2)) 22px; }
+/* sus, 36 px: bara de titlu (trage ca să muți; butoanele macOS stânga-sus, peste listă) */
+body.full #app { position: relative; }
 body.full #out[hidden] { display: block !important; }
-body.full :is(#acts, #memp, #tasksp, #keys) { position: absolute; z-index: 20; top: 14px; left: 50%; transform: translateX(-50%);
+body.full :is(#acts, #memp, #tasksp, #keys) { position: absolute; z-index: 20; top: 44px; left: 50%; transform: translateX(-50%);
   width: min(880px, calc(100% - 40px)); max-height: calc(100% - 150px); overflow-y: auto; border: 1px solid var(--line); border-radius: 12px;
   background: #1a1a1d; box-shadow: 0 12px 40px rgba(0,0,0,.6); animation: fadein .15s; }
 body.full :is(#acts, #memp, #tasksp) .alist { max-height: none; }
@@ -1081,7 +1086,7 @@ function renderHist(keepScroll) {
   const row = (h, k) => `<div class="hrow${h.mean ? " mean" : ""}${histOpen && k === histSel ? " sel" : ""}${isFull && h.id === convId ? " cur" : ""}" data-id="${esc(h.id)}"${h.mean ? ` data-turn="${h.turn}"` : ""}>` +
     `<span class="t">${esc(h.title || "(untitled)")}${h.mean ? `<small>${esc(h.snip.replace(/\s*\n\s*/g, " · ").slice(0, 220))}</small>` : ""}</span>` +
     `<span class="d">${h.mean ? "" : `${LABEL[h.model] || ""} · ${h.n || 1} ${h.n === 1 ? "message" : "messages"} · `}${ago(h.updated || 0)}</span>` +
-    `<button class="x" data-del title="Delete">×</button></div>`;
+    (h.mean ? "" : `<button class="x" data-ren title="Rename">✎</button>`) + `<button class="x" data-del title="Delete">×</button></div>`;
   const waiting = !!f && f.length >= 3 && histMeanQ !== raw;
   // fereastra mare, fără căutare: pe zile (Today / Yesterday / …)
   const day0 = new Date().setHours(0, 0, 0, 0), D = 864e5;
@@ -1124,6 +1129,8 @@ $("hq").addEventListener("input", () => {
 });
 $("hlist").addEventListener("click", async e => {
   const row = e.target.closest(".hrow"); if (!row) return;
+  if (e.target.closest("[data-ren]")) { renameChat(row); return; }
+  if (e.target.closest(".ren")) return;
   if (e.target.closest("[data-del]")) {
     await native("histDelete", { id: row.dataset.id });
     histItems = histItems.filter(h => h.id !== row.dataset.id); histMean = histMean.filter(h => h.id !== row.dataset.id);
@@ -1132,6 +1139,30 @@ $("hlist").addEventListener("click", async e => {
   }
   loadConv(row.dataset.id, row.dataset.turn);
 });
+// redenumire pe loc: ↵ salvează, esc renunță
+function renameChat(row) {
+  const id = row.dataset.id, h = histItems.find(x => x.id === id); if (!h) return;
+  const t = row.querySelector(".t");
+  t.innerHTML = `<input class="ren" value="${esc(h.title || "")}" maxlength="100" spellcheck="false">`;
+  const inp = t.querySelector("input"); inp.focus(); inp.select();
+  let done = false;
+  const finish = async ok => {
+    if (done) return; done = true;
+    const title = inp.value.trim();
+    if (ok && title && title !== h.title) {
+      const raw = await native("histLoad", { id }); const c = raw && JSON.parse(raw);
+      if (c?.turns?.length) {
+        c.turns[0].title = title; h.title = title;
+        if (convId === id && turns[0]) turns[0].title = title;
+        await native("histSave", { id, data: JSON.stringify(c), meta: { title, updated: h.updated, model: h.model, n: h.n, text: h.text } });
+      }
+    }
+    renderHist(); (isFull && !histOpen ? q : $("hq")).focus();
+  };
+  inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); finish(true); } else if (e.key === "Escape") { e.preventDefault(); finish(false); } });
+  inp.addEventListener("blur", () => finish(true));
+}
+$("hlist").addEventListener("dblclick", e => { const row = e.target.closest(".hrow:not(.mean)"); if (row && !e.target.closest("button, input")) renameChat(row); });
 async function loadConv(id, turn) {
   const s = await native("histLoad", { id });
   if (!s) { flash("That chat no longer exists"); return; }
