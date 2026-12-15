@@ -4,6 +4,7 @@
 enum HarnessFake {
     static var calls: [[String: Any]] = []
     static var table: [String: Any] = [:]               // setat din teste: native("__fake", {cmd, value})
+    static var hooks: [String: ([String: Any]) -> Any] = [:]   // comenzi de test cu acces la fereastră (__shot, __size)
     static let offline = ProcessInfo.processInfo.environment["HARNESS_OFFLINE"] == "1"
     static let always: [String: Any] = [
         "open": true, "copy": true, "insert": ["ok": true], "meetStart": ["ok": true], "meetStop": true, "startBackend": true,
@@ -18,6 +19,7 @@ enum HarnessFake {
         calls.append(body)
         if cmd == "__fake" { table[body["name"] as? String ?? ""] = body["value"] ?? NSNull(); return true }
         if cmd == "__calls" { let c = Array(calls.dropLast()); if body["clear"] as? Bool == true { calls = [] }; return c }
+        if let h = hooks[cmd] { return h(body) }
         if let v = table[cmd] { return v }
         if cmd == "windowText", ProcessInfo.processInfo.environment["REAL_WINDOW"] == "1" { return nil }   // citire reală (doar metrici în teste)
         if cmd == "calAdd" { return ["ids": ["h-ev"], "where": "Harness", "echo": body] }
@@ -42,6 +44,27 @@ final class Harness {
         d.web.setValue(false, forKey: "windowOcclusionDetectionEnabled")
         d.panel.setFrame(NSRect(x: -4000, y: 200, width: d.width, height: 140), display: true)
         d.panel.orderFrontRegardless()
+        // captură din teste: native("__shot", {name}); mărime: native("__size", {w, h, full})
+        HarnessFake.hooks["__shot"] = { [unowned self] b in
+            let name = (b["name"] as? String ?? "shot").replacingOccurrences(of: "/", with: "-")
+            self.d.web.takeSnapshot(with: WKSnapshotConfiguration()) { img, _ in
+                if let img = img, let png = self.d.pngData(img) { try? png.write(to: URL(fileURLWithPath: self.outDir + "/" + name + ".png")) }
+            }
+            return true
+        }
+        // ⌘E / butonul ⤢: doar starea (fără mutat fereastra pe ecran și fără Dock)
+        HarnessFake.hooks["full"] = { [unowned self] b in
+            let on = b["on"] as? Bool ?? !self.d.full
+            self.d.full = on; self.d.callJS("setFull", on); return on
+        }
+        HarnessFake.hooks["__size"] = { [unowned self] b in
+            if let f = b["full"] as? Bool { self.d.full = f; self.d.callJS("setFull", f) }
+            let w = b["w"] as? Double ?? Double(self.d.panel.frame.width), h = b["h"] as? Double ?? Double(self.d.panel.frame.height)
+            if b["w"] != nil, !self.d.full { self.d.width = CGFloat(w) }
+            self.d.panel.setFrame(NSRect(x: -4000, y: 200, width: w, height: h), display: true)
+            if !self.d.full { self.d.resize(to: self.d.lastWanted) }
+            return true
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.next(0) }
     }
     func next(_ i: Int) {

@@ -2,14 +2,16 @@
 # Testele Chat Rapid, offscreen: fără sunet, fără taste, fără Calendar/Reminders reale, cu istoric izolat.
 #   ./tests/run.sh unit [filtru]    fără model (API pe un port gol), ~1–2 min
 #   ./tests/run.sh live [filtru]    cu routerul de modele pornit (:8080); schimbă modelul încărcat
+#   ./tests/run.sh ux [filtru]      interfața: stări, capturi (tests/.build/ux-shots), layout, fluxuri; model fals (fakellm.py)
 # filtru = regex pe numele cazurilor, ex. ./tests/run.sh unit calendar
 set -euo pipefail
 cd "$(dirname "$0")"; R="$(cd .. && pwd)"; B="$PWD/.build"
 MODE="${1:-unit}"; FILTER="${2:-}"
 case "$MODE" in
   unit) PORT=8091; FILES="unit.js"; export HARNESS_OFFLINE=1 ;;
+  ux) PORT=8092; FILES="ux.js"; export HARNESS_OFFLINE=1 ;;
   live) PORT=8080; FILES="live.js"; curl -sf http://127.0.0.1:8080/health >/dev/null || { echo "Routerul nu rulează: ./start-chat.sh" >&2; exit 1; } ;;
-  *) echo "folosire: $0 unit|live [filtru]" >&2; exit 2 ;;
+  *) echo "folosire: $0 unit|live|ux [filtru]" >&2; exit 2 ;;
 esac
 PORT=$PORT ./build.sh >/dev/null
 # fișiere de test generate local (Word, RTF, PDF, un binar), ajung în pagină ca base64 (fixtures.js)
@@ -33,6 +35,13 @@ cleanup() {
   rm -rf "$SUP"
 }
 trap cleanup EXIT
+SHOTS="$B/shots"
+if [[ "$MODE" == ux ]]; then
+  SHOTS="$B/ux-shots"; rm -rf "$SHOTS"; mkdir -p "$SHOTS"
+  python3 -I fakellm.py $PORT & FAKE=$!
+  trap 'kill $FAKE 2>/dev/null || true; wait $FAKE 2>/dev/null || true; cleanup' EXIT
+  for _ in $(seq 1 50); do curl -sf http://127.0.0.1:$PORT/health >/dev/null && break; sleep 0.1; done
+fi
 python3 -I - "$B/steps.json" "$FILTER" lib.js "$B/fixtures.js" $FILES <<'PY'
 import json, sys
 out, flt, *files = sys.argv[1:]
@@ -41,9 +50,10 @@ steps = [{"wait": 1.5},
          {"js": "localStorage.clear(); location.reload(); 'reset'", "wait": 2.5},
          {"js": code + "\n;ttRun(" + json.dumps(flt) + "); 'started'", "wait": 0.5},
          {"until": "window.__T && window.__T.done", "timeout": 7200},
+         {"js": "JSON.stringify({ux: window.__UX || {}})", "print": True},
          {"js": "JSON.stringify(window.__T.results)", "print": True}]
 json.dump(steps, open(out, "w"), ensure_ascii=False)
 PY
 # caffeinate -i -s: Mac-ul nu adoarme cât rulează (în sleep, ceasul sare și testele live expiră); doar pe durata rulării
-CHATRAPID_SUPPORT="$SUP" LLMROOT="$R" caffeinate -i -s "$B/harness" "$B/steps.json" "$B/shots" > "$B/out-$MODE.log" 2>&1 || true
+CHATRAPID_SUPPORT="$SUP" LLMROOT="$R" caffeinate -i -s "$B/harness" "$B/steps.json" "$SHOTS" > "$B/out-$MODE.log" 2>&1 || true
 python3 -I report.py "$B/out-$MODE.log" "$B/report-$MODE.txt"

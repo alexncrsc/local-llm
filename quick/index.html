@@ -5,7 +5,7 @@
 <title>Chat Rapid</title>
 <style>
 :root {
-  --fg: #ececee; --muted: #8b8b90; --faint: rgba(255,255,255,.05); --line: rgba(255,255,255,.08);
+  --fg: #ececee; --muted: #9a9aa0; --faint: rgba(255,255,255,.05); --line: rgba(255,255,255,.08);
   --accent: #f4f4f5; --accent-soft: rgba(255,255,255,.12); --code-bg: rgba(255,255,255,.05);
   --chip: rgba(255,255,255,.06); --ok: #ff9500; --warn: #d1d1d6; --off: #5a5a5e;
   color-scheme: dark;
@@ -20,16 +20,19 @@ body { margin: 0; background: transparent; color: var(--fg); overflow: hidden;
 /* bara de căutare */
 .bar { display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px 10px; }
 .bar > svg { flex: none; margin-top: 5px; color: var(--muted); }
+.bar > button { flex: none; }
 .bar .newc { margin: 2px -4px 0 -4px; }
 .bar .stopb { margin: 2px -2px 0 0; color: var(--fg); background: var(--faint); border-radius: 50%; width: 24px; height: 24px; }
 .bar .stopb:hover { background: var(--accent-soft); }
-#q { flex: 1; border: 0; outline: 0; resize: none; background: transparent; color: var(--fg);
+#q { flex: 1; min-width: 45%; border: 0; outline: 0; resize: none; background: transparent; color: var(--fg);
   font: 22px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; font-weight: 300;
   max-height: 160px; padding: 0; }
 #q::placeholder { color: var(--muted); opacity: .7; }
 
 /* controale */
-.controls { display: flex; align-items: center; gap: 2px; padding: 0 12px 10px 14px; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; row-gap: 4px; padding: 0 12px 10px 14px; }
+.controls > * { flex: none; }
+.controls > .spacer { flex: 1; }
 .seg { display: inline-flex; background: var(--chip); border-radius: 7px; padding: 2px; margin-right: 4px; }
 .seg button { border: 0; background: transparent; color: var(--muted); font: 600 10.5px -apple-system, sans-serif;
   padding: 3px 7px; border-radius: 5px; cursor: default; }
@@ -41,7 +44,7 @@ body { margin: 0; background: transparent; color: var(--fg); overflow: hidden;
 .tog .bd { position: absolute; right: 1px; bottom: 0; font: 700 8px -apple-system, sans-serif; color: var(--fg); }
 .tog.off svg { opacity: .55; }
 .dv { width: 1px; height: 14px; background: var(--line); margin: 0 5px; }
-#tip { position: absolute; z-index: 60; max-width: 290px; padding: 5px 9px; border-radius: 7px; pointer-events: none;
+#tip { position: fixed; z-index: 60; max-width: 290px; padding: 5px 9px; border-radius: 7px; pointer-events: none;
   background: #1c1c1e; border: 0.5px solid rgba(255,255,255,.12); color: var(--fg); font: 11.5px/1.35 -apple-system, sans-serif;
   box-shadow: 0 4px 14px rgba(0,0,0,.5); }
 #tip kbd { margin-left: 4px; }
@@ -57,7 +60,7 @@ body { margin: 0; background: transparent; color: var(--fg); overflow: hidden;
 #thinkbar button small { font-size: 10.5px; color: var(--muted); font-weight: 400; }
 #thinkbar button.on { background: rgba(255,255,255,.9); color: #0b0b0c; }
 #thinkbar button.on small { color: rgba(0,0,0,.6); }
-.status { flex: none; max-width: 300px; font-size: 11.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; }
+.status { flex: 0 1 auto; min-width: 0; max-width: 300px; font-size: 11.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; }
 .status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--off); }
 .dot.ok { background: var(--ok); } .dot.busy { background: var(--warn); animation: pulse 1s infinite; }
@@ -131,10 +134,15 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 .caret::after { content: ""; display: inline-block; width: 7px; height: 15px; background: var(--accent); vertical-align: -2px; margin-left: 2px; border-radius: 1px; animation: pulse .9s infinite; }
 
 .meta { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 11px; color: var(--muted); }
-.meta button { border: 0; background: transparent; color: var(--muted); font: 500 11px -apple-system, sans-serif; padding: 0; }
+.meta button { border: 0; background: transparent; color: var(--muted); font: 500 11px -apple-system, sans-serif; padding: 3px 4px; margin: -3px -4px; border-radius: 5px; min-height: 20px; }
+.meta button:hover { background: var(--faint); }
 .meta button:hover { color: var(--accent); }
 .meta button.primary { color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 2px 8px; }
 .meta .sep { flex: 1; }
+.meta .mark { color: var(--fg); background: var(--chip); border-radius: 5px; padding: 1px 6px; }
+.meta .mark.bad { color: #ff9f0a; }
+.err .retry { margin-left: 8px; border: 0; border-radius: 6px; padding: 2px 9px; background: var(--chip); color: var(--fg); font: 500 12px -apple-system, sans-serif; }
+.err .retry:hover { background: var(--accent-soft); }
 /* card de confirmare: Calendar / Reminders */
 .card { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--faint); font-size: 12.5px; display: grid; gap: 7px; }
 .card .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -153,6 +161,8 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 .card .done button:hover { color: var(--fg); }
 .card input[type=checkbox] { accent-color: #e9e9ec; }
 .card .item { display: grid; grid-template-columns: 18px 1fr auto; gap: 6px; align-items: center; }
+.card .adddue { background: transparent; border: 1px dashed var(--line); color: var(--muted); padding: 3px 9px; }
+.card .adddue:hover { color: var(--fg); border-color: var(--muted); }
 .act .n { font-size: 10px; color: var(--muted); margin-right: 4px; }
 /* editorul de acțiuni */
 :is(#acts,#memp,#tasksp) { border-top: 1px solid var(--line); padding: 10px 14px 14px; }
@@ -165,7 +175,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 :is(#acts,#memp,#tasksp) input[type=text], :is(#acts,#memp,#tasksp) textarea { border: 0; outline: 0; background: var(--chip); color: var(--fg); border-radius: 7px; padding: 5px 8px; font: 12.5px -apple-system, sans-serif; width: 100%; }
 :is(#acts,#memp,#tasksp) textarea { resize: none; min-height: 28px; line-height: 1.4; display: block; }
 :is(#acts,#memp,#tasksp) .ops { display: flex; gap: 2px; align-items: center; padding-top: 3px; }
-:is(#acts,#memp,#tasksp) .ops button, :is(#acts,#memp,#tasksp) .ahead button { border: 0; background: transparent; color: var(--muted); font: 500 12px -apple-system, sans-serif; padding: 2px 5px; border-radius: 5px; }
+:is(#acts,#memp,#tasksp) .ops button, :is(#acts,#memp,#tasksp) .ahead button { border: 0; background: transparent; color: var(--muted); font: 500 12px -apple-system, sans-serif; padding: 2px 5px; border-radius: 5px; min-width: 22px; min-height: 22px; }
 :is(#acts,#memp,#tasksp) .ops button:hover, :is(#acts,#memp,#tasksp) .ahead button:hover { color: var(--accent); }
 #memp .arow { grid-template-columns: 1fr auto; }
 #memp .ahead label { display: inline-flex; vertical-align: middle; }
@@ -183,7 +193,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 #meetbar .cap { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; }
 #meetbar .wc { white-space: nowrap; font-variant-numeric: tabular-nums; }
 #meetbar button { border: 0; background: var(--chip); color: var(--fg); border-radius: 7px; padding: 3px 9px; font: 12px -apple-system, sans-serif; white-space: nowrap; }
-#meetbar button.stop { background: #ff453a; color: #fff; }
+#meetbar button.stop { background: #c9271e; color: #fff; }
 #meetb.on { color: #ff453a; }
 #tasksp .trow { display: grid; grid-template-columns: 18px 1fr auto; gap: 5px 8px; align-items: start; padding: 7px 4px; border-radius: 8px; }
 #tasksp .trow:hover { background: var(--faint); }
@@ -208,12 +218,17 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 #app { position: relative; }
 #app::before { content: ""; position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line); }
 .drop #app { outline: 2px dashed var(--accent); outline-offset: -6px; border-radius: 18px; }
+body.drop::after { content: "Drop images or documents to add them to your question"; position: fixed; inset: 8px; z-index: 45; display: flex;
+  align-items: center; justify-content: center; border-radius: 14px; background: rgba(12,12,14,.8); color: var(--fg); font: 500 14px -apple-system, sans-serif; pointer-events: none; }
+body.full.drop #app { outline: 0; }
 
 /* context: text selectat, imagini */
 .ctx { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 0 18px 10px 50px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--accent-soft); border-radius: 8px; padding: 4px 4px 4px 9px; font-size: 12px; max-width: 330px; }
 .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip.pg { background: transparent; border: 1px dashed var(--line); color: var(--muted); padding: 4px 9px; font: 12px -apple-system, sans-serif; cursor: pointer; }
+.chip.pg { max-width: min(560px, 100%); }
+.chip.pg .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip.pg:hover { color: var(--fg); border-color: var(--muted); }
 .chip.pg.loading { color: var(--fg); border-style: solid; cursor: default; gap: 7px; }
 .chip.pg .spin { width: 10px; height: 10px; border-width: 1.5px; }
@@ -222,8 +237,9 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 .cnote { flex-basis: 100%; font-size: 12px; color: var(--muted); animation: fadein .2s; }
 .cnote.bad { color: #ff9f0a; }
 .chip img { height: 34px; border-radius: 5px; display: block; margin-left: -5px; }
-.chip .x, .hrow .x { border: 0; background: transparent; color: var(--muted); font-size: 14px; line-height: 1; padding: 0 4px; }
-.chip .x:hover, .hrow .x:hover { color: var(--fg); }
+.chip .x, .hrow .x { border: 0; background: transparent; color: var(--muted); font-size: 14px; line-height: 1; padding: 0;
+  min-width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.chip .x:hover, .hrow .x:hover { color: var(--fg); background: var(--accent-soft); }
 .act { border: 0; background: var(--chip); color: var(--fg); border-radius: 8px; padding: 5px 10px; font: 500 12px -apple-system, sans-serif; }
 .act:hover { background: var(--accent-soft); color: var(--accent); }
 .icon.rec { color: #ff453a; animation: pulse 1s infinite; }
@@ -249,6 +265,9 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 .hsec { font-size: 11px; color: var(--muted); padding: 10px 8px 4px; text-transform: uppercase; letter-spacing: .04em; }
 .hrow.mean .t small { display: block; color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
 .src.hist b::before { content: "💬 "; }
+#jump { position: absolute; z-index: 5; transform: translateX(-50%); border: 0.5px solid var(--line); border-radius: 14px; padding: 4px 12px;
+  background: #2a2a2d; color: var(--fg); font: 500 12px -apple-system, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.45); animation: fadein .2s; }
+#jump:hover { background: #3a3a3e; }
 .turn.hit { background: var(--faint); border-radius: 10px; transition: background 1.5s; }
 .hrow.cur { background: var(--faint); } .hrow.cur .t { font-weight: 500; }
 
@@ -264,18 +283,27 @@ body.full #side { display: flex; flex-direction: column; gap: 8px; width: 270px;
 #snew kbd { margin-left: auto; background: transparent; }
 body.full #side #hist { display: flex !important; flex-direction: column; flex: 1; min-height: 0; border-top: 0; padding: 0; }
 body.full #hlist { max-height: none; flex: 1; }
+body.full #hist .hrow { padding: 6px 6px 6px 8px; gap: 6px; }
 body.full #hist .hrow .d { display: none; }
-body.full #hist .hrow:hover .d, body.full #hist .hrow.sel .d { display: inline; }
+body.full #hist .hrow .x { visibility: hidden; }
+body.full #hist .hrow:hover .x, body.full #hist .hrow.sel .x { visibility: visible; }
 body.full #app { flex: 1; min-width: 0; height: 100vh; max-height: none; }
 body.full #out { display: block; flex: 1; order: -1; border-top: 0; border-bottom: 1px solid var(--line);
   padding: 12px max(24px, calc((100% - 860px) / 2)) 22px; }
-body.full :is(#acts, #memp, #tasksp, #keys) { order: -2; border-top: 0; border-bottom: 1px solid var(--line); }
+body.full #out[hidden] { display: block !important; }
+body.full :is(#acts, #memp, #tasksp, #keys) { position: absolute; z-index: 20; top: 14px; left: 50%; transform: translateX(-50%);
+  width: min(880px, calc(100% - 40px)); max-height: calc(100% - 150px); overflow-y: auto; border: 1px solid var(--line); border-radius: 12px;
+  background: #1a1a1d; box-shadow: 0 12px 40px rgba(0,0,0,.6); animation: fadein .15s; }
+body.full :is(#acts, #memp, #tasksp) .alist { max-height: none; }
+body.full #q { max-height: 40vh; }
 body.full #app::before { display: none; }
 body.full .bar { padding-top: 14px; }
 body.full #empty { display: flex; }
 #empty { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 100%; color: var(--muted); font-size: 13px; text-align: center; }
 #empty b { color: var(--fg); font: 300 22px -apple-system, "SF Pro Display", sans-serif; }
 #out.has #empty { display: none; }
+/* ferestre înguste (520–600 px): bara de jos rămâne pe un rând */
+@media (max-width: 600px) { .tog, .icon { width: 23px; } .seg button { padding: 3px 5px; } .dv { margin: 0 2px; } .controls { padding-left: 10px; padding-right: 8px; } }
 </style>
 </head>
 <body>
@@ -318,6 +346,7 @@ body.full #empty { display: flex; }
   <div id="memp" hidden></div>
   <div id="tasksp" hidden></div>
   <div id="out"></div>
+  <button id="jump" hidden>↓ Jump to latest</button>
   <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘0 / ⌘1 / ⌘2</kbd><span>model: Auto / Fast (9B) / Smart (27B)</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history (also by meaning: “cabbage food” finds the sarmale recipe)</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘E</kbd><span>full window (chats on the left) / back to small</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌘J</kbd><span>tasks & reminders (news, price watch…)</span><kbd>⌘⇧M</kbd><span>record a meeting → notes (decisions, tasks)</span><kbd>⌘⇧F</kbd><span>fact-check: typed / selected text or the last answer</span><kbd>⌘⇧R</kbd><span>read the last answer aloud (again: stop)</span><kbd>⌘L</kbd><span>use the window you came from (page, email, chat, terminal…)</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>hold right ⌥</kbd><span>dictate into any app (types at the cursor)</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
   <div id="tip" hidden></div>
 </div>
@@ -327,6 +356,22 @@ body.full #empty { display: flex; }
 const API = "http://127.0.0.1:8080";
 const $ = id => document.getElementById(id);
 const q = $("q"), out = $("out");
+// derulare: cât se scrie răspunsul, îl urmărim doar dacă ești jos; dacă ai urcat, rămâi acolo și apare „↓ Jump to latest”
+let stick = true, progScroll = false;
+const atBottom = () => out.scrollHeight - out.scrollTop - out.clientHeight < 48;
+function paintJump() {
+  const j = $("jump"), show = !out.hidden && out.classList.contains("has") && !atBottom() && out.scrollHeight - out.clientHeight > 120;
+  j.hidden = !show;
+  if (show) { const r = out.getBoundingClientRect(), a = $("app").getBoundingClientRect(); j.style.top = (r.bottom - a.top - 40) + "px"; j.style.left = (r.left - a.left + r.width / 2) + "px"; }
+}
+function follow() {
+  if (stick && busy && !atBottom()) { progScroll = true; out.scrollTop = out.scrollHeight; }
+  paintJump();
+}
+out.addEventListener("scroll", () => { if (progScroll) progScroll = false; else stick = atBottom(); paintJump(); });
+$("jump").onclick = () => { stick = true; progScroll = true; out.scrollTop = out.scrollHeight; paintJump(); q.focus(); };
+new MutationObserver(() => requestAnimationFrame(follow)).observe(out, { childList: true, subtree: true, characterData: true });
+window.addEventListener("resize", () => requestAnimationFrame(follow));
 const native = (cmd, data = {}) => window.webkit?.messageHandlers?.app
   ? window.webkit.messageHandlers.app.postMessage({ cmd, ...data }) : Promise.resolve(null);
 
@@ -391,20 +436,28 @@ function special(mode, msg) {
 }
 $("deep").onclick = () => special(3, "Research: multi-step research, report with sources (1–3 minutes)");
 $("pics").onclick = () => special(4, "Photos only: type what you want to see, get just images");
-// descrierea pe hover: instant, deasupra butonului (title-ul nativ apare greu)
-document.querySelectorAll(".controls button, #newc, #stopb").forEach(b => {
+// descrierea pe hover: instant, lângă element (title-ul nativ apare greu), pentru orice element cu title / data-tip
+let tipFor = null;
+function hideTip() { $("tip").hidden = true; tipFor = null; }
+function showTip(b) {
   if (b.title) { b.dataset.tip = b.title; b.removeAttribute("title"); }
-  b.addEventListener("mouseenter", () => {
-    const t = $("tip"), app = $("app").getBoundingClientRect(), r = b.getBoundingClientRect();
-    if (!b.dataset.tip) return;
-    t.textContent = b.dataset.tip; t.hidden = false;
-    t.style.left = Math.max(8, Math.min(app.width - t.offsetWidth - 8, r.left - app.left + r.width / 2 - t.offsetWidth / 2)) + "px";
-    const above = r.top - app.top - t.offsetHeight - 6;
-    t.style.top = (above >= 4 ? above : r.bottom - app.top + 6) + "px";
-  });
-  b.addEventListener("mouseleave", () => { $("tip").hidden = true; });
-  b.addEventListener("mousedown", () => { $("tip").hidden = true; });
+  const text = b.dataset.tip;
+  if (!text) { hideTip(); return; }
+  const t = $("tip"), r = b.getBoundingClientRect();
+  t.textContent = text.length > 320 ? text.slice(0, 320) + "…" : text; t.hidden = false; tipFor = b;
+  t.style.left = Math.max(6, Math.min(innerWidth - t.offsetWidth - 6, r.left + r.width / 2 - t.offsetWidth / 2)) + "px";
+  const above = r.top - t.offsetHeight - 6;
+  t.style.top = (above >= 4 ? above : Math.min(innerHeight - t.offsetHeight - 4, r.bottom + 6)) + "px";
+}
+document.addEventListener("mouseover", e => {
+  const b = e.target.closest?.("[title], [data-tip]");
+  if (b === tipFor) return;
+  if (!b || b.closest("#tip") || b.disabled) { hideTip(); return; }
+  showTip(b);
 });
+document.addEventListener("mouseout", e => { if (tipFor && !tipFor.contains(e.relatedTarget)) hideTip(); });
+document.addEventListener("mousedown", hideTip, true);
+document.addEventListener("scroll", hideTip, true);
 // panoul cu scurtături
 let keysOpen = false;
 function toggleKeys(on = !keysOpen) {
@@ -497,7 +550,11 @@ $("attach").onclick = async () => {
     else flash(`${f.name}: couldn't read the text (scanned?)`);
   }
   if (texts.length === 1) setContext(texts[0].text, texts[0].name);
-  else if (texts.length) setContext(texts.map(f => `=== ${f.name} ===\n${f.text.slice(0, Math.floor(40000 / texts.length))}`).join("\n\n"), `${texts.length} files`);
+  else if (texts.length) {
+    const per = Math.floor(40000 / texts.length), cut = texts.filter(f => f.text.length > per);
+    setContext(texts.map(f => `=== ${f.name} ===\n${f.text.slice(0, per)}`).join("\n\n"), `${texts.length} files`);
+    if (cut.length) noteCtx(`${cut.length === 1 ? cut[0].name + " is long" : cut.length + " documents are long"}: only the first ${per.toLocaleString("en-US")} characters ${cut.length === 1 ? "are" : "of each are"} used`);
+  }
   q.focus();
 };
 $("mic").onclick = () => rec ? micStop() : micStart();
@@ -547,19 +604,24 @@ function flash(msg) {
   clearTimeout(flashT); flashT = setTimeout(() => { flashMsg = null; paintStatus(); }, 5000);
 }
 function paintStatus() {
-  const dot = $("dot"), st = $("stat"), s = statuses[state.model];
+  const dot = $("dot"), st = $("stat");
+  // pe Auto: modelul pe care l-ar folosi acum (dacă cel obișnuit lipsește, celălalt)
+  let m = state.model;
+  if (state.auto) { m = pickModel({}).model; if (!(m in statuses) && serverUp) m = Object.keys(statuses).find(k => MODELS[k]) || m; }
+  const s = statuses[m], L = (state.auto ? "Auto · " : "") + LABEL[m];
   dot.className = "dot";
+  st.parentElement.title = "";
   if (rec) { dot.classList.add("busy"); st.textContent = pttHold ? "listening… release ⌥Space to send" : altHold ? "listening… release ⌥ when done" : "listening… click 🎤 when done"; return; }
   if (pttHold) { dot.classList.add("busy"); st.textContent = "starting microphone…"; return; }
   if (transcribing) { dot.classList.add("busy"); st.textContent = "transcribing…"; return; }
-  if (flashMsg) { st.textContent = flashMsg; return; }
-  if (serverUp === false) { dot.classList.add("busy"); st.textContent = "starting server…"; return; }
-  if (serverUp === null) { st.textContent = "…"; return; }
-  if (!(state.model in statuses)) { st.textContent = `${LABEL[state.model]} is not installed`; return; }
-  if (s === "loaded") { dot.classList.add("ok"); st.textContent = `${LABEL[state.model]} ready`; }
-  else if (s === "loading") { dot.classList.add("busy"); st.textContent = `loading ${LABEL[state.model]}…`; }
-  else if (s === "sleeping") { st.textContent = `${LABEL[state.model]} asleep · wakes in ~3 s`; }
-  else { st.textContent = `${LABEL[state.model]} loads on first message`; }
+  if (flashMsg) { st.textContent = flashMsg; st.parentElement.title = flashMsg; return; }
+  if (serverUp === false) { dot.classList.add("busy"); st.textContent = "starting the model server…"; st.parentElement.title = "The local model server isn't running yet; it starts by itself (about 2 s)"; return; }
+  if (serverUp === null) { dot.classList.add("busy"); st.textContent = "connecting…"; return; }
+  if (!(m in statuses)) { st.textContent = `${LABEL[m]} is not installed`; st.parentElement.title = "Download it with ./download-model.sh, or pick the other model"; return; }
+  if (s === "loaded") { dot.classList.add("ok"); st.textContent = `${L} ready`; }
+  else if (s === "loading") { dot.classList.add("busy"); st.textContent = `loading ${L}…`; }
+  else if (s === "sleeping") { st.textContent = `${L} asleep · wakes in ~3 s`; }
+  else { st.textContent = `${L} · loads on first message`; }
 }
 // încarcă modelul ales din timp, cât scrii întrebarea
 async function warm() {
@@ -651,7 +713,7 @@ function paintCtx() {
   const win = page?.kind === "win";
   const pageChip = !parts.length && page
     ? `<button class="chip pg${pageLoading ? " loading" : ""}" data-page title="${esc(win ? "Click to add this window's text to your question (nothing is read until you click)" : "Click to add this page to your question: " + page.url)} · ⌘L">` +
-      `${pageLoading ? `<span class="spin"></span>Reading ${esc((win ? page.app || "window" : "page").slice(0, 40))}…` : (win ? "+ window: " : "+ page: ") + esc(pageName(page).slice(0, 60))}</button>` : "";
+      `${pageLoading ? `<span class="spin"></span><span class="lbl">Reading ${esc((win ? page.app || "window" : "page").slice(0, 40))}…</span>` : `<span class="lbl">${win ? "+ window: " : "+ page: "}${esc(pageName(page).slice(0, 160))}</span>`}</button>` : "";
   const note = ctxNote ? `<div class="cnote${ctxNote.bad ? " bad" : ""}">${esc(ctxNote.msg)}</div>` : "";
   if (parts.length) parts.push(actions().map((a, k) => `<button class="act" data-a="${k}" title="${k < 9 ? "⌥" + (k + 1) : ""}${a.paste ? " · puts the answer back automatically" : ""}">` +
     `${k < 9 ? `<span class="n">${k + 1}</span>` : ""}${esc(a.name)}${a.paste ? " ↩" : ""}</button>`).join(""));
@@ -688,7 +750,10 @@ window.putInput = (text, from) => {
     grow(); q.focus(); q.setSelectionRange(q.value.length, q.value.length);
   } else { setContext(t, from); q.focus(); }
 };
-window.setContext = (text, from) => { ctx.text = String(text).slice(0, 40000); ctx.from = from || ""; ctx.url = ""; ctx.kind = ""; paintCtx(); };
+window.setContext = (text, from) => {
+  const all = String(text); ctx.text = all.slice(0, 40000); ctx.from = from || ""; ctx.url = ""; ctx.kind = ""; ctxNote = null; paintCtx();
+  if (all.length > 40000) noteCtx(`Only the first 40,000 of ${all.length.toLocaleString("en-US")} characters are used (the model can't take more at once)`);
+};
 // pagina (browser, prin AppleScript) sau fereastra (orice altă aplicație) din care ai deschis panoul cu ⌥Space:
 // chip „+ page: …” / „+ window: …”; textul se citește doar la cerere (click, ⌘L sau o întrebare de tipul „mesajul ăsta”)
 let page = null, pageLoading = false;          // { kind: "page" | "win", url, title, app, pid }
@@ -892,7 +957,7 @@ function insertText(t) {
 
 /* ---------- tastatură ---------- */
 q.addEventListener("input", grow);
-function grow() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 160) + "px"; fit(); }
+function grow() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, document.body.classList.contains("full") ? innerHeight * 0.4 : 160) + "px"; fit(); }
 document.addEventListener("keydown", e => {
   // ține apăsat ⌥ singur ≥ 0,35 s = dictare; orice altă tastă anulează (⌥ se folosește și pentru diacritice)
   if (e.key === "Alt") {
@@ -1018,7 +1083,12 @@ function renderHist(keepScroll) {
     `<span class="d">${h.mean ? "" : `${LABEL[h.model] || ""} · ${h.n || 1} ${h.n === 1 ? "message" : "messages"} · `}${ago(h.updated || 0)}</span>` +
     `<button class="x" data-del title="Delete">×</button></div>`;
   const waiting = !!f && f.length >= 3 && histMeanQ !== raw;
-  $("hlist").innerHTML = (r.label ? `<div class="hsec">${esc(r.label)}</div>` : "") + kw.map(row).join("") +
+  // fereastra mare, fără căutare: pe zile (Today / Yesterday / …)
+  const day0 = new Date().setHours(0, 0, 0, 0), D = 864e5;
+  const grp = h => { const u = h.updated || 0; return u >= day0 ? "Today" : u >= day0 - D ? "Yesterday" : u >= day0 - 7 * D ? "Previous 7 days" : u >= day0 - 30 * D ? "Previous 30 days" : "Older"; };
+  let lastG = "";
+  const kwRows = kw.map((h, k) => { const g = isFull && !raw ? grp(h) : ""; const head = g && g !== lastG ? `<div class="hsec">${g}</div>` : ""; lastG = g || lastG; return head + row(h, k); }).join("");
+  $("hlist").innerHTML = (r.label ? `<div class="hsec">${esc(r.label)}</div>` : "") + kwRows +
     (mean.length ? `<div class="hsec">By meaning</div>` + mean.map((h, k) => row(h, kw.length + k)).join("") : "") +
     (!shown.length ? `<div class="empty">${!histItems.length ? "No saved chats yet. They save automatically after each answer."
                        : waiting ? "Searching by meaning…" : "Nothing found."}</div>` : "") +
@@ -1875,7 +1945,9 @@ function paintMeta(turn, t) {
   const k = turns.indexOf(t), last = k === turns.length - 1;
   const m = turn.querySelector(".meta");
   m.hidden = false;
-  m.innerHTML = `<span${t.why ? ` title="Auto picked ${esc(LABEL[t.model] || t.model)}: ${esc(t.why)}"` : ""}>${esc(t.meta || "")}</span><span class="sep"></span>` +
+  m.innerHTML = (t.stopped ? `<span class="mark">■ Stopped</span>` : t.cut ? `<span class="mark bad" title="The model server closed the connection before the answer was finished">⚠ Cut off</span>` : "") +
+    `<span${t.why ? ` title="Auto picked ${esc(LABEL[t.model] || t.model)}: ${esc(t.why)}"` : ""}>${esc(t.meta || "")}</span><span class="sep"></span>` +
+    (last && (t.stopped || t.cut) && !t.photos && !t.memo ? `<button data-retry title="Ask the same question again">Try again</button>` : "") +
     (k >= 0 && !t.photos && !t.memo ? `<button data-ins="${k}"${(t.sel && t.action) || t.draft ? ' class="primary"' : ""} title="⌘↵ for the last answer"${target ? "" : " hidden"}>${esc(insLabel(t))}</button>` : "") +
     (t.notes && last ? `<button data-todo title="Pick the action items to add to Apple Reminders">Add tasks to Reminders</button>` : "") +
     (t.photos || t.card ? "" : `<button data-c>Copy</button>`) +
@@ -1895,6 +1967,7 @@ function paintMeta(turn, t) {
   });
   m.querySelector("[data-ins]")?.addEventListener("click", () => insertAnswer(t));
   m.querySelector("[data-redo]")?.addEventListener("click", () => redo(t));
+  m.querySelector("[data-retry]")?.addEventListener("click", () => { if (!busy) send(null, null, { redo: t, retry: true }); });
   const say = m.querySelector("[data-say]");
   if (say) { say._turn = t; say.onclick = () => sayTurn(t); paintSpeak(); }
 }
@@ -2170,7 +2243,9 @@ function cardEl(t) {
   } else {
     box.innerHTML = `<div class="row"><label>List <select data-f="list"><option value="">Default list</option></select></label></div>` +
       c.items.map((i, k) => `<div class="item"><input type="checkbox" data-k="${k}"${i.on !== false ? " checked" : ""}>` +
-        `<input type="text" class="wide" data-t="${k}" value="${esc(i.title)}"><input type="${/T\d/.test(i.due) || !i.due ? "datetime-local" : "date"}" data-d="${k}" value="${esc(i.due || "")}"></div>`).join("") + warn +
+        `<input type="text" class="wide" data-t="${k}" value="${esc(i.title)}">` +
+        (i.due ? "" : `<button class="adddue" data-dd="${k}" title="No due date · click to add one">+ due date</button>`) +
+        `<input type="${/T\d/.test(i.due) || !i.due ? "datetime-local" : "date"}" data-d="${k}" value="${esc(i.due || "")}"${i.due ? "" : " hidden"}></div>`).join("") + warn +
       `<div class="ops"><button class="primary" data-add>Add ${c.items.length === 1 ? "to Reminders" : c.items.length + " to Reminders"}</button><button data-cancel>Cancel</button></div>`;
     const sel = box.querySelector('[data-f="list"]');
     native("todoLists").then(r => {
@@ -2179,6 +2254,10 @@ function cardEl(t) {
     });
     const count = () => { const n = box.querySelectorAll("input[data-k]:checked").length; const b = box.querySelector("[data-add]"); b.textContent = `Add ${n === 1 ? "to Reminders" : n + " to Reminders"}`; b.disabled = !n; };
     box.querySelectorAll("input[data-k]").forEach(x => x.onchange = count);
+    box.querySelectorAll("[data-dd]").forEach(b => b.onclick = () => {      // fără termen până nu alegi unul (altfel WebKit arată data de azi)
+      const d = box.querySelector(`[data-d="${b.dataset.dd}"]`), x = new Date(); x.setDate(x.getDate() + 1); x.setHours(9, 0, 0, 0);
+      d.value = isoLocal(x).slice(0, 16); d.hidden = false; b.remove(); d.focus();
+    });
     box.querySelector("[data-add]").onclick = async e => {
       c.items.forEach((i, k) => { i.on = box.querySelector(`[data-k="${k}"]`).checked; i.title = box.querySelector(`[data-t="${k}"]`).value.trim(); i.due = box.querySelector(`[data-d="${k}"]`).value; });
       c.list = sel.value;
@@ -2793,7 +2872,7 @@ function paintDone(turn, t) {
 // pornește/oprește iconița „lucrez” din bara de sus; la final, notificare dacă fereastra e ascunsă
 let waitingPage = false;
 async function send(action, label, opts = {}) {
-  if (busy) return;
+  if (busy) { if (!action && !opts.redo && !opts.auto && q.value.trim()) flash("Still answering · esc stops it, then ↵ sends your new question"); return; }
   if (speaking()) speakStop();
   // pagina/fereastra încă se citește (click pe chip, apoi Enter repede): așteptăm o dată, nu pierdem întrebarea
   if (pageLoading) {
@@ -2813,12 +2892,13 @@ async function send(action, label, opts = {}) {
 }
 async function sendInner(action, label, opts) {
   const redoOf = opts.redo;
+  stick = true;
   const typed = redoOf || opts.auto ? "" : q.value.trim(), hasCtx = !redoOf && !!(ctx.text || ctx.images.length);
   const fact = !redoOf && !action && (!!opts.fact || (!!typed && RE_FACT.test(typed)));
   const ownCtx = !!ctx.text && !privCtx();
   const claim = !fact ? "" : ownCtx ? ctx.text : typed.replace(RE_FACT, "").trim() || typed;
   let question, ask;
-  if (redoOf) { question = textOf(redoOf.content); ask = `↻ ${LABEL[SMART]} · ` + redoOf.ask; }
+  if (redoOf) { question = textOf(redoOf.content); ask = (opts.retry ? "↻ " : `↻ ${LABEL[SMART]} · `) + redoOf.ask.replace(/^↻ (?:[^·]{1,12} · )?/u, ""); }
   else if (fact) {
     const extra = ownCtx && typed && !RE_FACT.test(typed) ? typed : "";
     question = factPrompt(claim, ownCtx, extra);
@@ -3031,7 +3111,7 @@ async function sendInner(action, label, opts) {
   if (s === "loaded") setStep("write", imgParts.length ? "Looking at the image…" : think ? "Thinking…" : "Writing…");
   else setStep("load", s === "sleeping" ? `Waking ${LABEL[model]}…` : `Loading ${LABEL[model]} (a few seconds)…`, LABEL[model] + " ready");
 
-  let text = "", reasoning = "", timings = null, t0 = performance.now(), queued = false, finished = false;
+  let text = "", reasoning = "", timings = null, t0 = performance.now(), queued = false, finished = false, gotEnd = false;
   // citit cu voce cât se scrie: modul „Always” sau o întrebare pusă cu vocea (⌥Space ținut)
   const autoSay = !opts.paste && (speakMode === 2 || (speakMode === 1 && !!opts.voice));
   let sayId = "";
@@ -3101,9 +3181,10 @@ async function sendInner(action, label, opts) {
         const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
         if (!line.startsWith("data:")) continue;
         const data = line.slice(5).trim();
-        if (data === "[DONE]") continue;
+        if (data === "[DONE]") { gotEnd = true; continue; }
         let j; try { j = JSON.parse(data); } catch { continue; }
         if (j.timings) timings = j.timings;
+        if (j.choices?.[0]?.finish_reason) gotEnd = true;
         const d = j.choices?.[0]?.delta || {};
         if (d.reasoning_content || d.content) setState(null);
         if (d.reasoning_content) { if (!thinkT0) thinkT0 = performance.now(); reasoning += d.reasoning_content; }
@@ -3119,8 +3200,10 @@ async function sendInner(action, label, opts) {
     if (e.name !== "AbortError") {
       setState(null);
       let msg = String(e.message || e);
+      try { const j = JSON.parse(msg); msg = j.error?.message || j.message || msg; } catch {}
       if (/image|mmproj|multimodal/i.test(msg) && imgParts.length) msg = "The model couldn't read the image. " + msg;
-      el(".ans").insertAdjacentHTML("beforeend", `<p class="err">Error: ${esc(msg)}</p>`);
+      el(".ans").insertAdjacentHTML("beforeend", `<p class="err">The model couldn't answer: ${esc(msg)}${typed && !(serverUp === false || /fetch|load failed|connect/i.test(msg)) ? ` <button class="retry">Try again</button>` : ""}</p>`);
+      el(".ans .retry")?.addEventListener("click", () => { if (busy) return; q.value = typed; grow(); send(); });
       if (serverUp === false || /fetch|load failed|connect/i.test(msg)) {
         native("startBackend");
         // întrebarea nu se pierde: revine în casetă, ↵ din nou după ce pornește serverul
@@ -3151,10 +3234,12 @@ async function sendInner(action, label, opts) {
   render(true);
   if (text && !(signal.aborted && text === "_(stopped)_")) {
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
+    const stopped = signal.aborted, cut = !stopped && !gotEnd;      // Stop sau conexiune căzută la mijloc
     const tps = timings?.predicted_per_second ? ` · ${timings.predicted_per_second.toFixed(0)} tok/s` : "";
     if (reasoning && !thinkSecs) thinkSecs = Math.max(1, Math.round((performance.now() - thinkT0) / 1000));
     const meta = `${autoWhy ? "auto · " : ""}${LABEL[model]}${switched ? " (auto-picked for image)" : ""}${think ? " · thinking " + THINK[thinkLvl].short : ""}${autoNote}` +
       `${src.length ? " · " + src.length + (src.length === 1 ? " source" : " sources") : ""}${webMode === 2 && !fact ? " · deep" : ""}${fact ? " · fact-check" : ""}${webMode === 3 ? " · research " + researchSecs + " s" : ""} · ${secs} s${tps}`;
+    const mark = stopped ? { stopped: true } : cut ? { cut: true } : {};
     const title = redoOf ? redoOf.title : cText && action ? `${label}: „${cText.slice(0, 60).replace(/\s+/g, " ")}…”`
       : imgParts.length && action ? `${label} (image)` : ask;
     const t = { ask, title, ctxLabel, ctxUrl: cUrl, content: redoOf ? redoOf.content : content, answer: text, reasoning, thinkSecs, model, meta,
@@ -3162,12 +3247,12 @@ async function sendInner(action, label, opts) {
                 ...(drafting || redoOf?.draft ? { draft: true } : {}),
                 ...(opts.auto && label === "🎙 Meeting notes" ? { notes: true } : {}),
                 src: src.map(({ title, url, kind, read, date }) => ({ title, url, kind, read, ...(date ? { date } : {}) })),
-                ...(autoWhy ? { why: autoWhy } : {}),
+                ...(autoWhy ? { why: autoWhy } : {}), ...mark,
                 imgs: await imgP.catch(() => []) };
     if (sayId) t.sid = sayId;
     turns.push(t);
     persist();
-    out.querySelectorAll("[data-redo]").forEach(b => b.remove());
+    out.querySelectorAll("[data-redo], [data-retry]").forEach(b => b.remove());
     render(true);
     paintMeta(turn, t);
     fit();

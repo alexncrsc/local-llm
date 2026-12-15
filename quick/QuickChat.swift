@@ -72,7 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         paintMenu(); refreshModels()
     }
     // mărimea și poziția alese de utilizator (trage de sus / din colțul dreapta-jos)
-    var width: CGFloat = CGFloat(UserDefaults.standard.object(forKey: "panelWidth") as? Double ?? 760)
+    var width: CGFloat = CGFloat(max(520, UserDefaults.standard.object(forKey: "panelWidth") as? Double ?? 760))
     var userMaxH: CGFloat? = (UserDefaults.standard.object(forKey: "panelMaxH") as? Double).map { CGFloat($0) }
     var savedTopLeft: NSPoint? {
         get { guard let a = UserDefaults.standard.array(forKey: "panelTopLeft") as? [Double], a.count == 2 else { return nil }
@@ -1445,7 +1445,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             movingProgrammatically = false
             return
         }
-        width = min(max(start.width + dw, 440), 1600)
+        width = min(max(start.width + dw, 520), 1600)   // sub 520 bara de jos nu mai încape pe un rând
         userMaxH = max(start.height + dh, 150)
         var f = panel.frame
         f.size.width = width
@@ -3248,6 +3248,59 @@ if let i = argv.firstIndex(of: "--test-speak"), i + 1 < argv.count {
     }
     run(0)
     dispatchMain()
+}
+
+// Fereastra mare, pe ecran (câteva secunde, doar ferestre Chat Rapid): ⌘E, Dock, redimensionare ținută minte,
+// nu se ascunde la pierderea focusului / esc, ⌘W + ⌥Space o readuce la fel, înapoi la fereastra mică.
+// Pozițiile tale salvate (UserDefaults) sunt puse la loc la final. Rulează cu CHATRAPID_SUPPORT izolat.
+if let i = argv.firstIndex(of: "--test-full"), i + 1 < argv.count {
+    let path = argv[i + 1]
+    let a = NSApplication.shared
+    a.setActivationPolicy(.accessory)
+    let ud = UserDefaults.standard, keys = ["fullFrame", "panelWidth", "panelMaxH", "panelTopLeft"]
+    let saved = Dictionary(uniqueKeysWithValues: keys.map { ($0, ud.object(forKey: $0)) })
+    let d = AppDelegate()
+    d.voice = Voice(root: d.root)
+    d.buildPanel()
+    var res: [String: Any] = [:], fails: [String] = []
+    func check(_ name: String, _ ok: Bool, _ info: Any = "") { res[name] = ok ? "ok" : "FAIL \(info)"; if !ok { fails.append(name) } }
+    func js(_ code: String, _ done: @escaping (Any?) -> Void) { d.web.evaluateJavaScript(code) { r, _ in done(r) } }
+    func finish() {
+        d.panel.orderOut(nil)
+        for k in keys { if let v = saved[k] ?? nil { ud.set(v, forKey: k) } else { ud.removeObject(forKey: k) } }
+        res["fails"] = fails
+        writeTestResult(res, path); exit(fails.isEmpty ? 0 : 1)
+    }
+    var steps: [(Double, () -> Void)] = []
+    func run(_ k: Int) { guard k < steps.count else { finish(); return }; DispatchQueue.main.asyncAfter(deadline: .now() + steps[k].0) { steps[k].1(); run(k + 1) } }
+    var f1 = NSRect.zero
+    steps = [
+        (1.5, { js("window.onShow = () => {}; 1") { _ in }; d.showPanel() }),            // fără încărcat modele
+        (0.6, { check("small: floating, accessory", d.panel.level == .floating && a.activationPolicy() == .accessory)
+                d.setFull(true) }),
+        (0.8, { let f = d.panel.frame, vis = d.panel.screen?.visibleFrame ?? .zero
+                check("full: normal window in Dock/⌘Tab", d.panel.level == .normal && a.activationPolicy() == .regular && d.panel.styleMask.contains(.resizable))
+                check("full: big and on screen", f.width >= 640 && f.height >= 420 && vis.contains(f), "\(f) in \(vis)")
+                js("isFull && document.body.classList.contains('full') && !document.getElementById('side').hidden") { r in check("full: page in full layout", (r as? Bool) == true) }
+                f1 = NSRect(x: f.minX + 30, y: f.minY + 20, width: f.width - 120, height: f.height - 60)
+                d.panel.setFrame(f1, display: true); d.windowDidEndLiveResize(Notification(name: NSWindow.didEndLiveResizeNotification)) }),
+        (0.4, { check("full: resize remembered", d.fullFrame == f1, "\(String(describing: d.fullFrame)) vs \(f1)")
+                d.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
+                js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', code: 'Escape', bubbles: true})); 1") { _ in } }),
+        (1.0, { check("full: stays open on focus loss and esc", d.panel.isVisible)
+                d.setFull(false) }),
+        (0.8, { check("back to small: floating, out of the Dock, small width", d.panel.level == .floating && a.activationPolicy() == .accessory && abs(d.panel.frame.width - d.width) < 1, "\(d.panel.frame)")
+                js("!isFull && !document.body.classList.contains('full')") { r in check("back to small: page layout", (r as? Bool) == true) }
+                d.setFull(true) }),
+        (0.8, { check("full again: same size and place", d.panel.frame == f1, "\(d.panel.frame) vs \(f1)")
+                d.hidePanel() }),
+        (0.6, { check("⌘W hides", !d.panel.isVisible); d.showPanel() }),
+        (0.8, { check("⌥Space brings the big window back as it was", d.panel.isVisible && d.full && d.panel.frame == f1, "\(d.panel.frame)")
+                d.setFull(false) }),
+        (0.6, { }),
+    ]
+    run(0)
+    a.run()
 }
 
 if let i = argv.firstIndex(of: "--test-dictate"), i + 2 < argv.count {
