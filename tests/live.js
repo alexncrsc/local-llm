@@ -90,12 +90,16 @@ tt("9B calendar: dentist, 45 minutes", async () => {
   ttEq([c.start, (parseLocal(c.end) - parseLocal(c.start)) / 60000], [day("pe 3 ianuarie la 14:30"), 45]); return brief(c.title);
 }, { timeout: 120 });
 tt("9B calendar: from an attached email", async () => {
-  const c = await agenda("pune-l în calendar", [], () => { ctx.text = "Hi Alex,\nLet's meet on Monday, December 14 at 3 PM at Lipscani 10 to go over the contract. We need about 90 minutes.\nBest,\nJohn"; ctx.from = "Mail – Contract review"; ctx.kind = "win"; ctx.priv = true; paintCtx(); });
-  ttEq([c.start, c.end], [day("December 14 at 3 PM"), isoLocal(new Date(parseLocal(day("December 14 at 3 PM")).getTime() + 90 * 60e3))]); ttHas(c.location, /Lipscani/); return brief(c.title);
+  // o zi peste 6 zile, ca testul să nu depindă de data la care rulează
+  const d6 = new Date(Date.now() + 6 * 86400e3), when = d6.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const c = await agenda("pune-l în calendar", [], () => { ctx.text = `Hi Alex,\nLet's meet on ${when} at 3 PM at Lipscani 10 to go over the contract. We need about 90 minutes.\nBest,\nJohn`; ctx.from = "Mail – Contract review"; ctx.kind = "win"; ctx.priv = true; paintCtx(); });
+  const at = when.replace(/^\w+, /, "") + " at 3 PM";
+  ttEq([c.start, c.end], [day(at), isoLocal(new Date(parseLocal(day(at)).getTime() + 90 * 60e3))]); ttHas(c.location, /Lipscani/); return brief(c.title);
 }, { timeout: 120 });
 tt("9B calendar: follow-up + foreign time zone + alert (the Game Awards case)", async () => {
   const c = await agenda("Pot sa-mi setez-te frumos in calendar sau alarm in 10 minute?", TGA);
-  ttEq([c.start, c.alert], ["2026-12-11T02:30", 10]); ttHas(c.title, /Game Awards/i); return brief(c.title + " · " + c.warn.join(" · "));
+  // ziua și ora (convertite din ET) contează; anul depinde de când rulează testul (după 11 decembrie 2026 e 2027)
+  ttEq([String(c.start).slice(5), c.alert], ["12-11T02:30", 10]); ttHas(c.title, /Game Awards/i); return brief(c.title + " · " + c.warn.join(" · "));
 }, { timeout: 120 });
 tt("9B calendar: explicit CET time", async () => {
   const c = await agenda("add the Champions League final on May 29, 2027 at 9pm CET to my calendar");

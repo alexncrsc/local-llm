@@ -63,7 +63,9 @@ class H(BaseHTTPRequestHandler):
         if sc["hang_ms"]: time.sleep(sc["hang_ms"] / 1000)
         if sc["status"] != 200:
             return self.json({"error": {"message": sc["error"] or "fake error"}}, sc["status"])
-        if b.get("stream"): S["streams"] += 1
+        if b.get("stream"):
+            S["streams"] += 1
+            S["sent"] = (S.get("sent", []) + [b.get("messages", [])])[-4:]     # testele verifică prefixul stabil
         if not b.get("stream"):
             return self.json({"choices": [{"message": {"role": "assistant", "content": sc["aux"]}}]})
         self.send_response(200); self.cors()

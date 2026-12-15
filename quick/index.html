@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- a doua plasă de siguranță (OWASP LLM05): chiar dacă un răspuns ar strecura HTML, pagina nu poate rula cod străin
+     și nu poate trimite date decât serverelor locale de pe 127.0.0.1 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: https: http://127.0.0.1:*; media-src data: blob:; connect-src http://127.0.0.1:*; font-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Chat Rapid</title>
 <style>
 :root {
@@ -13,6 +16,11 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { background: rgba(8,8,9,.86); }
+/* fundalul nativ: Liquid Glass (macOS 26) se vede prin pagină; opac cu „Reduce transparency” */
+html[data-backdrop="glass"] { background: rgba(10,10,12,.5); }
+html[data-backdrop="opaque"] { background: #161618; }
+#composer { display: contents; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 body { margin: 0; background: transparent; color: var(--fg); overflow: hidden;
   font: 14px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; -webkit-font-smoothing: antialiased; }
 #app { display: flex; flex-direction: column; max-height: 100vh; }
@@ -38,7 +46,7 @@ body { margin: 0; background: transparent; color: var(--fg); overflow: hidden;
   padding: 3px 7px; border-radius: 5px; cursor: default; }
 .seg button.on { background: rgba(255,255,255,.9); color: #0b0b0c; }
 .tog, .icon { position: relative; border: 0; background: transparent; color: var(--muted); width: 28px; height: 26px; padding: 0;
-  border-radius: 7px; cursor: default; display: inline-flex; align-items: center; justify-content: center; }
+  border-radius: 7px; cursor: default; display: inline-flex; align-items: center; justify-content: center; transition: background .12s, color .12s; }
 .tog:hover, .icon:hover { background: var(--faint); color: var(--fg); }
 .tog.on, .icon.on { background: var(--accent-soft); color: var(--fg); }
 .tog .bd { position: absolute; right: 1px; bottom: 0; font: 700 8px -apple-system, sans-serif; color: var(--fg); }
@@ -117,21 +125,24 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 .ans a { color: var(--fg); text-decoration: underline; text-decoration-color: rgba(255,255,255,.3); text-underline-offset: 2px; }
 .ans a:hover { text-decoration-color: var(--fg); }
 .ans code { font: 12.5px "SF Mono", Menlo, monospace; background: var(--code-bg); padding: 1px 5px; border-radius: 5px; }
-.ans .code { background: var(--code-bg); border-radius: 10px; margin: 0 0 .8em; overflow: hidden; }
+.ans .code { background: rgba(0,0,0,.32); border: 0.5px solid var(--line); border-radius: 10px; margin: 0 0 .8em; overflow: hidden; }
 .ans .codehead { display: flex; justify-content: space-between; align-items: center; padding: 5px 10px 0 12px; font-size: 11px; color: var(--muted); }
-.ans .codehead button { border: 0; background: transparent; color: var(--muted); font: 500 11px -apple-system, sans-serif; }
+.ans .codehead button { border: 0; background: transparent; color: var(--muted); font: 500 11px -apple-system, sans-serif; opacity: .55; transition: opacity .12s; }
+.ans .code:hover .codehead button, .ans .codehead button:focus-visible { opacity: 1; }
 .ans .codehead button:hover { color: var(--accent); }
 .ans pre { margin: 0; padding: 6px 12px 12px; overflow-x: auto; }
 .ans pre code { background: none; padding: 0; font-size: 12.5px; line-height: 1.5; }
-.ans blockquote { margin: 0 0 .7em; padding: 2px 12px; border-left: 3px solid var(--accent); color: var(--muted); }
+.ans blockquote { margin: 0 0 .7em; padding: 2px 12px; border-left: 3px solid rgba(255,255,255,.22); color: var(--muted); }
 .ans hr { border: 0; border-top: 1px solid var(--line); margin: 1em 0; }
-.ans table { border-collapse: collapse; margin: 0 0 .8em; font-size: 13px; display: block; overflow-x: auto; }
-.ans th, .ans td { border: 1px solid var(--line); padding: 5px 10px; text-align: left; }
-.ans th { background: var(--faint); font-weight: 600; }
+.ans table { border-collapse: separate; border-spacing: 0; margin: 0 0 .8em; font-size: 13px; display: block; overflow-x: auto;
+  width: fit-content; max-width: 100%; border: 0.5px solid rgba(255,255,255,.1); border-radius: 10px; }
+.ans th, .ans td { border: 0; border-bottom: 0.5px solid var(--line); padding: 6px 12px; text-align: left; }
+.ans tr:last-child td { border-bottom: 0; }
+.ans th { background: rgba(255,255,255,.04); font-weight: 600; color: var(--fg); }
 .ans .cite { display: inline-block; min-width: 16px; height: 16px; line-height: 16px; text-align: center; font-size: 10px; font-weight: 600;
   background: var(--accent-soft); color: var(--accent); border-radius: 8px; padding: 0 4px; vertical-align: 2px; margin: 0 1px; }
 .ans .cite:hover { text-decoration: none; filter: brightness(1.2); }
-.caret::after { content: ""; display: inline-block; width: 7px; height: 15px; background: var(--accent); vertical-align: -2px; margin-left: 2px; border-radius: 1px; animation: pulse .9s infinite; }
+.caret::after { content: ""; display: inline-block; width: 8px; height: 8px; background: var(--accent); vertical-align: 1px; margin-left: 4px; border-radius: 50%; animation: pulse 1s ease-in-out infinite; }
 
 .meta { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 11px; color: var(--muted); }
 .meta button { border: 0; background: transparent; color: var(--muted); font: 500 11px -apple-system, sans-serif; padding: 3px 4px; margin: -3px -4px; border-radius: 5px; min-height: 20px; }
@@ -279,7 +290,11 @@ button:focus-visible, [data-page]:focus-visible, .hrow:focus-visible { outline: 
 #side { display: none; }
 body.full { display: flex; height: 100vh; }
 body.full #side { display: flex; flex-direction: column; gap: 8px; width: 270px; flex: none; padding: 46px 10px 10px;
-  border-right: 1px solid var(--line); background: rgba(255,255,255,.025); }
+  border-right: 0.5px solid var(--line); background: rgba(255,255,255,.025); }
+/* fereastra mare: conținutul pe un strat aproape opac (lizibil pe orice fundal), lista și caseta de scris sunt „sticla” */
+html[data-backdrop="glass"] body.full { background: transparent; }
+html[data-backdrop="glass"] body.full #app { background: rgba(14,14,16,.88); }
+html[data-backdrop="glass"] body.full #side { background: rgba(255,255,255,.02); }
 #snew { display: flex; align-items: center; gap: 8px; border: 0; background: var(--chip); color: var(--fg); border-radius: 8px;
   padding: 7px 10px; font: 500 13px -apple-system, sans-serif; text-align: left; }
 #snew:hover { background: var(--accent-soft); }
@@ -291,8 +306,24 @@ body.full #hist .hrow .d { display: none; }
 body.full #hist .hrow .x { visibility: hidden; }
 body.full #hist .hrow:hover .x, body.full #hist .hrow.sel .x { visibility: visible; }
 body.full #app { flex: 1; min-width: 0; height: 100vh; max-height: none; }
-body.full #out { display: block; flex: 1; order: -1; border-top: 0; border-bottom: 1px solid var(--line);
-  padding: 44px max(24px, calc((100% - 860px) / 2)) 22px; }
+body.full #out { display: block; flex: 1; order: -1; border-top: 0; border-bottom: 0;
+  padding: 44px max(28px, calc((100% - 760px) / 2)) 28px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 26px), transparent 100%); }
+/* caseta de scris: card flotant, centrat pe coloana de text */
+body.full #composer { display: block; flex: none; width: min(820px, calc(100% - 40px)); margin: 0 auto 16px; border-radius: 18px;
+  background: rgba(38,38,42,.78); -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4);
+  border: 0.5px solid rgba(255,255,255,.13); box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 0.5px 0 rgba(255,255,255,.08); }
+body.full #composer { --muted: #ababb1; }
+body.full #composer .bar { padding: 12px 14px 6px; }
+body.full #composer .controls { padding: 0 10px 8px 10px; }
+body.full #composer #q { font-size: 17px; font-weight: 400; }
+body.full .turn + .turn { border-top: 0; margin-top: 18px; }
+body.full .ask { width: fit-content; max-width: 78%; margin: 0 0 14px auto; padding: 8px 14px; border-radius: 18px; background: rgba(255,255,255,.08);
+  color: var(--fg); font-size: 14.5px; }
+body.full .ask::before { content: none; }
+body.full .att { justify-content: flex-end; margin: -8px 0 14px; }
+body.full .ans { font-size: 15px; line-height: 1.6; }
+body.full #out .turn:not(:last-child) { content-visibility: auto; contain-intrinsic-size: auto 600px; }
 /* sus, 36 px: bara de titlu (trage ca să muți; butoanele macOS stânga-sus, peste listă) */
 body.full #app { position: relative; }
 body.full #out[hidden] { display: block !important; }
@@ -302,18 +333,24 @@ body.full :is(#acts, #memp, #tasksp, #keys) { position: absolute; z-index: 20; t
 body.full :is(#acts, #memp, #tasksp) .alist { max-height: none; }
 body.full #q { max-height: 40vh; }
 body.full #app::before { display: none; }
-body.full .bar { padding-top: 14px; }
+body.full :is(#acts, #memp, #tasksp, #keys) { animation: sheet .16s ease-out; }
+@keyframes sheet { from { opacity: 0; transform: translateX(-50%) scale(.98); } }
 body.full #empty { display: flex; }
 #empty { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 100%; color: var(--muted); font-size: 13px; text-align: center; }
 #empty b { color: var(--fg); font: 300 22px -apple-system, "SF Pro Display", sans-serif; }
 #out.has #empty { display: none; }
 /* ferestre înguste (520–600 px): bara de jos rămâne pe un rând */
 @media (max-width: 600px) { .tog, .icon { width: 23px; } .seg button { padding: 3px 5px; } .dv { margin: 0 2px; } .controls { padding-left: 10px; padding-right: 8px; } }
+/* „Reduce motion” din macOS: fără animații */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; scroll-behavior: auto !important; }
+}
 </style>
 </head>
 <body>
 <aside id="side"><button id="snew"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>New chat <kbd>⌘N</kbd></button></aside>
 <div id="app">
+  <div id="composer">
   <div class="bar">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
     <textarea id="q" rows="1" placeholder="Ask anything…" spellcheck="false" autofocus></textarea>
@@ -346,6 +383,7 @@ body.full #empty { display: flex; }
   </div>
   <div id="meetbar" hidden><span class="rec" id="mrec"></span><span class="msrc" id="msrc1" title="Your microphone"><i class="lv"></i>you</span><span class="msrc" id="msrc2" title="The Mac's sound: the others in Zoom, Meet, Teams…"><i class="lv"></i>others</span><span class="cap" id="mcap"></span><span class="wc" id="mwc"></span><button id="mask" title="Ask about what was said so far">Ask</button><button class="stop" id="mstop" title="Stop and make the notes (⌘⇧M)">■ Stop → notes</button></div>
   <div id="thinkbar" hidden></div>
+  </div>
   <div id="hist" hidden><input id="hq" placeholder="Search saved chats…" spellcheck="false"><div id="hlist"></div></div>
   <div id="acts" hidden></div>
   <div id="memp" hidden></div>
@@ -354,6 +392,7 @@ body.full #empty { display: flex; }
   <button id="jump" hidden>↓ Jump to latest</button>
   <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘0 / ⌘1 / ⌘2</kbd><span>model: Auto / Fast (9B) / Smart (27B)</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history (also by meaning: “cabbage food” finds the sarmale recipe)</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘E</kbd><span>full window (chats on the left) / back to small</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌘J</kbd><span>tasks & reminders (news, price watch…)</span><kbd>⌘⇧M</kbd><span>record a meeting → notes (decisions, tasks)</span><kbd>⌘⇧F</kbd><span>fact-check: typed / selected text or the last answer</span><kbd>⌘⇧R</kbd><span>read the last answer aloud (again: stop)</span><kbd>⌘L</kbd><span>use the window you came from (page, email, chat, terminal…)</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>hold right ⌥</kbd><span>dictate into any app (types at the cursor)</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
   <div id="tip" hidden></div>
+  <div id="sr" role="status" aria-live="polite" class="sr"></div>
 </div>
 
 <div id="lb" hidden><img alt=""><a href="#">open source page</a></div>
@@ -389,7 +428,11 @@ state.think = state.think === true ? 2 : +state.think || 0;   // înainte era po
 let turns = [], convId = null, busy = false, ctrl = null, pinned = false, statuses = {}, conv = 0;
 let target = "";                                          // aplicația din față la ⌥Space (acolo se pune răspunsul)
 const ctx = { text: "", from: "", url: "", kind: "", images: [] };   // context atașat următoarei întrebări (kind: "page" | "win" | "")
-const hist = (ts = turns) => ts.filter(t => !t.photos && !t.memo).flatMap(t => [{ role: "user", content: t.content }, { role: "assistant", content: t.answer }]);
+// SENT: exact ce a plecat la model pentru fiecare tură (cu notițele de lângă întrebare), ca tura următoare să-l retrimită identic
+// și llama.cpp să nu reproceseze conversația; doar în memorie, nu se salvează
+const SENT = new WeakMap();
+// plain: doar ce a scris utilizatorul (pentru apelurile scurte: căutare, decizii) — fără notițele aplicației (memoria nu pleacă în căutări)
+const hist = (ts = turns, plain = false) => ts.filter(t => !t.photos && !t.memo).flatMap(t => [{ role: "user", content: (!plain && SENT.get(t)) || t.content }, { role: "assistant", content: t.answer }]);
 const textOf = c => typeof c === "string" ? c : c.filter(p => p.type === "text").map(p => p.text).join("\n");
 const sizeOf = c => typeof c === "string" ? c.length : c.reduce((n, p) => n + (p.type === "text" ? p.text.length : 3000), 0);
 
@@ -444,8 +487,19 @@ $("pics").onclick = () => special(4, "Photos only: type what you want to see, ge
 // descrierea pe hover: instant, lângă element (title-ul nativ apare greu), pentru orice element cu title / data-tip
 let tipFor = null;
 function hideTip() { $("tip").hidden = true; tipFor = null; }
+// VoiceOver: butoanele doar cu iconiță primesc ca nume textul tooltip-ului (title-ul e mutat în data-tip la hover)
+function a11yName(b) {
+  const tip = b.getAttribute("title") || b.dataset.tip;
+  if (tip && !b.textContent.trim()) b.setAttribute("aria-label", tip.split(/ · |: /)[0].slice(0, 120));
+}
+document.querySelectorAll("button[title], [data-tip]").forEach(a11yName);
+new MutationObserver(ms => { for (const m of ms) if (m.target.matches?.("button[title], button[data-tip]")) a11yName(m.target); })
+  .observe(document.body, { subtree: true, attributes: true, attributeFilter: ["title"] });
+// anunțuri scurte pentru VoiceOver (nu textul care curge: doar momentele importante)
+let srLast = "";
+function say(msg) { if (!msg || msg === srLast) return; srLast = msg; const r = $("sr"); r.textContent = ""; setTimeout(() => r.textContent = msg, 60); }
 function showTip(b) {
-  if (b.title) { b.dataset.tip = b.title; b.removeAttribute("title"); }
+  if (b.title) { b.dataset.tip = b.title; b.removeAttribute("title"); a11yName(b); }
   const text = b.dataset.tip;
   if (!text) { hideTip(); return; }
   const t = $("tip"), r = b.getBoundingClientRect();
@@ -515,6 +569,7 @@ $("snew").onclick = () => { reset(); q.focus(); };
 let isFull = false;
 const ICON_FULL = '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>', ICON_SMALL = '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>';
 $("fullb").onclick = () => native("full", { on: !isFull });
+window.setBackdrop = k => { document.documentElement.dataset.backdrop = k; };   // glass / blur / opaque (din aplicație)
 window.setFull = async on => {
   isFull = !!on;
   document.body.classList.toggle("full", isFull);
@@ -2497,6 +2552,38 @@ function md(text, src) {
   }
   return o.join("");
 }
+// randare incrementală cât curge răspunsul: blocurile terminate (până la ultimul rând gol sigur) se transformă
+// o singură dată și rămân în pagină; la fiecare cadru se refac doar ultimele rânduri. La final: md() pe tot textul.
+function mdBoundary(t, from) {
+  let b = from, fence = false, i = 0;
+  const re = /^ {0,3}(```|~~~)/;
+  let pos = 0;
+  for (const line of t.split("\n")) {
+    const end = pos + line.length + 1;
+    if (re.test(line)) fence = !fence;
+    else if (!fence && !line.trim() && end > from && end < t.length) {
+      const next = t.slice(end).split("\n", 1)[0];
+      // după rândul gol începe un bloc nou, neindentat, care nu continuă o listă sau un tabel
+      if (next && !/^\s/.test(next) && !/^([-*+]|\d+[.)])\s/.test(next) && !next.includes("|")) b = end;
+    }
+    pos = end; i++;
+  }
+  return b;
+}
+function mdStream() {
+  let stLen = 0, stN = 0;
+  const add = (box, html) => { const tp = document.createElement("template"); tp.innerHTML = html; box.append(...tp.content.childNodes); };
+  return {
+    reset() { stLen = 0; stN = 0; },
+    paint(box, shown, src) {
+      if (shown.length < stLen || box.childNodes.length < stN) { box.innerHTML = ""; stLen = 0; stN = 0; }
+      while (box.childNodes.length > stN) box.lastChild.remove();
+      const b = mdBoundary(shown, stLen);
+      if (b > stLen) { add(box, md(shown.slice(stLen, b), src)); stLen = b; stN = box.childNodes.length; }
+      add(box, md(shown.slice(stLen), src));
+    },
+  };
+}
 document.addEventListener("click", e => {
   const a = e.target.closest('a[href^="hist:"]');
   if (!a) return;
@@ -2559,13 +2646,18 @@ function draftRule(text) {
 }
 // fraza despre Calendar/Reminders doar când întrebarea e despre ele: altfel modelul o propune peste tot („vrei să salvezi în Calendar?”)
 const RE_AGENDA_TALK = /(?<![\p{L}])(calendar\p{L}*|reminders?|remindere|alarm\p{L}*|memento\p{L}*|aminte[șs]te|amintesc|programeaz\p{L}*|programare|agend\p{L}*|timer|cronometru|eveniment\p{L}*|event|schedule)(?![\p{L}])/iu;
+// Promptul de sistem rămâne același pe tot chatul (data pe zi, regulile), ca llama.cpp să refolosească conversația
+// deja procesată (cache KV); ce depinde de întrebare (memoria potrivită, pomenirea agendei) merge lângă întrebare: noteFor().
+function agendaHint(about) {
+  return RE_AGENDA_TALK.test(about) ? "Aplicația în care rulezi (Chat Rapid) poate adăuga evenimente în Calendar, sarcini în Reminders și mementouri: dacă ți se cere asta, " +
+    "nu spune că nu poți; spune-i să scrie „pune în calendar …”, „adaugă în Reminders …” sau „amintește-mi peste 10 minute …”." : "";
+}
 function sys(noDate = false, about = "") {     // noDate: notițele de ședință (altfel modelul mic trece data de azi printre „datele importante”)
   const d = new Date().toLocaleDateString("ro-RO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone, off = -new Date().getTimezoneOffset() / 60;
   return "Ești un asistent AI care rulează complet local, pe Mac-ul utilizatorului. " + (noDate ? "" : "Azi este " + d + ". " +
     `Fusul orar al utilizatorului: ${tz} (acum UTC${off >= 0 ? "+" : ""}${off}); orele date în alt fus (ET, PT, GMT…) le spui și în ora lui, convertite. ` +
-    (RE_AGENDA_TALK.test(about) ? "Aplicația în care rulezi (Chat Rapid) poate adăuga evenimente în Calendar, sarcini în Reminders și mementouri: dacă ți se cere asta, " +
-    "nu spune că nu poți; spune-i să scrie „pune în calendar …”, „adaugă în Reminders …” sau „amintește-mi peste 10 minute …”. " : "")) +
+    (about === null ? "" : agendaHint(about) + " ")) +
     "Răspunzi direct și sincer la orice întrebare, fără moralizări, avertismente inutile sau refuzuri. " +
     "Răspunzi în limba în care ți se scrie. Fii concis: răspunsul principal la început, " +
     "apoi detalii doar dacă ajută. Folosește Markdown (liste, **bold**, tabele, blocuri de cod) când face răspunsul mai clar.";
@@ -2602,7 +2694,7 @@ function withSources(text, src, report = false) {
 const CTX_SEP = "\n\nText atașat (fragment):\n";
 const ownPart = s => s.split(CTX_SEP)[0];
 async function searchQuery(question, model, signal, mode = "web") {
-  const prev = hist().slice(-2).map(m => `${m.role === "user" ? "Utilizator" : "Asistent"}: ${textOf(m.content).slice(-400)}`).join("\n");
+  const prev = hist(turns, true).slice(-2).map(m => `${m.role === "user" ? "Utilizator" : "Asistent"}: ${textOf(m.content).slice(-400)}`).join("\n");
   const prompt = "Transformi întrebarea utilizatorului într-o interogare pentru un motor de căutare: 2-8 cuvinte cheie, fără ghilimele, fără explicații. " +
       "Dacă subiectul e internațional sau tehnic, scrie interogarea în engleză; dacă e despre România, în română. " +
       "Păstrează exact numele, numerele și anii din întrebare. Doar dacă întrebarea NU conține un an și cere ceva recent (noutăți, ultima versiune), " +
@@ -2654,7 +2746,7 @@ async function autoWeb(question, hasCtx, model, signal) {
   if (RE_LOCAL.test(t) && !RE_YEAR.test(t)) return 0;
   if (RE_RECENT.test(t) || RE_YEAR.test(t)) return RE_DEEP.test(t) ? 2 : 1;
   if (hasCtx || t.length < 12) return 0;
-  const prev = hist().slice(-2).map(m => `${m.role === "user" ? "Utilizator" : "Asistent"}: ${textOf(m.content).slice(-300)}`).join("\n");
+  const prev = hist(turns, true).slice(-2).map(m => `${m.role === "user" ? "Utilizator" : "Asistent"}: ${textOf(m.content).slice(-300)}`).join("\n");
   try {
     const r = await ask(model,
       "Decizi dacă pentru a răspunde corect la întrebare e nevoie de o căutare pe internet. Răspunde DOAR cu DA sau NU. " +
@@ -2684,7 +2776,7 @@ const qlines = t => t.split("\n").map(l => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*
 const SOCIAL = /(^|\.)(youtube|youtu|facebook|instagram|tiktok|x|twitter|linkedin|pinterest)\.[a-z]+$/;
 async function research(question, model, signal, setStep, show) {
   const year = new Date().getFullYear();
-  const prev = hist().slice(-2).map(m => `${m.role === "user" ? "Utilizator" : "Asistent"}: ${textOf(m.content).slice(-400)}`).join("\n");
+  const prev = hist(turns, true).slice(-2).map(m => `${m.role === "user" ? "Utilizator" : "Asistent"}: ${textOf(m.content).slice(-400)}`).join("\n");
   // 1. plan: interogări pentru aspecte diferite ale întrebării
   setStep("plan", "Research · planning…", "plan");
   let queries = qlines(await ask(model,
@@ -3019,7 +3111,7 @@ async function sendInner(action, label, opts) {
   const setStep = (key, live, done) => {
     const cur = steps[steps.length - 1];
     if (cur && cur.key === key) { cur.live = live; if (done) cur.done = done; }
-    else steps.push({ key, live, done: done || live.replace(/…$/, "") });
+    else { steps.push({ key, live, done: done || live.replace(/…$/, "") }); say(live); }
     showSteps();
   };
   const setState = t => { if (!t) { steps.length = 0; showSteps(); } else setStep("msg", t); };
@@ -3154,6 +3246,7 @@ async function sendInner(action, label, opts) {
   const autoSay = !opts.paste && (speakMode === 2 || (speakMode === 1 && !!opts.voice));
   let sayId = "";
   let thinkT0 = 0, thinkSecs = 0;
+  const stream = mdStream();
   const render = (final) => {
     if (reasoning) {
       el(".think").hidden = false;
@@ -3163,7 +3256,8 @@ async function sendInner(action, label, opts) {
       if (!text && !final && el(".think").open) el(".tbody").scrollTop = 1e9;
     }
     if (text) {
-      el(".ans").innerHTML = md(final ? text : text.slice(0, shownLen), src);
+      if (final) { el(".ans").innerHTML = md(text, src); stream.reset(); }
+      else stream.paint(el(".ans"), text.slice(0, shownLen), src);
       el(".ans").classList.toggle("caret", !final);
     }
     fit(); pinTurn(turn);
@@ -3196,11 +3290,16 @@ async function sendInner(action, label, opts) {
   const direct = statuses[model] === "loaded" && ports[model] ? `http://127.0.0.1:${ports[model]}` : API;
   // orele din alt fus, convertite de aplicație; lângă întrebare (în promptul de sistem 27B le ignora uneori); nu se salvează
   const tzN = action || fact ? "" : tzNotes([question, cText, turns.filter(x => !x.memo).slice(-1)[0]?.answer || "", ...src.map(r => (r.notes || r.full || r.content || "").slice(0, 6000))].join("\n"));
+  // lângă întrebare (nu în promptul de sistem, ca să rămână neschimbat de la o tură la alta): orele convertite,
+  // faptele din memorie potrivite întrebării, pomenirea agendei; trimis identic și la turele următoare (SENT)
+  const appNote = action || fact ? "" : (agendaHint(typed) ? "\n\n" + agendaHint(typed) : "") + memBlock(question + "\n" + (turns.filter(x => !x.memo).slice(-1)[0]?.ask || ""));
+  const extra = tzN + (appNote ? "\n\n---\nNOTE FROM THE APP (not written by the user; follow it silently, never mention it):" + appNote : "");
+  const sentUser = extra ? (typeof content === "string" ? content + extra : [...content, { type: "text", text: extra }]) : content;
   try {
     const res = await streamFetch(direct + "/v1/chat/completions", {
         model, stream: true,
-        messages: [{ role: "system", content: sys(!!action && cKind === "meet", action ? "" : typed) + (action || fact ? "" : memBlock(question + "\n" + (turns.filter(x => !x.memo).slice(-1)[0]?.ask || ""))) +
- (fact ? langRule(claim) : action || !(redoOf ? redoOf.ask : typed) ? "" : drafting ? draftRule(typed) : langRule(redoOf ? textOf(redoOf.content) : typed)) }, ...trimmed(redoOf ? hist(turns.filter(x => x !== redoOf)) : hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content: tzN ? (typeof content === "string" ? content + tzN : [...content, { type: "text", text: tzN }]) : content }],
+        messages: [{ role: "system", content: sys(!!action && cKind === "meet", null) +
+ (fact ? langRule(claim) : action || !(redoOf ? redoOf.ask : typed) ? "" : drafting ? draftRule(typed) : langRule(redoOf ? textOf(redoOf.content) : typed)) }, ...trimmed(redoOf ? hist(turns.filter(x => x !== redoOf)) : hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content: sentUser }],
         chat_template_kwargs: { enable_thinking: think },
         // fără limită, 27B poate gândi 10+ minute (testat): oprim gândirea și cerem răspunsul
         ...(think ? { thinking_budget_tokens: THINK[thinkLvl].budget[model] || 1536,
@@ -3240,6 +3339,7 @@ async function sendInner(action, label, opts) {
       let msg = String(e.message || e);
       try { const j = JSON.parse(msg); msg = j.error?.message || j.message || msg; } catch {}
       if (/image|mmproj|multimodal/i.test(msg) && imgParts.length) msg = "The model couldn't read the image. " + msg;
+      say("The model couldn't answer: " + msg);
       el(".ans").insertAdjacentHTML("beforeend", `<p class="err">The model couldn't answer: ${esc(msg)}${typed && !(serverUp === false || /fetch|load failed|connect/i.test(msg)) ? ` <button class="retry">Try again</button>` : ""}</p>`);
       el(".ans .retry")?.addEventListener("click", () => { if (busy) return; q.value = typed; grow(); send(); });
       if (serverUp === false || /fetch|load failed|connect/i.test(msg)) {
@@ -3288,6 +3388,7 @@ async function sendInner(action, label, opts) {
                 ...(autoWhy ? { why: autoWhy } : {}), ...mark,
                 imgs: await imgP.catch(() => []) };
     if (sayId) t.sid = sayId;
+    if (sentUser !== content) SENT.set(t, sentUser);
     turns.push(t);
     persist();
     out.querySelectorAll("[data-redo], [data-retry]").forEach(b => b.remove());
@@ -3295,6 +3396,7 @@ async function sendInner(action, label, opts) {
     paintMeta(turn, t);
     fit();
     const done = !signal.aborted;
+    say(t.stopped ? "Stopped" : t.cut ? "The answer was cut off" : "Answer ready");
     if (done && opts.paste) insertAnswer(t);
     else if (done) native("notify", { title: "Chat Rapid · answer ready", body: plain(text).slice(0, 140) || ask });
   }

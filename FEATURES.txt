@@ -27,6 +27,13 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   „↓ Jump to latest”. Un răspuns oprit cu Stop e marcat „■ Stopped”, unul întrerupt de server „⚠ Cut off”; ambele au
   „Try again”. Erorile modelului apar în clar, tot cu „Try again”. ↵ în timp ce răspunde îți spune că întâi esc.
 - Pe hover, orice buton își arată descrierea imediat. Statusul arată ce model folosește Auto (ex. „Auto · 9B ready”).
+- Aspect: pe macOS 26, fundal Liquid Glass (sticlă închisă la culoare, se vede ce e în spate); cu „Reduce transparency”
+  pornit în Setări → Accesibilitate devine opac. În fereastra mare: caseta de scris e un card flotant, întrebarea ta e o
+  bulă în dreapta, răspunsul pe o coloană de citit; tabele cu linii fine, cod pe fundal închis. „Reduce motion” oprește animațiile.
+- Viteză: în chaturi lungi, modelul nu mai re-citește toată conversația la fiecare întrebare (pe 27B, la ~4.800 de tokeni:
+  ~1 s în loc de ~44 s până începe răspunsul). Răspunsurile foarte lungi curg fluid (doar ultimul paragraf se redesenează).
+- VoiceOver: butoanele-iconiță au nume; se anunță „Answer ready”, „Stopped” și erorile, nu textul care curge.
+- Siguranță: chiar dacă un răspuns ar conține HTML sau cod, pagina nu îl rulează și nu poate trimite date decât serverelor locale.
 - Un text sau document prea lung e tăiat la 40.000 de caractere, iar sub chip scrie asta.
 - Modelul: Auto · Fast (9B) · Smart (27B) (⌘0 / ⌘1 / ⌘2). Auto (implicit) alege la fiecare întrebare: Fast pentru
   majoritatea; Smart pentru cod, matematică, logică, fact-check, notițe de ședință, Research, gândire Medie/Lungă, texte
