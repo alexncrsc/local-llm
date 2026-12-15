@@ -287,7 +287,8 @@ tt("flow: full window — answer follows while at the bottom; scrolling up stops
   await fakeLLM({ answer: (LONG_MD + "\n\n").repeat(3), delay_ms: 15, chunk: 20 });
   q.value = "Plan Lisabona"; const p = send();
   await ttUntil(() => out.scrollHeight > out.clientHeight + 300, 15000, 100);
-  await ttSleep(300); ttOk(atBottom(), "not following the answer");
+  // „urmărește” = ajunge jos în cel mult o jumătate de secundă (textul crește între cadre)
+  await ttSleep(300); ttOk(await ttUntil(atBottom, 500, 20).then(() => true, () => false), "not following the answer");
   out.scrollTop = 0; out.dispatchEvent(new Event("scroll")); await ttSleep(500);
   ttOk(out.scrollTop < 50, "pulled back down while reading"); ttOk(!$("jump").hidden, "no ↓ Jump to latest");
   await uxShot("flow-jump-f1000");
@@ -401,4 +402,10 @@ tt("privacy: memory facts sent beside a question never reach a web search query"
   finally { window.fetch = of; MEM.length = 0; saveMem(); state.web = 0; }
   ttOk(seen.length > 0, "no helper call was made");
   ttNot(seen, /Testescu|NOTE FROM THE APP/, "memory reached a helper/search call");
+});
+tt("harness: code can still be run for tests despite the CSP (no eval in the page)", async () => {
+  let blocked = false; try { new Function("return 1")(); } catch { blocked = true; }
+  ttOk(blocked, "eval is allowed in the page (CSP missing?)");
+  window.__runOut = undefined; await native("__run", { code: "function r(s){return [...s].reverse().join('')}\nreturn r('abc');" });
+  await ttUntil(() => window.__runOut !== undefined, 5000, 50); ttEq(window.__runOut, "cba");
 });

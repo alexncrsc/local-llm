@@ -180,7 +180,9 @@ tt("27B auto: code question → Smart, code runs", async () => {
   ttFresh({ auto: true, web: -1 });
   const t = await ttSend("Scrie o funcție JavaScript numită reverseStr care inversează un șir. Doar codul.");
   ttHas(t.meta, /auto · 27B/); const code = (t.answer.match(/```(?:js|javascript)?\n([\s\S]*?)```/) || [])[1] || t.answer;
-  ttEq(new Function(code + "\nreturn reverseStr('abc');")(), "cba"); return brief(t.meta);
+  window.__runOut = undefined; await native("__run", { code: code + "\nreturn reverseStr('abc');" });
+  await ttUntil(() => window.__runOut !== undefined, 5000, 50);
+  ttEq(window.__runOut, "cba"); return brief(t.meta);
 }, { timeout: 360 });
 tt("27B meeting: question during the meeting answers from the transcript, no web", async () => {
   on(SMART); ttFresh({ auto: false, web: 1 }); meet.on = true; meet.segs = SEGS.slice(); await ttCalls();
@@ -220,7 +222,7 @@ tt("27B UX: long answer in the full window — followed to the end, Stop halfway
   const t0 = performance.now(); let first = 0;
   const p = send();
   await ttUntil(() => { if (!first && out.querySelector(".turn:last-child .ans")?.textContent.trim().length > 5) first = performance.now(); return out.scrollHeight > out.clientHeight + 200; }, 180000, 100);
-  await ttSleep(800); ttOk(atBottom(), "not following the answer");
+  await ttSleep(800); ttOk(await ttUntil(atBottom, 500, 20).then(() => true, () => false), "not following the answer");
   key("Escape", { code: "Escape" }); await p;
   ttOk(turns.at(-1).stopped && out.querySelector("[data-retry]"), "no Stopped / Try again");
   out.querySelector("[data-retry]").click(); await ttUntil(() => !busy && turns.length === 2, 400000, 500);

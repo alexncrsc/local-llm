@@ -414,8 +414,11 @@ function follow() {
 }
 out.addEventListener("scroll", () => { if (progScroll) progScroll = false; else stick = atBottom(); paintJump(); });
 $("jump").onclick = () => { stick = true; progScroll = true; out.scrollTop = out.scrollHeight; paintJump(); q.focus(); };
-new MutationObserver(() => requestAnimationFrame(follow)).observe(out, { childList: true, subtree: true, characterData: true });
-window.addEventListener("resize", () => requestAnimationFrame(follow));
+// la următorul cadru; cu fereastra acoperită sau ascunsă requestAnimationFrame se oprește, deci și un timer de rezervă
+let followQ = false;
+const queueFollow = () => { if (followQ) return; followQ = true; const g = () => { if (followQ) { followQ = false; follow(); } }; requestAnimationFrame(g); setTimeout(g, 120); };
+new MutationObserver(queueFollow).observe(out, { childList: true, subtree: true, characterData: true });
+window.addEventListener("resize", queueFollow);
 const native = (cmd, data = {}) => window.webkit?.messageHandlers?.app
   ? window.webkit.messageHandlers.app.postMessage({ cmd, ...data }) : Promise.resolve(null);
 

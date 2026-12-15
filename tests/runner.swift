@@ -57,6 +57,14 @@ final class Harness {
             let on = b["on"] as? Bool ?? !self.d.full
             self.d.full = on; self.d.callJS("setFull", on); return on
         }
+        // rulează cod din teste (ex. codul scris de model) prin WebKit, nu prin eval: pagina are CSP fără 'unsafe-eval'
+        HarnessFake.hooks["__run"] = { [unowned self] b in
+            let code = b["code"] as? String ?? ""
+            self.d.web.evaluateJavaScript("window.__runOut = (() => { try { return String((function(){\n" + code + "\n})()); } catch (e) { return 'ERROR: ' + e; } })(); 1") { _, e in
+                if let e = e { self.d.web.evaluateJavaScript("window.__runOut = " + (try! String(data: JSONSerialization.data(withJSONObject: ["ERROR: \(e)"]), encoding: .utf8)!) + "[0]") }
+            }
+            return true
+        }
         HarnessFake.hooks["__size"] = { [unowned self] b in
             if let f = b["full"] as? Bool { self.d.full = f; self.d.callJS("setFull", f) }
             let w = b["w"] as? Double ?? Double(self.d.panel.frame.width), h = b["h"] as? Double ?? Double(self.d.panel.frame.height)

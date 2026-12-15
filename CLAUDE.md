@@ -22,7 +22,7 @@ Private, local, uncensored LLM chat on a MacBook Pro M4 Pro, 24 GB. Owner talks 
 - **Only one harness run at a time** (they share `tests/.build`). Check `tools/claude-status.sh` before starting one.
 - Always pass a regex filter while iterating; run the full suite once at the end.
 - Read results from `tests/.build/report-<mode>.txt` with `grep -E "FAIL|trecute"`; don't cat whole logs.
-- Native window checks: `open -W -n --env CHATRAPID_SUPPORT=<scratch> "$HOME/Applications/Chat Rapid.app" --args --test-full <out.json>` (via `open` so the app's own Screen Recording permission applies; writes `-small.png`/`-full.png` over a synthetic background).
+- Native window checks: `open -W -n --env CHATRAPID_SUPPORT=<scratch> "$HOME/Applications/Chat Rapid.app" --args --test-full <out.json>` (via `open` so the app's own Screen Recording permission applies; writes `-small.png`/`-full.png` over a synthetic background). It takes focus for ~10 s: the user's keystrokes land in it (input is read-only during the test). Check every png for anything the user typed and delete it if so; run it rarely.
 - Model-quality flakiness is recorded in the report, never hidden or "fixed" by loosening the test.
 
 ## Hard rules (privacy, safety)
