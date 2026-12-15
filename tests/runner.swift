@@ -19,6 +19,7 @@ enum HarnessFake {
         if cmd == "__fake" { table[body["name"] as? String ?? ""] = body["value"] ?? NSNull(); return true }
         if cmd == "__calls" { let c = Array(calls.dropLast()); if body["clear"] as? Bool == true { calls = [] }; return c }
         if let v = table[cmd] { return v }
+        if cmd == "windowText", ProcessInfo.processInfo.environment["REAL_WINDOW"] == "1" { return nil }   // citire reală (doar metrici în teste)
         if cmd == "calAdd" { return ["ids": ["h-ev"], "where": "Harness", "echo": body] }
         if cmd == "todoAdd" { let n = (body["items"] as? [Any])?.count ?? 0; return ["ids": (0..<n).map { "h-\($0)" }, "where": body["list"] as? String == "L2" ? "Work" : "Reminders", "echo": body] }
         if offline, cmd == "search" || cmd == "fetchPage" || cmd == "histSemantic" { return cmd == "fetchPage" ? ["text": "", "why": "offline"] : [Any]() }

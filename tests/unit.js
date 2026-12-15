@@ -356,8 +356,11 @@ tt("window chip: shown for an app window, click attaches its text", async () => 
   ttOk(chip && !$("ctx").hidden, "no chip");
   ttHas(chip.textContent, /\+ window: Finder – Proiecte/, "chip label");
   const text = "Factura-Octombrie.pdf  12 KB\nContract-Chirie-2026.docx  30 KB\nbuget_trimestru3.xlsx  8 KB";
+  pageLoading = true; paintCtx();
+  ttHas($("ctx").querySelector(".chip.pg.loading")?.textContent, /^Reading Finder…$/, "loading state"); ttOk($("ctx").querySelector(".chip.pg .spin"), "no spinner");
+  pageLoading = false; paintCtx();
   await ttFake("windowText", { text, how: "ax", title: "Proiecte" });
-  chip.click();
+  $("ctx").querySelector("[data-page]").click();
   await ttUntil(() => ctx.text, 3000, 50);
   ttEq(ctx.text, text, "attached text"); ttEq(ctx.kind, "win", "kind");
   ttHas(ctx.from, /Finder – Proiecte/, "from");
@@ -365,21 +368,23 @@ tt("window chip: shown for an app window, click attaches its text", async () => 
   ttEq(c?.pid, 4242, "pid sent to native");
   ttHas($("ctx").textContent, /Finder – Proiecte: “Factura/, "attached chip");
   ttOk(!$("ctx").querySelector("[data-page]"), "offer chip still there");
+  ttHas($("ctx").querySelector(".cnote")?.textContent, /✓ Added 89 characters from Finder\. Ask about it/, "confirmation under the chip");
+  ttOk($("ctx").querySelector(".chip.fresh"), "attached chip not highlighted");
   await ttFake("windowText", { text: "", why: "harness" });
-  ctx.text = ""; ctx.from = ""; ctx.kind = ""; setWindow("", "", 0);
+  ctx.text = ""; ctx.from = ""; ctx.kind = ""; noteCtx(null); setWindow("", "", 0);
 });
 tt("window chip: unreadable window → clear message, nothing attached", async () => {
   ttFresh();
-  for (const [r, re] of [[{ text: "", why: "noaccess" }, /Accessibility/], [{ text: "", why: "screen" }, /Screen/], [{ text: "abc", why: "no window on screen" }, /Couldn't read/]]) {
+  for (const [r, re] of [[{ text: "", why: "noaccess" }, /Accessibility/], [{ text: "", why: "screen" }, /Screen/], [{ text: "abc", why: "no window on screen" }, /No Finder window is visible/], [{ text: "abc", why: "" }, /Couldn't read text from Finder/]]) {
     setWindow("Finder", "", 7);
     await ttFake("windowText", r);
     $("ctx").querySelector("[data-page]").click();
     await ttUntil(() => !pageLoading, 3000, 50);
     ttEq(ctx.text, "", "attached anyway");
-    ttHas(flashMsg, re, "message");
+    ttHas(ctxNote?.msg, re, "message next to the chip"); ttOk($("ctx").querySelector(".cnote.bad"), "message not shown");
   }
   await ttFake("windowText", { text: "", why: "harness" });
-  setWindow("", "", 0);
+  noteCtx(null); setWindow("", "", 0);
   ttOk($("ctx").hidden, "chip without a window");
 });
 

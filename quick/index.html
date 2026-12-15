@@ -215,6 +215,12 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip.pg { background: transparent; border: 1px dashed var(--line); color: var(--muted); padding: 4px 9px; font: 12px -apple-system, sans-serif; cursor: pointer; }
 .chip.pg:hover { color: var(--fg); border-color: var(--muted); }
+.chip.pg.loading { color: var(--fg); border-style: solid; cursor: default; gap: 7px; }
+.chip.pg .spin { width: 10px; height: 10px; border-width: 1.5px; }
+.chip.fresh { animation: glow 1.4s ease-out; }
+@keyframes glow { from { box-shadow: 0 0 0 2px rgba(255,255,255,.5); } }
+.cnote { flex-basis: 100%; font-size: 12px; color: var(--muted); animation: fadein .2s; }
+.cnote.bad { color: #ff9f0a; }
 .chip img { height: 34px; border-radius: 5px; display: block; margin-left: -5px; }
 .chip .x, .hrow .x { border: 0; background: transparent; color: var(--muted); font-size: 14px; line-height: 1; padding: 0 4px; }
 .chip .x:hover, .hrow .x:hover { color: var(--fg); }
@@ -572,29 +578,32 @@ function runAction(k) {
   return true;
 }
 document.addEventListener("mousedown", e => { if (e.target.closest?.(".act")) e.preventDefault(); });
+let ctxNote = null, ctxNoteT = null;   // mesajul de sub chip (noteCtx)
 function paintCtx() {
   const parts = [];
   if (ctx.text) {
     const short = ctx.text.slice(0, 70).replace(/\s+/g, " ");
     parts.push(`<span class="chip" title="${esc(ctx.text.slice(0, 800))}"><span>${ctx.from ? esc(ctx.from) + ": " : ""}“${esc(short)}${ctx.text.length > 70 ? "…" : ""}” · ${ctx.text.length.toLocaleString("en-US")} chars</span><button class="x" data-x="text" title="Remove">×</button></span>`);
   }
+  if (parts.length && ctxNote && !ctxNote.bad) parts[0] = parts[0].replace('<span class="chip"', '<span class="chip fresh"');
   ctx.images.forEach((u, k) => parts.push(`<span class="chip"><img src="${u}"><button class="x" data-x="img" data-k="${k}" title="Remove">×</button></span>`));
   const win = page?.kind === "win";
   const pageChip = !parts.length && page
-    ? `<button class="chip pg" data-page title="${esc(win ? "Read the text of this window (nothing is read until you ask)" : page.url)} · ⌘L">` +
-      `${pageLoading ? (win ? "reading window…" : "reading page…") : (win ? "+ window: " : "+ page: ") + esc(pageName(page).slice(0, 60))}</button>` : "";
+    ? `<button class="chip pg${pageLoading ? " loading" : ""}" data-page title="${esc(win ? "Click to add this window's text to your question (nothing is read until you click)" : "Click to add this page to your question: " + page.url)} · ⌘L">` +
+      `${pageLoading ? `<span class="spin"></span>Reading ${esc((win ? page.app || "window" : "page").slice(0, 40))}…` : (win ? "+ window: " : "+ page: ") + esc(pageName(page).slice(0, 60))}</button>` : "";
+  const note = ctxNote ? `<div class="cnote${ctxNote.bad ? " bad" : ""}">${esc(ctxNote.msg)}</div>` : "";
   if (parts.length) parts.push(actions().map((a, k) => `<button class="act" data-a="${k}" title="${k < 9 ? "⌥" + (k + 1) : ""}${a.paste ? " · puts the answer back automatically" : ""}">` +
     `${k < 9 ? `<span class="n">${k + 1}</span>` : ""}${esc(a.name)}${a.paste ? " ↩" : ""}</button>`).join(""));
-  $("ctx").innerHTML = parts.join("") + pageChip;
-  $("ctx").hidden = !parts.length && !pageChip;
+  $("ctx").innerHTML = parts.join("") + pageChip + note;
+  $("ctx").hidden = !parts.length && !pageChip && !note;
   q.placeholder = parts.length ? "Ask about this or pick an action…" : "Ask anything…";
   fit();
 }
 $("ctx").onclick = e => {
-  if (e.target.closest("[data-page]")) { attachPage().then(() => q.focus()); return; }
+  if (e.target.closest("[data-page]")) { attachPage(true).then(() => q.focus()); return; }
   const x = e.target.closest("[data-x]");
   if (x) {
-    if (x.dataset.x === "text") { ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.kind = ""; } else ctx.images.splice(+x.dataset.k, 1);
+    if (x.dataset.x === "text") { ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.kind = ""; ctxNote = null; } else ctx.images.splice(+x.dataset.k, 1);
     paintCtx(); q.focus(); return;
   }
   const a = e.target.closest("[data-a]");
@@ -633,8 +642,14 @@ window.setWindow = (app, title, pid) => {
 const pageName = p => p.kind === "win" ? (p.app || "window") + (p.title && p.title !== p.app ? " – " + p.title : "") : p.title;
 // textul ferestrei (Swift: Accessibility, apoi OCR local); separat ca testele să-l poată înlocui
 async function readWindow(p) { return native("windowText", { pid: p.pid }); }
-async function attachPage() {
+// mesajul de sub chip după click: ce s-a citit și ce urmează, sau de ce n-a mers (vizibil lângă chip, nu doar sus)
+function noteCtx(msg, bad = false) {
+  ctxNote = msg ? { msg, bad } : null; paintCtx(); fit();
+  clearTimeout(ctxNoteT); if (msg) ctxNoteT = setTimeout(() => { ctxNote = null; paintCtx(); fit(); }, bad ? 9000 : 6000);
+}
+async function attachPage(manual = false) {
   if (!page || pageLoading) return false;
+  ctxNote = null;
   const p = page;
   pageLoading = true; paintCtx();
   try {
@@ -643,13 +658,15 @@ async function attachPage() {
       const text = (r?.text || "").trim();
       if (page !== p) return false;
       if (text.length < 40) {
-        flash(r?.why === "noaccess" ? "Chat Rapid needs Accessibility: Settings › Privacy & Security › Accessibility"
+        noteCtx(r?.why === "noaccess" ? "Chat Rapid needs Accessibility: Settings › Privacy & Security › Accessibility"
           : r?.why === "screen" ? "To read this window, allow Chat Rapid in Settings › Privacy & Security › Screen & System Audio Recording (then Quit & Reopen it)"
-          : "Couldn't read this window");
+          : /no window/.test(r?.why || "") ? `No ${p.app || "app"} window is visible on this screen, so there's nothing to read`
+          : `Couldn't read text from ${p.app || "this window"}`, true);
         return false;
       }
       ctx.text = text.slice(0, 40000); ctx.from = pageName({ ...p, title: r.title || p.title }).slice(0, 80);
       ctx.url = ""; ctx.kind = "win"; ctx.images = [];
+      if (manual) noteCtx(`✓ Added ${text.length.toLocaleString("en-US")} characters from ${p.app || "the window"}${r?.how === "ocr" ? " (read from the screen)" : ""}. Ask about it, or pick an action.`);
       return true;
     }
     // ce vezi pe ecran (Accessibility, merge și cu login) și pagina descărcată, în paralel
@@ -661,9 +678,10 @@ async function attachPage() {
     const w = web?.text ? web.text.replace(/\s+/g, " ").trim() : web?.html ? extract(web.html) : "";
     const text = a.length >= 800 && !ax?.cut ? a : (a.length >= w.length ? a : w);
     if (page !== p) return false;
-    if (text.length < 40) { flash("Couldn't read this page"); return false; }
+    if (text.length < 40) { noteCtx("Couldn't read this page", true); return false; }
     ctx.text = text.slice(0, 40000); ctx.from = p.title.slice(0, 80); ctx.url = p.url; ctx.kind = "page"; ctx.images = [];
     ctx.priv = text === a;        // citită de pe ecran (poate fi email, bancă…): nu intră în căutări, ca textul ferestrei
+    if (manual) noteCtx(`✓ Added ${text.length.toLocaleString("en-US")} characters from this page. Ask about it, or pick an action.`);
     return true;
   } finally { pageLoading = false; paintCtx(); }
 }
@@ -855,7 +873,7 @@ document.addEventListener("keydown", e => {
   else if (e.metaKey && e.shiftKey && k === "f") { e.preventDefault(); factCheck(); }
   else if (e.metaKey && e.shiftKey && k === "r") { e.preventDefault(); if (speaking()) speakStop(); else sayTurn([...turns].reverse().find(t => !t.photos && !t.memo && t.answer)); }
   else if (e.metaKey && !e.shiftKey && k === "j") { e.preventDefault(); $("taskb").click(); }
-  else if (e.metaKey && !e.shiftKey && k === "l") { e.preventDefault(); if (page && !busy) attachPage().then(() => q.focus()); else if (!page) flash("Nothing to read: open Chat Rapid with ⌥Space from the app or page you want"); }
+  else if (e.metaKey && !e.shiftKey && k === "l") { e.preventDefault(); if (page && !busy) attachPage(true).then(() => q.focus()); else if (!page) flash("Nothing to read: open Chat Rapid with ⌥Space from the app or page you want"); }
   else if (e.key === "Enter" && !e.shiftKey && !e.isComposing && document.activeElement === q) { e.preventDefault(); send(); }
   else if (e.metaKey && e.shiftKey && k === "v") { e.preventDefault(); fromClipboard(); }
   else if (e.metaKey && e.shiftKey && k === "s") { e.preventDefault(); screenshot(); }
@@ -2771,7 +2789,7 @@ async function sendInner(action, label, opts) {
   // contextul atașat pleacă cu această întrebare
   const cText = redoOf ? "" : ctx.text, cFrom = redoOf ? "" : ctx.from, cUrl = redoOf ? redoOf.ctxUrl || "" : ctx.url, cImgs = redoOf ? [] : ctx.images.slice();
   const cKind = redoOf ? "" : ctx.kind, cPriv = !redoOf && (ctx.kind === "win" || ctx.kind === "meet" || (ctx.kind === "page" && !!ctx.priv));
-  if (!redoOf) { ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.kind = ""; ctx.priv = false; ctx.images = []; paintCtx(); }
+  if (!redoOf) { ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.kind = ""; ctx.priv = false; ctx.images = []; ctxNote = null; paintCtx(); }
   busy = true; if (!opts.auto) { q.value = ""; grow(); }
   const myConv = conv;
   ctrl = new AbortController();

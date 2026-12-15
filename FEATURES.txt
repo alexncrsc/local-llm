@@ -81,6 +81,8 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   „+ window: <aplicația> – <titlul>”. Click pe el (sau ⌘L) îi atașează textul; întrebările de tipul „răspunde la
   mesajul ăsta”, „răspunde-i că pot joi”, „ce înseamnă eroarea asta?”, „rezumă emailul ăsta”, „ce vrea Mama?”
   (un cuvânt din titlul ferestrei) îl atașează singure. Apoi ⌘↵ pune răspunsul înapoi în aplicație.
+  - după click: „Reading <app>…” cu indicator, apoi sub chip „✓ Added N characters from <app>. Ask about it, or pick an
+    action.” (cu butoanele de acțiune); dacă nu se poate citi, motivul apare tot sub chip (permisiune lipsă, nicio fereastră…)
   - textul se ia întâi prin Accessibility (exact, rapid); dacă aplicația expune prea puțin (VS Code, unele aplicații
     Electron, imagini, PDF-uri scanate), prin OCR local (Apple Vision, cu diacritice) – necesită o singură dată
     permisiunea Screen & System Audio Recording; captura rămâne în memorie, nu se salvează nicăieri
