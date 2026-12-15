@@ -14,3 +14,5 @@ __pycache__/
 .DS_Store
 backups/
 tests/.build/
+.claude/progress.md
+.claude/settings.local.json
