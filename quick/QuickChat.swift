@@ -143,20 +143,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         panel.collectionBehavior = [.fullScreenAuxiliary]
         panel.delegate = self
 
-        let blur = NSVisualEffectView()
-        blur.material = .hudWindow
-        blur.appearance = NSAppearance(named: .vibrantDark)
-        blur.blendingMode = .behindWindow
-        blur.state = .active
+        // fundalul: Liquid Glass pe macOS 26 (blur clasic pe sisteme mai vechi, opac cu „Reduce transparency”);
+        // pagina stă deasupra, transparentă
+        let blur = NSView()
         blur.wantsLayer = true
         blur.layer?.cornerRadius = 18
         blur.layer?.masksToBounds = true
         blur.layer?.borderWidth = 0.5
         blur.layer?.borderColor = NSColor.white.withAlphaComponent(0.15).cgColor
         panel.contentView = blur
+        applyBackdrop()
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+                                                          object: nil, queue: .main) { [weak self] _ in self?.applyBackdrop() }
 
         let cfg = WKWebViewConfiguration()
         cfg.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "app")
+        cfg.userContentController.addUserScript(WKUserScript(source: "document.documentElement.dataset.backdrop = '\(backdropKind)'",
+                                                             injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web = WKWebView(frame: blur.bounds, configuration: cfg)
         web.autoresizingMask = [.width, .height]
         web.setValue(false, forKey: "drawsBackground")
@@ -607,6 +610,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             else if self.keyDown { self.pendingAsk = (text, app ?? "") }   // încă ții tasta: decide la eliberare
             else { self.callJS("autoAsk", text, app ?? "") }
         }
+    }
+
+    var backdrop: NSView?
+    var backdropKind = ""          // glass / blur / opaque (pentru pagină și teste)
+    func applyBackdrop() {
+        guard let host = panel?.contentView else { return }
+        let opaque = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency || ProcessInfo.processInfo.environment["CHATRAPID_OPAQUE"] == "1"
+        let r: CGFloat = full ? 12 : 18
+        let v: NSView
+        if opaque {
+            v = NSView(); v.wantsLayer = true; v.layer?.backgroundColor = NSColor(calibratedWhite: 0.09, alpha: 1).cgColor
+            backdropKind = "opaque"
+        } else if #available(macOS 26.0, *) {
+            let g = NSGlassEffectView()
+            g.style = .regular
+            g.cornerRadius = r
+            g.tintColor = NSColor(calibratedWhite: 0.04, alpha: 0.62)     // închis: textul alb rămâne lizibil pe orice fundal
+            v = g; backdropKind = "glass"
+        } else {
+            let b = NSVisualEffectView()
+            b.material = .hudWindow; b.appearance = NSAppearance(named: .vibrantDark)
+            b.blendingMode = .behindWindow; b.state = .active
+            v = b; backdropKind = "blur"
+        }
+        v.frame = host.bounds
+        v.autoresizingMask = [.width, .height]
+        backdrop?.removeFromSuperview()
+        host.addSubview(v, positioned: .below, relativeTo: nil)
+        backdrop = v
+        host.layer?.cornerRadius = r
+        if web != nil { callJS("setBackdrop", backdropKind) }
     }
 
     func callJS(_ fn: String, _ args: Any...) {
@@ -1344,7 +1378,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         panel.titlebarAppearsTransparent = true
         let blur = panel.contentView!, h: CGFloat = on ? 36 : 14
         strip.frame = NSRect(x: 0, y: blur.bounds.height - h, width: blur.bounds.width, height: h)
-        blur.layer?.cornerRadius = on ? 10 : 18
+        applyBackdrop()
     }
     func windowShouldClose(_ sender: NSWindow) -> Bool { hidePanel(); return false }   // butonul roșu = ⌘W: o ascunde
     var fullFrame: NSRect? {
@@ -3265,6 +3299,49 @@ if let i = argv.firstIndex(of: "--test-speak"), i + 1 < argv.count {
 // Fereastra mare, pe ecran (câteva secunde, doar ferestre Chat Rapid): ⌘E, Dock, redimensionare ținută minte,
 // nu se ascunde la pierderea focusului / esc, ⌘W + ⌥Space o readuce la fel, înapoi la fereastra mică.
 // Pozițiile tale salvate (UserDefaults) sunt puse la loc la final. Rulează cu CHATRAPID_SUPPORT izolat.
+// Test: captura ferestrei Chat Rapid peste un fundal sintetic (doar ferestrele aplicației; nimic altceva de pe ecran).
+// Fără permisiunea Screen Recording nu face nimic (nu cere permisiuni).
+func testSnapshot(_ panel: NSWindow, _ path: String, _ done: @escaping (Bool) -> Void) {
+    guard CGPreflightScreenCaptureAccess() else { done(false); return }
+    let f = panel.frame
+    let back = NSWindow(contentRect: f.insetBy(dx: -60, dy: -60), styleMask: [.borderless], backing: .buffered, defer: false)
+    back.level = panel.level
+    let v = NSView(); v.wantsLayer = true
+    let g = CAGradientLayer()
+    g.colors = [NSColor.white.cgColor, NSColor.systemOrange.cgColor, NSColor.systemBlue.cgColor, NSColor.white.cgColor]
+    g.startPoint = CGPoint(x: 0, y: 0); g.endPoint = CGPoint(x: 1, y: 1)
+    v.layer = g
+    for k in 0..<14 {          // dungi și text, ca să se vadă cum estompează sticla
+        let t = NSTextField(labelWithString: "Synthetic background · Aa Bb Cc 123")
+        t.font = .boldSystemFont(ofSize: 28); t.textColor = k % 2 == 0 ? .black : .white
+        t.frame = NSRect(x: 20, y: CGFloat(k) * 70, width: 900, height: 40)
+        v.addSubview(t)
+    }
+    back.contentView = v
+    back.order(.below, relativeTo: panel.windowNumber)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+        SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: true) { c, _ in
+            let ids = [CGWindowID(panel.windowNumber), CGWindowID(back.windowNumber)]
+            guard let c = c, let d = c.displays.first(where: { $0.frame.intersects(CGRect(x: f.minX, y: (NSScreen.screens[0].frame.height - f.maxY), width: f.width, height: f.height)) }) ?? c.displays.first else {
+                DispatchQueue.main.async { back.orderOut(nil); done(false) }; return }
+            let wins = c.windows.filter { ids.contains($0.windowID) }
+            let filter = SCContentFilter(display: d, including: wins)
+            let cfg = SCStreamConfiguration()
+            let top = NSScreen.screens[0].frame.height - f.maxY
+            cfg.sourceRect = CGRect(x: f.minX - d.frame.minX, y: top - d.frame.minY, width: f.width, height: f.height)
+            let sc = CGFloat(filter.pointPixelScale)
+            cfg.width = Int(f.width * sc); cfg.height = Int(f.height * sc); cfg.showsCursor = false
+            SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg) { img, _ in
+                var ok = false
+                if let img = img, let dst = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, "public.png" as CFString, 1, nil) {
+                    CGImageDestinationAddImage(dst, img, nil); ok = CGImageDestinationFinalize(dst)
+                }
+                DispatchQueue.main.async { back.orderOut(nil); done(ok) }
+            }
+        }
+    }
+}
+
 if let i = argv.firstIndex(of: "--test-full"), i + 1 < argv.count {
     let path = argv[i + 1]
     let a = NSApplication.shared
@@ -3287,9 +3364,20 @@ if let i = argv.firstIndex(of: "--test-full"), i + 1 < argv.count {
     func run(_ k: Int) { guard k < steps.count else { finish(); return }; DispatchQueue.main.asyncAfter(deadline: .now() + steps[k].0) { steps[k].1(); run(k + 1) } }
     var f1 = NSRect.zero
     steps = [
-        (1.5, { js("window.onShow = () => {}; 1") { _ in }; d.showPanel() }),            // fără încărcat modele
+        // fără încărcat modele; caseta de scris needitabilă: ce tastezi tu cât rulează testul nu ajunge în ea (nici în capturi)
+        (1.5, { js("window.onShow = () => {}; q.readOnly = true; q.addEventListener('focus', () => q.blur()); 1") { _ in }; d.showPanel() }),
         (0.6, { check("small: floating, accessory", d.panel.level == .floating && a.activationPolicy() == .accessory)
-                d.setFull(true) }),
+                let want = ProcessInfo.processInfo.environment["CHATRAPID_OPAQUE"] == "1" || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? "opaque" : "glass"
+                check("backdrop: \(want)", d.backdropKind == want, d.backdropKind)
+                js("document.documentElement.dataset.backdrop") { r in check("page knows the backdrop", (r as? String) == want, r ?? "nil") }
+                // un răspuns sintetic, ca să se vadă tipografia peste sticlă
+                js("""
+                   (() => { const t = makeTurn({ ask: "Plan for 3 days in Lisbon, on a budget" });
+                   t.querySelector('.ans').innerHTML = md("## Day 1: Baixa and Alfama\\n\\nLisbon suits a long weekend. Below is a **day by day plan**.\\n\\n1. Morning: Praça do Comércio\\n2. Lunch: a local tasca\\n\\n> Tip: buy the Viva Viagem card.\\n\\n| Item | Per day | Total |\\n|---|---|---|\\n| Hotel | 95 € | 285 € |\\n| Food | 40 € | 120 € |\\n\\n```python\\ntotal = 285 + 120\\n```", []);
+                   out.classList.add('has'); out.hidden = false; fit && fit(); return 1; })()
+                   """) { _ in }
+                testSnapshot(d.panel, path + "-small.png") { ok in res["shot small"] = ok ? path + "-small.png" : "skipped (no Screen Recording permission)" } }),
+        (2.2, { d.setFull(true) }),
         (0.8, { let f = d.panel.frame, vis = d.panel.screen?.visibleFrame ?? .zero
                 check("full: normal window in Dock/⌘Tab", d.panel.level == .normal && a.activationPolicy() == .regular && d.panel.styleMask.contains(.resizable))
                 check("full: big and on screen", f.width >= 640 && f.height >= 420 && vis.contains(f), "\(f) in \(vis)")
@@ -3304,7 +3392,9 @@ if let i = argv.firstIndex(of: "--test-full"), i + 1 < argv.count {
                     try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path + ".png"))
                 }
                 f1 = NSRect(x: f.minX + 30, y: f.minY + 20, width: f.width - 120, height: f.height - 60)
-                d.panel.setFrame(f1, display: true); d.windowDidEndLiveResize(Notification(name: NSWindow.didEndLiveResizeNotification)) }),
+                d.panel.setFrame(f1, display: true); d.windowDidEndLiveResize(Notification(name: NSWindow.didEndLiveResizeNotification))
+                testSnapshot(d.panel, path + "-full.png") { ok in res["shot full"] = ok ? path + "-full.png" : "skipped" } }),
+        (2.2, { }),
         (0.4, { check("full: resize remembered", d.fullFrame == f1, "\(String(describing: d.fullFrame)) vs \(f1)")
                 d.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
                 js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', code: 'Escape', bubbles: true})); 1") { _ in } }),
