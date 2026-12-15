@@ -13,6 +13,8 @@ function ttNot(str, re, msg) { if (re.test(String(str))) throw new Error((msg ? 
 const ttSleep = ms => new Promise(r => setTimeout(r, ms));
 async function ttUntil(fn, ms = 60000, step = 200) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await ttSleep(step); } throw new Error("timeout"); }
 const ttCalls = async (clear = true) => (await native("__calls", { clear })) || [];
+// tastă apăsată în pagină (scurtături)
+const key = (k, o = {}) => document.dispatchEvent(new KeyboardEvent("keydown", { key: k, code: o.code || (k.length === 1 ? "Key" + k.toUpperCase() : k), bubbles: true, cancelable: true, ...o }));
 const ttFake = (name, value) => native("__fake", { name, value });
 // conversație nouă, curată, cu setări cunoscute
 function ttFresh(over = {}) {

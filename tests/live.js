@@ -208,3 +208,26 @@ tt("27B Research: multi-step report with many sources", async () => {
   const t = await ask1("Care sunt avantajele și dezavantajele bateriilor solid-state față de cele litiu-ion?", { web: 3 });
   ttOk(t.src.length >= 5, "sources: " + t.src.length); ttHas(t.answer, /^#{1,3} |\n#{1,3} /m, "no sections"); return `${t.src.length} src · ` + brief(t.meta);
 }, { timeout: 600 });
+
+/* ================= interfața cu modelul real (după 27B) ================= */
+tt("27B UX: long answer in the full window — followed to the end, Stop halfway, Try again finishes", async () => {
+  on(SMART); ttFresh({ auto: false, web: 0 }); await native("__size", { w: 1100, h: 700, full: true }); await ttSleep(400);
+  q.value = "Scrie un ghid detaliat (cel puțin 12 paragrafe) despre cum îngrijești o grădină de legume pe tot parcursul anului.";
+  const t0 = performance.now(); let first = 0;
+  const p = send();
+  await ttUntil(() => { if (!first && out.querySelector(".turn:last-child .ans")?.textContent.trim().length > 5) first = performance.now(); return out.scrollHeight > out.clientHeight + 200; }, 180000, 100);
+  await ttSleep(800); ttOk(atBottom(), "not following the answer");
+  key("Escape", { code: "Escape" }); await p;
+  ttOk(turns.at(-1).stopped && out.querySelector("[data-retry]"), "no Stopped / Try again");
+  out.querySelector("[data-retry]").click(); await ttUntil(() => !busy && turns.length === 2, 400000, 500);
+  ttOk(!turns.at(-1).stopped && !turns.at(-1).cut && turns.at(-1).answer.length > 1500, "retry incomplete");
+  await native("__size", { w: 760, full: false });
+  return `first text after ${((first - t0) / 1000).toFixed(1)} s · retry ${turns.at(-1).answer.length} chars · ${turns.at(-1).meta}`;
+}, { timeout: 600 });
+tt("27B UX: switch Smart → Fast mid-chat — both answers kept, labelled, chat continues", async () => {
+  on(SMART); const a = await ask1("Numește trei râuri din România. Doar numele.", { web: 0 });
+  on(FAST); paint(); q.value = "Și care e cel mai lung dintre ele?"; await send();
+  const b = turns.at(-1);
+  ttEq([turns.length, a.model, b.model], [2, SMART, FAST]); ttHas(b.answer, /Dun[ăa]re|Mure[șs]|Olt|Prut|Siret/i, "lost the context");
+  ttHas(out.querySelectorAll(".meta")[1].textContent, /9B/); return brief(a.answer) + " → " + brief(b.answer);
+}, { timeout: 300 });

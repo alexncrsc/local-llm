@@ -203,7 +203,6 @@ ttx("ux: drag a file over the window", () => uxMatrix("drop", async () => { awai
   { sizes: [SIZES[1], SIZES[3]], teardown: async () => document.body.classList.remove("drop") }));
 
 /* ---------- fluxuri de interacțiune (tastatură, Stop, comutări, cazuri limită) ---------- */
-const key = (k, o = {}) => document.dispatchEvent(new KeyboardEvent("keydown", { key: k, code: o.code || (k.length === 1 ? "Key" + k.toUpperCase() : k), bubbles: true, cancelable: true, ...o }));
 const reqs = async () => (await (await fetch(API + "/__state")).json()).streams;
 tt("flow: every shortcut in the ⌘/ list does what it says", async () => {
   await freshAll();
