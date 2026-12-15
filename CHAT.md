@@ -19,7 +19,8 @@ Pași concreți de pornire: [INSTRUCTIONS how to start.md](INSTRUCTIONS%20how%20
 Necesită Docker Desktop (pentru interfață și căutare). Modelul de dictare (Whisper, ~0.5 GB) se descarcă singur la prima pornire.
 
 ## Utilizare
-- **Pornire:** dublu-click pe `Chat Local.command` sau `./start-chat.sh` → se deschide http://localhost:3000
+- **Pornire:** chatul principal e Chat Rapid (⌥Space; fereastra mare cu ⌘E). Open WebUI nu mai pornește automat:
+  dublu-click pe `Chat Local.command` sau `./start-chat.sh --webui` → se deschide http://localhost:3000
 - **Oprire:** `./stop-chat.sh`
 - **Stare:** `./status.sh` (ce model e încărcat, memorie, servicii)
 - **Schimbare model:** din lista de sus a interfeței (ex. *Asistent* = 27B, *Asistent rapid (9B)*).

@@ -49,6 +49,8 @@ final class Harness {
         let st = steps[i]
         let t0 = Date()
         func run() {
+            // fereastra mare fără efecte pe ecran: doar starea (înălțimea nu mai urmează conținutul) + pagina
+            if let f = st["full"] as? Bool { d.full = f; d.callJS("setFull", f) }
             if let js = st["js"] as? String {
                 d.web.evaluateJavaScript(js) { r, e in
                     if let p = st["print"] as? Bool, p { print("[\(i)] →", r ?? "nil", e.map { "ERR \($0)" } ?? "") }

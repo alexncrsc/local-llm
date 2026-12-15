@@ -250,9 +250,36 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
 .hrow.mean .t small { display: block; color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
 .src.hist b::before { content: "💬 "; }
 .turn.hit { background: var(--faint); border-radius: 10px; transition: background 1.5s; }
+.hrow.cur { background: var(--faint); } .hrow.cur .t { font-weight: 500; }
+
+/* fereastra mare (⌘E): chaturile în stânga, răspunsurile sus, întrebarea jos */
+.bar .fullb { margin: 2px -4px 0 0; }
+#side { display: none; }
+body.full { display: flex; height: 100vh; }
+body.full #side { display: flex; flex-direction: column; gap: 8px; width: 270px; flex: none; padding: 22px 10px 10px;
+  border-right: 1px solid var(--line); background: rgba(255,255,255,.025); }
+#snew { display: flex; align-items: center; gap: 8px; border: 0; background: var(--chip); color: var(--fg); border-radius: 8px;
+  padding: 7px 10px; font: 500 13px -apple-system, sans-serif; text-align: left; }
+#snew:hover { background: var(--accent-soft); }
+#snew kbd { margin-left: auto; background: transparent; }
+body.full #side #hist { display: flex !important; flex-direction: column; flex: 1; min-height: 0; border-top: 0; padding: 0; }
+body.full #hlist { max-height: none; flex: 1; }
+body.full #hist .hrow .d { display: none; }
+body.full #hist .hrow:hover .d, body.full #hist .hrow.sel .d { display: inline; }
+body.full #app { flex: 1; min-width: 0; height: 100vh; max-height: none; }
+body.full #out { display: block; flex: 1; order: -1; border-top: 0; border-bottom: 1px solid var(--line);
+  padding: 12px max(24px, calc((100% - 860px) / 2)) 22px; }
+body.full :is(#acts, #memp, #tasksp, #keys) { order: -2; border-top: 0; border-bottom: 1px solid var(--line); }
+body.full #app::before { display: none; }
+body.full .bar { padding-top: 14px; }
+body.full #empty { display: flex; }
+#empty { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 100%; color: var(--muted); font-size: 13px; text-align: center; }
+#empty b { color: var(--fg); font: 300 22px -apple-system, "SF Pro Display", sans-serif; }
+#out.has #empty { display: none; }
 </style>
 </head>
 <body>
+<aside id="side"><button id="snew"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>New chat <kbd>⌘N</kbd></button></aside>
 <div id="app">
   <div class="bar">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
@@ -260,6 +287,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
     <button class="icon stopb" id="stopb" title="Stop (esc)" hidden><svg width="10" height="10" viewBox="0 0 10 10"><rect width="10" height="10" rx="2" fill="currentColor"/></svg></button>
     <span class="status"><i class="dot" id="dot"></i><span id="stat">…</span></span>
     <button class="icon newc" id="newc" title="New chat (⌘N)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+    <button class="icon fullb" id="fullb" title="Full window (⌘E): bigger, with your chats on the left"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
   </div>
   <div class="ctx" id="ctx" hidden></div>
   <div class="controls">
@@ -290,7 +318,7 @@ details.think .tbody { font-size: 12.5px; color: var(--muted); white-space: pre-
   <div id="memp" hidden></div>
   <div id="tasksp" hidden></div>
   <div id="out"></div>
-  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘0 / ⌘1 / ⌘2</kbd><span>model: Auto / Fast (9B) / Smart (27B)</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history (also by meaning: “cabbage food” finds the sarmale recipe)</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌘J</kbd><span>tasks & reminders (news, price watch…)</span><kbd>⌘⇧M</kbd><span>record a meeting → notes (decisions, tasks)</span><kbd>⌘⇧F</kbd><span>fact-check: typed / selected text or the last answer</span><kbd>⌘⇧R</kbd><span>read the last answer aloud (again: stop)</span><kbd>⌘L</kbd><span>use the window you came from (page, email, chat, terminal…)</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>hold right ⌥</kbd><span>dictate into any app (types at the cursor)</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
+  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘0 / ⌘1 / ⌘2</kbd><span>model: Auto / Fast (9B) / Smart (27B)</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history (also by meaning: “cabbage food” finds the sarmale recipe)</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘E</kbd><span>full window (chats on the left) / back to small</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌘J</kbd><span>tasks & reminders (news, price watch…)</span><kbd>⌘⇧M</kbd><span>record a meeting → notes (decisions, tasks)</span><kbd>⌘⇧F</kbd><span>fact-check: typed / selected text or the last answer</span><kbd>⌘⇧R</kbd><span>read the last answer aloud (again: stop)</span><kbd>⌘L</kbd><span>use the window you came from (page, email, chat, terminal…)</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>hold right ⌥</kbd><span>dictate into any app (types at the cursor)</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
   <div id="tip" hidden></div>
 </div>
 
@@ -423,6 +451,39 @@ $("think").onclick = () => {
   fit(); q.focus();
 };
 $("newc").onclick = () => { reset(); q.focus(); };
+$("snew").onclick = () => { reset(); q.focus(); };
+
+/* ---------- fereastra mare (⌘E) ---------- */
+let isFull = false;
+const ICON_FULL = '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>', ICON_SMALL = '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>';
+$("fullb").onclick = () => native("full", { on: !isFull });
+window.setFull = async on => {
+  isFull = !!on;
+  document.body.classList.toggle("full", isFull);
+  $("fullb").querySelector("svg").innerHTML = isFull ? ICON_SMALL : ICON_FULL;
+  $("fullb").title = isFull ? "Back to the small window (⌘E)" : "Full window (⌘E): bigger, with your chats on the left";
+  const h = $("hist");
+  if (isFull) {
+    if (keysOpen) toggleKeys(false);
+    $("side").appendChild(h); h.hidden = false; out.hidden = false; histOpen = false;
+    if (!$("empty")) out.insertAdjacentHTML("afterbegin", EMPTY_HTML);
+    $("hq").placeholder = "Search chats… (⌘Y)";
+    await sideRefresh();
+  } else {
+    $("app").insertBefore(h, $("acts")); h.hidden = true; histOpen = false; out.hidden = false;
+    $("empty")?.remove();
+    $("hq").placeholder = "Search saved chats…";
+  }
+  fit(); q.focus();
+};
+const EMPTY_HTML = `<div id="empty"><b>Ask anything</b><span>Your chats are on the left · ⌘E goes back to the small window</span></div>`;
+async function sideRefresh() {
+  if (!isFull) return;
+  histItems = (await native("histList")) || [];
+  renderHist();
+}
+$("hq").addEventListener("focus", () => { if (isFull) histOpen = true; });
+$("hq").addEventListener("blur", () => { if (isFull) { histOpen = false; $("hlist").querySelector(".sel")?.classList.remove("sel"); } });   // fără re-randare: click-ul pe rând trebuie să ajungă
 $("histb").onclick = () => histOpen ? closeHist() : openHist();
 $("actb").onclick = () => actsOpen ? closeActs() : openActs();
 $("memb").onclick = () => memOpen ? closeMem() : openMem();
@@ -859,7 +920,7 @@ document.addEventListener("keydown", e => {
     else if (histOpen) closeHist();
     else if (speaking()) { speakStop(); if (busy && ctrl) ctrl.abort(); }
     else if (busy && ctrl) ctrl.abort();
-    else native("hide");
+    else if (!isFull) native("hide");
   }
   else if (histOpen && document.activeElement === $("hq") && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
     e.preventDefault(); histSel = Math.max(0, Math.min(shown.length - 1, histSel + (e.key === "ArrowDown" ? 1 : -1))); renderHist(true);
@@ -877,7 +938,8 @@ document.addEventListener("keydown", e => {
   else if (e.key === "Enter" && !e.shiftKey && !e.isComposing && document.activeElement === q) { e.preventDefault(); send(); }
   else if (e.metaKey && e.shiftKey && k === "v") { e.preventDefault(); fromClipboard(); }
   else if (e.metaKey && e.shiftKey && k === "s") { e.preventDefault(); screenshot(); }
-  else if (e.metaKey && k === "n") { e.preventDefault(); reset(); }
+  else if (e.metaKey && k === "n") { e.preventDefault(); reset(); q.focus(); }
+  else if (e.metaKey && !e.shiftKey && k === "e") { e.preventDefault(); $("fullb").click(); }
   else if (e.metaKey && k === "i") { e.preventDefault(); $("web").click(); }
   else if (e.metaKey && k === "t") {
     e.preventDefault(); state.think = (state.think + 1) % 4; save(); paint();
@@ -915,7 +977,8 @@ function reset() {
   if (ctrl) ctrl.abort();
   if (histOpen) closeHist();
   conv++; busy = false; ctrl = null; convId = null; turns = [];
-  out.innerHTML = ""; out.classList.remove("has"); q.value = ""; grow(); fit();
+  out.innerHTML = isFull ? EMPTY_HTML : ""; out.classList.remove("has"); q.value = ""; grow(); fit();
+  if (isFull) renderHist();
 }
 
 /* ---------- istoric ---------- */
@@ -926,11 +989,15 @@ async function openHist() {
   if (memOpen) closeMem();
   if (tasksOpen) closeTasks();
   histOpen = true; histSel = 0; histMean = []; histMeanQ = ""; histNote = "";
-  $("hist").hidden = false; out.hidden = true; $("hq").value = "";
+  $("hist").hidden = false; if (!isFull) out.hidden = true; $("hq").value = "";
   histItems = (await native("histList")) || [];
   renderHist(); $("hq").focus();
 }
-function closeHist() { histOpen = false; $("hist").hidden = true; out.hidden = false; q.focus(); fit(); }
+function closeHist() {
+  histOpen = false; out.hidden = false;
+  if (isFull) { if ($("hq").value) { $("hq").value = ""; histMean = []; histMeanQ = ""; } renderHist(); } else $("hist").hidden = true;
+  q.focus(); fit();
+}
 function ago(ms) {
   const d = (Date.now() - ms) / 1000;
   if (d < 60) return "now";
@@ -946,7 +1013,7 @@ function renderHist(keepScroll) {
   const seen = new Set(kw.map(h => h.id)), mean = histMeanQ === raw ? histMean.filter(m => !seen.has(m.id)) : [];
   shown = [...kw, ...mean];
   histSel = Math.max(0, Math.min(histSel, shown.length - 1));
-  const row = (h, k) => `<div class="hrow${h.mean ? " mean" : ""}${k === histSel ? " sel" : ""}" data-id="${esc(h.id)}"${h.mean ? ` data-turn="${h.turn}"` : ""}>` +
+  const row = (h, k) => `<div class="hrow${h.mean ? " mean" : ""}${histOpen && k === histSel ? " sel" : ""}${isFull && h.id === convId ? " cur" : ""}" data-id="${esc(h.id)}"${h.mean ? ` data-turn="${h.turn}"` : ""}>` +
     `<span class="t">${esc(h.title || "(untitled)")}${h.mean ? `<small>${esc(h.snip.replace(/\s*\n\s*/g, " · ").slice(0, 220))}</small>` : ""}</span>` +
     `<span class="d">${h.mean ? "" : `${LABEL[h.model] || ""} · ${h.n || 1} ${h.n === 1 ? "message" : "messages"} · `}${ago(h.updated || 0)}</span>` +
     `<button class="x" data-del title="Delete">×</button></div>`;
@@ -1003,6 +1070,7 @@ async function loadConv(id, turn) {
   convId = c.id; turns = c.turns || [];
   for (const t of turns) paintDone(makeTurn(t), t);
   if (turns.length) out.classList.add("has");
+  if (isFull) renderHist();
   fit();
   const hit = turn != null && turn !== "" ? out.querySelectorAll(".turn")[+turn] : null;   // găsit „după sens”: chiar la turul acela
   requestAnimationFrame(() => setTimeout(() => {
@@ -1046,7 +1114,7 @@ function persist() {
     data: JSON.stringify({ id: convId, turns }),
     meta: { title: (turns[0].title || turns[0].ask).slice(0, 100), updated: Date.now(), model: turns[turns.length - 1].model,
             n: turns.length, text: turns.map(t => t.ask).join(" · ").slice(0, 2000) },
-  });
+  }).then(sideRefresh);
 }
 
 /* ---------- memoria personală (⌘M) ---------- */

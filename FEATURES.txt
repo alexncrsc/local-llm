@@ -2,22 +2,24 @@ LOCAL LLM CHAT - FUNCȚII
 ========================
 
 CUM ÎL PORNEȘTI
-- Varianta simplă: dublu-click pe „Chat Local.command” (în folderul local-llm)
-- Din Terminal:
-    cd ~/Documents/local-llm
-    ./start-chat.sh
-- Se deschide singur în browser: http://localhost:3000
-- Dacă e activă pornirea automată, deschide direct http://localhost:3000 (modelul se încarcă la primul mesaj)
+- Chatul principal e Chat Rapid: ⌥Space (fereastra mică) sau ⌘E în ea / „Open full window” din iconița de sus (fereastra mare)
+- Serverul de modele și căutarea pornesc singure la login; manual: cd ~/Documents/local-llm && ./start-chat.sh
+- Open WebUI (chatul vechi din browser, http://localhost:3000) NU mai pornește automat. La cerere:
+  iconița de sus → „Open WebUI in the browser (old chat)”, dublu-click pe „Chat Local.command” sau ./start-chat.sh --webui
 - Vrei din start modelul mic (9B):   MODEL=9b ./start-chat.sh
 - Oprire:                            ./stop-chat.sh
 - Verificare ce rulează:             ./status.sh
 - Prima dată pe un Mac nou:          ./install.sh, apoi ./download-model.sh all, apoi ./start-chat.sh
-- Cerință: Docker Desktop pornit (pentru interfață și căutare)
+- Cerință: Docker Desktop (pentru căutarea web și Open WebUI); fără el Chat Rapid merge, dar fără internet
 - Detalii complete: „INSTRUCTIONS how to start.md”
 
 CHAT RAPID (⌥Space + iconița din bara de sus)
 - Instalare o singură dată: ./install-quick.sh (pornește apoi singur la login)
 - ⌥Space (Option+Space) oriunde în macOS: fereastră tip Spotlight pentru întrebări rapide
+- Fereastra mare: butonul ⤢ din dreapta sus (⌘E) sau „Open full window” din iconița de sus. Același chat, aceleași funcții
+  și același istoric, dar: chaturile salvate în stânga (click = deschide, căutare deasupra, inclusiv după sens),
+  răspunsurile sus, întrebarea jos; fereastră normală (în Dock și ⌘Tab), redimensionabilă din margini, nu dispare când
+  treci în altă aplicație și nu se închide cu esc (⌘W o ascunde). ⌘E (butonul ⤡) te întoarce la fereastra mică.
 - Modelul: Auto · Fast (9B) · Smart (27B) (⌘0 / ⌘1 / ⌘2). Auto (implicit) alege la fiecare întrebare: Fast pentru
   majoritatea; Smart pentru cod, matematică, logică, fact-check, notițe de ședință, Research, gândire Medie/Lungă, texte
   atașate lungi (peste ~12.000 de caractere) sau întrebări lungi. O conversație începută pe Smart rămâne pe Smart; dacă

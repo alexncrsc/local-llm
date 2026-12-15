@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Pornește serverul de modele + interfața de chat (Open WebUI) și deschide browserul.
+# Pornește serverul de modele + căutarea web (SearXNG). Chat Rapid (⌥Space) le folosește pe acestea.
+# Open WebUI (chatul vechi din browser, http://localhost:3000) pornește doar la cerere, cu --webui.
 #
-#   ./start-chat.sh                  pornește tot; în interfață alegi modelul (27B sau 9B)
+#   ./start-chat.sh                  pornește serverul de modele și căutarea
+#   ./start-chat.sh --webui          plus Open WebUI, apoi deschide browserul
 #   MODEL=9b ./start-chat.sh         pre-încarcă modelul mic (altfel se pre-încarcă 27B)
 #   CTX_SIZE=65536 ./start-chat.sh   context mai lung (mai multă memorie)
 #   IDLE_MIN=30 ./start-chat.sh      după câte minute fără mesaje se eliberează memoria (implicit 15)
-#   ./start-chat.sh --no-open        nu deschide browserul (folosit la pornirea automată)
+#   ./start-chat.sh --webui --no-open  Open WebUI fără să deschidă browserul
 #
 # Un singur model stă în memorie la un moment dat. Când alegi alt model în interfață,
 # primul e descărcat automat. După IDLE_MIN minute fără mesaje, modelul eliberează memoria
@@ -14,8 +16,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
-OPEN_BROWSER=1
-[[ "${1:-}" == "--no-open" ]] && OPEN_BROWSER=0
+OPEN_BROWSER=1 WEBUI=0
+for a in "$@"; do
+  case "$a" in --no-open) OPEN_BROWSER=0 ;; --webui) WEBUI=1 ;; esac
+done
 
 BIG="$ROOT/models/Qwen3.8-27B-abliterated-i1-IQ3_M.gguf"
 BIG_MMPROJ="$ROOT/models/Qwen3.8-27B-abliterated-mmproj-Q8_0.gguf"
@@ -79,7 +83,7 @@ if [[ -z "${NO_PRELOAD:-}" ]]; then
     -d "{\"model\":\"$FIRST\"}" >/dev/null 2>&1 || true
 fi
 
-# 5) Docker (interfața web și căutarea). Serverul de modele pornește înainte, deci Chat Rapid merge și fără Docker.
+# 5) Docker (căutarea web și, la cerere, Open WebUI). Serverul de modele pornește înainte, deci Chat Rapid merge și fără Docker.
 if ! command -v docker >/dev/null 2>&1; then
   echo "Docker nu e instalat (sau nu-l găsesc); Open WebUI și căutarea web nu pornesc." >&2; exit 1
 fi
@@ -89,9 +93,11 @@ if ! docker info >/dev/null 2>&1; then
   for _ in $(seq 1 90); do docker info >/dev/null 2>&1 && break; sleep 2; done
   docker info >/dev/null 2>&1 || { echo "Docker nu a pornit în 3 minute; Open WebUI și căutarea web nu sunt disponibile." >&2; exit 1; }
 fi
-docker compose up -d open-webui searxng
+docker compose up -d searxng
+if (( ! WEBUI )); then echo "Gata. Chat: ⌥Space (Chat Rapid). Open WebUI în browser: ./start-chat.sh --webui"; exit 0; fi
+docker compose up -d open-webui
 
-# 6) Așteaptă interfața, aplică personajele și deschide browserul
+# 6) Așteaptă Open WebUI, aplică personajele și deschide browserul
 echo "Aștept interfața..."
 for _ in $(seq 1 180); do curl -sf http://127.0.0.1:3000/health >/dev/null && break; sleep 2; done
 curl -sf http://127.0.0.1:3000/health >/dev/null || { echo "Interfața nu a pornit în 6 minute: docker logs open-webui" >&2; exit 1; }

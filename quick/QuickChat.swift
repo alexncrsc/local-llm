@@ -210,7 +210,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         askItem = add("Quick ask  (⌥Space)", #selector(showPanel))
         _ = add("Put selection into chat, don't send  (⌃⌥Space)", #selector(selectionToInput))
         _ = add("Snip screen into chat  (Tab+⌥+Space)", #selector(snipToChat))
-        _ = add("Open full chat", #selector(openFullChat))
+        _ = add("Open full window  (⌘E in the chat)", #selector(openFullChat))
+        _ = add("Open WebUI in the browser (old chat)", #selector(openWebUI))
         m.addItem(.separator())
         item9 = add("Load fast model (9B)", #selector(load9))
         item27 = add("Load smart model (27B)", #selector(load27))
@@ -1243,7 +1244,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     @objc func showPanel() {
         // deschis pe alt desktop → îl aducem pe cel curent (altfel macOS ar sări înapoi acolo)
         if panel.isVisible && !panel.isOnActiveSpace { panel.orderOut(nil) }
-        if !panel.isVisible {
+        if !panel.isVisible && !full {
             let h = panel.frame.height
             var origin: NSPoint
             if let tl = savedTopLeft,
@@ -1318,13 +1319,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         NSApp.hide(nil)  // întoarce focusul la aplicația de dinainte
     }
 
-    @objc func openFullChat() {
-        NSWorkspace.shared.open(URL(string: "http://localhost:3000")!)
+    @objc func openFullChat() { showPanel(); setFull(true) }
+
+    // Open WebUI (chatul vechi din browser) nu mai pornește automat: îl pornim la cerere, apoi se deschide browserul
+    @objc func openWebUI() {
+        var req = URLRequest(url: URL(string: "http://127.0.0.1:3000/health")!); req.timeoutInterval = 1.5
+        URLSession.shared.dataTask(with: req) { _, resp, _ in
+            DispatchQueue.main.async {
+                if (resp as? HTTPURLResponse)?.statusCode == 200 { NSWorkspace.shared.open(URL(string: "http://localhost:3000")!) }
+                else { self.notify(title: "Starting Open WebUI…", body: "The browser opens when it's ready (about 20–60 s)."); self.runScript("start-chat.sh --webui", env: "NO_PRELOAD=1") }
+            }
+        }.resume()
+    }
+
+    // MARK: fereastra mare (⌘E): același chat, cu istoricul în stânga; fereastră normală (în Dock, ⌘Tab),
+    // nu se ascunde când treci în altă aplicație și nu-și mai schimbă înălțimea după conținut
+    var full = false
+    var fullFrame: NSRect? {
+        get { guard let a = UserDefaults.standard.array(forKey: "fullFrame") as? [Double], a.count == 4 else { return nil }
+              return NSRect(x: a[0], y: a[1], width: a[2], height: a[3]) }
+        set { UserDefaults.standard.set(newValue.map { [Double($0.minX), Double($0.minY), Double($0.width), Double($0.height)] }, forKey: "fullFrame") }
+    }
+    func setFull(_ on: Bool) {
+        if on == full { callJS("setFull", on); return }
+        full = on
+        movingProgrammatically = true
+        if on {
+            NSApp.setActivationPolicy(.regular)
+            let vf = (panel.screen ?? NSScreen.main!).visibleFrame
+            let w = min(1200, vf.width * 0.86), h = min(860, vf.height * 0.88)
+            let f = fullFrame.flatMap { fr in NSScreen.screens.contains { $0.visibleFrame.intersects(fr) } ? fr : nil }
+                ?? NSRect(x: vf.midX - w / 2, y: vf.midY - h / 2, width: w, height: h)
+            panel.level = .normal
+            panel.styleMask.insert(.resizable)
+            panel.collectionBehavior = [.fullScreenAuxiliary, .managed]
+            panel.setFrame(f, display: true, animate: panel.isVisible)
+        } else {
+            panel.styleMask.remove(.resizable)
+            panel.level = .floating
+            panel.collectionBehavior = [.fullScreenAuxiliary]
+            let vf = (panel.screen ?? NSScreen.main!).visibleFrame
+            let tl = anchorTopLeft ?? NSPoint(x: vf.midX - width / 2, y: vf.maxY - vf.height * 0.18)
+            anchorTopLeft = tl
+            panel.setFrame(NSRect(x: tl.x, y: tl.y - 120, width: width, height: 120), display: true, animate: false)
+            NSApp.setActivationPolicy(.accessory)
+        }
+        movingProgrammatically = false
+        callJS("setFull", on)
+        if !on { resize(to: lastWanted) }
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+    }
+    func windowDidEndLiveResize(_ notification: Notification) { if full { fullFrame = panel.frame } }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showPanel(); return false     // click pe iconița din Dock (în fereastra mare)
     }
 
     var picking = false
     func windowDidResignKey(_ notification: Notification) {
-        if pinned || picking { return }
+        if pinned || picking || full { return }
         // Dacă focusul s-a pierdut printr-un swipe pe alt desktop, panoul rămâne pe desktopul lui
         // (îl găsești acolo când revii). Dacă ai dat click în altă aplicație pe același desktop, se ascunde.
         // Click în afara panoului (buton de mouse apăsat acum) → dispare instant; swipe-ul nu apasă butoane.
@@ -1338,6 +1391,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var lastWanted: CGFloat = 120
     func resize(to h: CGFloat) {
         lastWanted = h
+        if full { return }
         let screen = panel.screen ?? NSScreen.main!
         let maxH = min(screen.visibleFrame.height * 0.8, userMaxH ?? .greatestFiniteMagnitude)
         let newH = min(max(h, 60), maxH)
@@ -1355,6 +1409,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var anchorTopLeft: NSPoint?
     func windowDidMove(_ notification: Notification) {
         if movingProgrammatically { return }
+        if full { if NSEvent.pressedMouseButtons & 1 != 0 { fullFrame = panel.frame }; return }
         let tl = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)
         if NSEvent.pressedMouseButtons & 1 != 0 {      // mutat de utilizator (drag)
             anchorTopLeft = tl
@@ -1365,7 +1420,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func restoreAnchor() {
-        guard panel.isVisible, let a = anchorTopLeft else { return }
+        guard panel.isVisible, !full, let a = anchorTopLeft else { return }
         let f = panel.frame
         if abs(f.minX - a.x) < 1 && abs(f.maxY - a.y) < 1 { return }
         movingProgrammatically = true
@@ -1381,6 +1436,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func userResize(start: NSRect, dw: CGFloat, dh: CGFloat) {
+        if full {
+            var f = start
+            f.size = NSSize(width: max(start.width + dw, 640), height: max(start.height + dh, 420))
+            f.origin.y = start.maxY - f.height
+            movingProgrammatically = true
+            panel.setFrame(f, display: true, animate: false)
+            movingProgrammatically = false
+            return
+        }
         width = min(max(start.width + dw, 440), 1600)
         userMaxH = max(start.height + dh, 150)
         var f = panel.frame
@@ -1392,11 +1456,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func saveSize() {
+        if full { fullFrame = panel.frame; return }
         UserDefaults.standard.set(Double(width), forKey: "panelWidth")
         if let m = userMaxH { UserDefaults.standard.set(Double(m), forKey: "panelMaxH") }
     }
 
     @objc func resetPlacement() {
+        if full { fullFrame = nil; full = false; setFull(true); return }    // dublu-click sus: fereastra mare înapoi la mijloc
         savedTopLeft = nil; anchorTopLeft = nil
         width = 760; userMaxH = nil
         UserDefaults.standard.removeObject(forKey: "panelWidth")
@@ -1417,6 +1483,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             replyHandler(true, nil)
         case "hide":
             hidePanel(); replyHandler(true, nil)
+        case "full":
+            setFull(body["on"] as? Bool ?? !full); replyHandler(full, nil)
         case "pin":
             pinned = body["on"] as? Bool ?? false; replyHandler(pinned, nil)
         case "open":

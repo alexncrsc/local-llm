@@ -10,14 +10,16 @@ cd ~/Documents/local-llm
 
 ## 1. Pornire
 
-**Cel mai simplu:** dublu-click pe `Chat Local.command` în Finder.
+**Chatul principal e Chat Rapid:** ⌥Space oriunde (fereastra mică), iar în ea ⌘E sau butonul ⤢ pentru fereastra mare
+(chaturile în stânga). Serverul de modele și căutarea pornesc singure la login (`./start-chat.sh` le pornește manual).
 
-**Din Terminal:**
+**Open WebUI (chatul vechi din browser)** nu mai pornește automat. Când îl vrei: dublu-click pe `Chat Local.command`,
+iconița Chat Rapid → „Open WebUI in the browser (old chat)”, sau din Terminal:
 ```
-./start-chat.sh
+./start-chat.sh --webui
 ```
 
-Chatul se deschide singur în browser la **http://localhost:3000**.
+Se deschide singur în browser la **http://localhost:3000**.
 Dacă nu se deschide, intră manual la adresa de mai sus.
 
 > Docker Desktop trebuie să fie instalat. Scriptul îl pornește singur dacă e oprit.
@@ -114,7 +116,7 @@ După **15 minute fără mesaje**, modelul eliberează memoria; la următorul me
 ```
 
 Chatul pornește singur la login, dar modelul nu ocupă memorie până nu scrii primul mesaj.
-Doar intri la **http://localhost:3000** (poți pune un bookmark).
+Apeși ⌥Space (Chat Rapid). Open WebUI (http://localhost:3000) nu pornește la login; vezi secțiunea 1.
 Prima dată macOS poate întreba dacă „Chat Local Autostart” are voie la folderul Documente → **Permite**.
 
 ---

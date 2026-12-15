@@ -388,6 +388,32 @@ tt("window chip: unreadable window → clear message, nothing attached", async (
   ttOk($("ctx").hidden, "chip without a window");
 });
 
+/* ---------- fereastra mare (⌘E) ---------- */
+tt("full window: chats on the left, click opens one (highlighted), esc doesn't hide, back to small", async () => {
+  ttFresh();
+  const id = "fw-" + Date.now();
+  await native("histSave", { id, data: JSON.stringify({ id, turns: [{ ask: "Zebra full window test", answer: "ok", model: "qwen-9b" }] }),
+    meta: { title: "Zebra full window test", updated: Date.now(), model: "qwen-9b", n: 1, text: "Zebra full window test" } });
+  await setFull(true);
+  ttOk(document.body.classList.contains("full"), "no full class");
+  ttOk($("side").contains($("hist")) && !$("hist").hidden, "chat list not in the sidebar");
+  ttOk(!out.hidden && $("empty"), "empty state missing");
+  const row = [...document.querySelectorAll("#hlist .hrow")].find(r => r.dataset.id === id);
+  ttOk(row, "saved chat not listed");
+  row.click();
+  await ttUntil(() => convId === id, 3000, 50);
+  ttEq($("hlist").querySelector(".hrow.cur")?.dataset.id, id, "current chat not highlighted");
+  ttOk(!out.hidden && out.querySelector(".turn"), "chat not shown");
+  await ttCalls();
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  ttOk(!(await ttCalls()).some(c => c.cmd === "hide"), "esc hid the big window");
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "n", metaKey: true, bubbles: true }));
+  ttOk(!convId && $("empty") && !$("hlist").querySelector(".hrow.cur"), "new chat didn't clear");
+  await setFull(false);
+  ttOk(!document.body.classList.contains("full") && $("app").contains($("hist")) && $("hist").hidden && !$("empty"), "not back to small");
+  await native("histDelete", { id });
+});
+
 /* ---------- fișiere atașate (trase în fereastră) ---------- */
 for (const [k, name, type] of [["doc_docx", "raport.docx", ""], ["doc_rtf", "raport.rtf", "text/rtf"], ["doc_pdf", "raport.pdf", "application/pdf"], ["doc_txt", "raport.txt", "text/plain"]])
   tt(`files: ${name} → its text is attached`, async () => {
