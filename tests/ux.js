@@ -492,3 +492,12 @@ tt("safety: the page can stream only from local servers", async () => {
   let err = ""; try { await streamFetch("https://example.com/x", {}, new AbortController().signal); } catch (e) { err = String(e); }
   ttHas(err, /URL invalid/);
 });
+tt("gemini: ⌘3 and the button really open the bar (key event, click)", async () => {
+  await cloudOff(); await freshAll();
+  try {
+    const key = () => q.dispatchEvent(new KeyboardEvent("keydown", { key: "3", code: "Digit3", metaKey: true, bubbles: true, cancelable: true }));
+    q.focus(); key(); await ttUntil(() => !$("cloudbar").hidden, 1500, 30); ttOk($("ckey") && $("cloudbar").getBoundingClientRect().height > 20, "⌘3 showed nothing");
+    $("cloudbar").hidden = true; document.querySelector('#model [data-m="cloud"]').click();
+    await ttUntil(() => !$("cloudbar").hidden, 1500, 30); ttOk($("ckey"), "click showed nothing");
+  } finally { await cloudOff(); }
+});
