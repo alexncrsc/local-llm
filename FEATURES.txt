@@ -180,10 +180,8 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
     pornit la prima căutare și oprit după 5 minute; prima dată pregătește toate conversațiile (câteva secunde).
     Vectorii stau lângă istoric, pe Mac; ștergerea unei conversații îi șterge și vectorii.
 - Buton Gândire: click deschide nivelurile Oprită / Scurtă / Medie / Lungă (⌘T le schimbă pe rând);
-  fiecare nivel are o limită de gândire (tokeni) potrivită vitezei modelului:
-    Scurtă  ~20–25 s  (9B 768 tokeni, 27B 512)
-    Medie   ~1–1,5 min (9B 2560, 27B 1536)
-    Lungă   ~3 min    (9B 6144, 27B 4096) — pentru matematică, cod, logică
+  fiecare nivel are o limită de timp, aceeași pe 9B și 27B (aplicată în tokeni, după viteza modelului):
+    Scurtă ~10 s · Medie ~20 s · Lungă ~30 s; la limită se oprește din gândit și scrie răspunsul
   gândirea stă pliată (și cât gândește), doar cu cronometru; click pe ea ca s-o vezi; barele de pe buton arată nivelul
 - Progres vizibil: un singur rând cu pasul curent (Searching the web… · Reading pages 3 of 4…)
 - Buton Stop (pătrat, lângă stare) cât lucrează: oprește pe loc, în orice fază (căutare, pagini, Research, gândire, scris)

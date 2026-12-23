@@ -531,19 +531,22 @@ function toggleKeys(on = !keysOpen) {
 }
 $("keysb").onclick = () => toggleKeys();
 // Modelele aplicației, într-un singur loc (testate pe M4 Pro 24 GB cu tools/eval-models.py, dec. 2026):
-// rol (fast/smart), etichetă, viteza de scris măsurată (tok/s), memoria ocupată, bugetele de gândire pe niveluri
-// (Scurtă/Medie/Lungă, în tokeni: la buget atins, llama.cpp oprește gândirea și modelul scrie răspunsul).
+// rol (fast/smart), etichetă, viteza de scris măsurată (tok/s), memoria ocupată.
 // Dacă vede imagini aflăm din router (--mmproj în argumentele modelului).
 const MODELS = {
-  "qwen-9b":  { label: "9B",  role: "fast",  tps: 32, gb: 8,  budget: [0, 768, 2560, 6144] },
-  "qwen-27b": { label: "27B", role: "smart", tps: 23, gb: 16, budget: [0, 512, 1536, 4096] },
+  "qwen-9b":  { label: "9B",  role: "fast",  tps: 32, gb: 8 },
+  "qwen-27b": { label: "27B", role: "smart", tps: 20, gb: 16 },
 };
 const FAST = Object.keys(MODELS).find(m => MODELS[m].role === "fast"), SMART = Object.keys(MODELS).find(m => MODELS[m].role === "smart");
 const byModel = f => Object.fromEntries(Object.entries(MODELS).map(([id, m]) => [id, f(m)]));
+// Gândirea: secunde pe nivel (Scurtă/Medie/Lungă), la fel pentru ambele modele; bugetul în tokeni iese din viteza modelului
+// (la buget atins, llama.cpp oprește gândirea și modelul scrie răspunsul)
+const THINK_SECS = [0, 10, 20, 30];
+const thinkBudget = lvl => byModel(m => THINK_SECS[lvl] * m.tps);
 const THINK = {
-  1: { name: "Short", short: "short", tip: "quick check, for simple questions", budget: byModel(m => m.budget[1]) },
-  2: { name: "Medium", short: "medium", tip: "good for most questions", budget: byModel(m => m.budget[2]) },
-  3: { name: "Long", short: "long", tip: "hard problems: math, code, logic", budget: byModel(m => m.budget[3]) },
+  1: { name: "Short", short: "short", tip: "quick check, for simple questions", budget: thinkBudget(1) },
+  2: { name: "Medium", short: "medium", tip: "good for most questions", budget: thinkBudget(2) },
+  3: { name: "Long", short: "long", tip: "hard problems: math, code, logic", budget: thinkBudget(3) },
 };
 const TPS = byModel(m => m.tps);
 const thinkKwargs = (model, lvl) => ({ enable_thinking: lvl > 0 });
