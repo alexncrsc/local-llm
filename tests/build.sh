@@ -6,7 +6,7 @@ cd "$(dirname "$0")"; R="$(cd .. && pwd)"; B="$PWD/.build"; PORT="${PORT:-8091}"
 mkdir -p "$B/shots"
 awk '/^\/\/ END STREAM/{exit} {print}' "$R/quick/QuickChat.swift" > "$B/h.swift"
 cat runner.swift >> "$B/h.swift"
-python3 -I - "$B/h.swift" <<'PY'
+python3 -I - "$B/h.swift" "$PORT" <<'PY'
 import sys
 p = sys.argv[1]; s = open(p).read()
 def put(old, new):
@@ -21,7 +21,9 @@ put('''            replyHandler(nil, "bad message"); return
         if let r = HarnessFake.reply(cmd, body) { replyHandler(r, nil); return }
         switch cmd {''')
 # corpul fiecărei cereri spre model, dacă CAPTURE e setat (pentru testele de confidențialitate)
-put("    func start(id: String, url: String, body: String) {\n", '''    func start(id: String, url: String, body: String) {
+# Gemini fals: testele nu trimit nimic la Google, în niciun mod
+put('"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"', '"http://127.0.0.1:' + sys.argv[2] + '/gemini/chat/completions"')
+put("    func start(id: String, url: String, body: String, key: String? = nil) {\n", '''    func start(id: String, url: String, body: String, key: String? = nil) {
         if let dir = ProcessInfo.processInfo.environment["CAPTURE"] {
             var n = 1; while FileManager.default.fileExists(atPath: "\\(dir)/req-\\(n).json") { n += 1 }
             try? body.write(toFile: "\\(dir)/req-\\(n).json", atomically: true, encoding: .utf8)

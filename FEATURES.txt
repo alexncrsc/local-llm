@@ -33,13 +33,19 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
 - Viteză: în chaturi lungi, modelul nu mai re-citește toată conversația la fiecare întrebare (pe 27B, la ~4.800 de tokeni:
   ~1 s în loc de ~44 s până începe răspunsul). Răspunsurile foarte lungi curg fluid (doar ultimul paragraf se redesenează).
 - VoiceOver: butoanele-iconiță au nume; se anunță „Answer ready”, „Stopped” și erorile, nu textul care curge.
-- Siguranță: chiar dacă un răspuns ar conține HTML sau cod, pagina nu îl rulează și nu poate trimite date decât serverelor locale.
+- Siguranță: chiar dacă un răspuns ar conține HTML sau cod, pagina nu îl rulează și nu poate trimite date decât serverelor locale (și la Google, doar când ai ales Gemini).
 - Un text sau document prea lung e tăiat la 40.000 de caractere, iar sub chip scrie asta.
 - Modelul: Auto · Fast (9B) · Smart (27B) (⌘0 / ⌘1 / ⌘2). Auto (implicit) alege la fiecare întrebare: Fast pentru
   majoritatea; Smart pentru cod, matematică, logică, fact-check, notițe de ședință, Research, gândire Medie/Lungă, texte
   atașate lungi (peste ~12.000 de caractere) sau întrebări lungi. O conversație începută pe Smart rămâne pe Smart; dacă
   Smart e deja în memorie îl folosește (altfel l-ar descărca); când macOS semnalează memorie puțină, rămâne pe Fast.
   Sub răspuns scrie „auto · 27B”; ținând mouse-ul pe el vezi de ce l-a ales.
+- Gemini (Google), opțional (⌘3): Neon (doar cu plată) sau Hydrogen (gratuit cu limite, sau cu plată). Prima dată cere o
+  cheie API Google; cheia stă doar pe Mac, într-un fișier pe care îl poate citi doar contul tău (Change key → Remove key o șterge).
+  Auto nu îl alege niciodată. La Google pleacă: întrebarea, conversația de până atunci, ce atașezi, sursele găsite pe net,
+  data și fusul orar. NU pleacă: memoria, calendarul și sarcinile, căutarea în conversațiile salvate, textul ferestrelor,
+  paginile private, ședințele; pentru ele (și pentru chaturile care le conțin) răspunde modelul local și îți spune asta.
+  Pe planul gratuit, Google poate folosi ce trimiți ca să-și îmbunătățească produsele. Gândirea are niveluri, nu secunde.
 - Fereastra se mută trăgând de marginea de sus; se micșorează/mărește din colțul dreapta-jos
   (își ține minte poziția și mărimea; dublu-click sus sau meniul ✨ o readuc la mijloc)
 - Interfață minimalistă, negru închis: doar iconițe mici, descrierea apare instant pe hover; scurtăturile sunt în panoul ⌨ (⌘/).
@@ -208,7 +214,7 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
 - Dezinstalare: ./install-quick.sh --remove
 
 CE O FACE SPECIALĂ
-- 100% local: nimic nu pleacă de pe Mac (doar căutarea pe internet, când o pornești tu)
+- Local: nimic nu pleacă de pe Mac, în afară de căutarea pe internet și de chaturile pentru care alegi tu Gemini
 - Necenzurat: modele „abliterated”, fără refuzuri, moralizări sau disclaimere
 - Fără cont, fără abonament, fără telemetrie; merge și fără internet
 - Model de 27 de miliarde de parametri pe un laptop cu 24 GB RAM

@@ -53,6 +53,12 @@ class H(BaseHTTPRequestHandler):
             else:
                 for k in S["models"]: S["models"][k] = "unloaded" if k != m else "loaded"
             return self.json({"success": True})
+        if self.path.startswith("/gemini/"):         # Gemini fals: ținem minte ce a primit „Google”
+            S["cloud"] = S.get("cloud", []) + [{"auth": self.headers.get("Authorization"), "body": b}]
+            S["requests"] += 1
+            return self.chat(b)
+        if self.path == "/__cloudclear":
+            S["cloud"] = []; return self.json({"ok": True})
         if self.path.startswith("/v1/chat/completions"):
             S["requests"] += 1
             return self.chat(b)

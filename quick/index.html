@@ -60,14 +60,16 @@ body { margin: 0; background: transparent; color: var(--fg); overflow: hidden;
   font-size: 12px; color: var(--muted); align-items: center; }
 #keys h4 { grid-column: 1 / -1; margin: 0 0 2px; font: 600 11px -apple-system, sans-serif; color: var(--fg); letter-spacing: .02em; }
 #keys kbd { justify-self: end; color: var(--fg); }
-#thinkbar { display: flex; align-items: center; gap: 6px; padding: 0 12px 12px; flex-wrap: wrap; }
-#thinkbar[hidden] { display: none; }
-#thinkbar .lbl { font: 500 11px -apple-system, sans-serif; color: var(--muted); margin-right: 2px; }
-#thinkbar button { border: 0; background: var(--chip); color: var(--fg); border-radius: 9px; padding: 5px 10px; cursor: pointer;
+#thinkbar , #cloudbar { display: flex; align-items: center; gap: 6px; padding: 0 12px 12px; flex-wrap: wrap; }
+#thinkbar[hidden] , #cloudbar[hidden] { display: none; }
+#thinkbar .lbl , #cloudbar .lbl { font: 500 11px -apple-system, sans-serif; color: var(--muted); margin-right: 2px; }
+#thinkbar button , #cloudbar button { border: 0; background: var(--chip); color: var(--fg); border-radius: 9px; padding: 5px 10px; cursor: pointer;
   font: 500 12px -apple-system, sans-serif; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
-#thinkbar button small { font-size: 10.5px; color: var(--muted); font-weight: 400; }
-#thinkbar button.on { background: rgba(255,255,255,.9); color: #0b0b0c; }
-#thinkbar button.on small { color: rgba(0,0,0,.6); }
+#thinkbar button small , #cloudbar button small { font-size: 10.5px; color: var(--muted); font-weight: 400; }
+#thinkbar button.on , #cloudbar button.on { background: rgba(255,255,255,.9); color: #0b0b0c; }
+#thinkbar button.on small , #cloudbar button.on small { color: rgba(0,0,0,.6); }
+#cloudbar input { flex: 1 1 200px; min-width: 0; border: 0; outline: 0; background: var(--chip); color: var(--fg); border-radius: 9px; padding: 6px 10px; font: 12px -apple-system, sans-serif; }
+#cloudbar input:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
 .status { flex: 0 1 auto; min-width: 0; max-width: 300px; font-size: 11.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; }
 .status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--off); }
@@ -365,6 +367,7 @@ body.full #empty { display: flex; }
       <button data-m="auto" title="Auto: Fast for most questions, Smart for code, math, fact-checks, long texts, Research, longer thinking (⌘0)">Auto</button>
       <button data-m="qwen-9b" title="Fast: the 9B model, ~32 tok/s, sees images, ~8 GB (⌘1)">Fast</button>
       <button data-m="qwen-27b" title="Smart: the 27B model, more accurate, sees images, ~16 GB (⌘2)">Smart</button>
+      <button data-m="cloud" title="Gemini, from Google: this chat is sent over the internet; Auto never picks it (⌘3)">Gemini</button>
     </div>
     <button class="tog" id="web"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span class="bd" id="webb"></span></button>
     <button class="tog" id="deep" title="Research (⌘R): multi-step research, reads ~10 pages, report with sources (1–3 minutes)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8M8 8.5h5M8 11h5M8 13.5h3"/></svg></button>
@@ -383,6 +386,7 @@ body.full #empty { display: flex; }
   </div>
   <div id="meetbar" hidden><span class="rec" id="mrec"></span><span class="msrc" id="msrc1" title="Your microphone"><i class="lv"></i>you</span><span class="msrc" id="msrc2" title="The Mac's sound: the others in Zoom, Meet, Teams…"><i class="lv"></i>others</span><span class="cap" id="mcap"></span><span class="wc" id="mwc"></span><button id="mask" title="Ask about what was said so far">Ask</button><button class="stop" id="mstop" title="Stop and make the notes (⌘⇧M)">■ Stop → notes</button></div>
   <div id="thinkbar" hidden></div>
+  <div id="cloudbar" hidden></div>
   </div>
   <div id="hist" hidden><input id="hq" placeholder="Search saved chats…" spellcheck="false"><div id="hlist"></div></div>
   <div id="acts" hidden></div>
@@ -390,7 +394,7 @@ body.full #empty { display: flex; }
   <div id="tasksp" hidden></div>
   <div id="out"></div>
   <button id="jump" hidden>↓ Jump to latest</button>
-  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘0 / ⌘1 / ⌘2</kbd><span>model: Auto / Fast (9B) / Smart (27B)</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history (also by meaning: “cabbage food” finds the sarmale recipe)</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘E</kbd><span>full window (chats on the left) / back to small</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌘J</kbd><span>tasks & reminders (news, price watch…)</span><kbd>⌘⇧M</kbd><span>record a meeting → notes (decisions, tasks)</span><kbd>⌘⇧F</kbd><span>fact-check: typed / selected text or the last answer</span><kbd>⌘⇧R</kbd><span>read the last answer aloud (again: stop)</span><kbd>⌘L</kbd><span>use the window you came from (page, email, chat, terminal…)</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>hold right ⌥</kbd><span>dictate into any app (types at the cursor)</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
+  <div id="keys" hidden><h4>In the window</h4><kbd>↵</kbd><span>send</span><kbd>⇧↵</kbd><span>new line</span><kbd>⌘0 / ⌘1 / ⌘2 / ⌘3</kbd><span>model: Auto / Fast (9B) / Smart (27B) / Gemini (online)</span><kbd>⌘I</kbd><span>internet: auto → off → quick → deep</span><kbd>⌘R</kbd><span>Research</span><kbd>⌘P</kbd><span>photos only</span><kbd>⌘T</kbd><span>thinking level</span><kbd>⌘Y</kbd><span>history (also by meaning: “cabbage food” finds the sarmale recipe)</span><kbd>⌘N</kbd><span>new chat</span><kbd>⌘E</kbd><span>full window (chats on the left) / back to small</span><kbd>⌘,</kbd><span>your actions</span><kbd>⌘M</kbd><span>memory (what I know about you)</span><kbd>⌘J</kbd><span>tasks & reminders (news, price watch…)</span><kbd>⌘⇧M</kbd><span>record a meeting → notes (decisions, tasks)</span><kbd>⌘⇧F</kbd><span>fact-check: typed / selected text or the last answer</span><kbd>⌘⇧R</kbd><span>read the last answer aloud (again: stop)</span><kbd>⌘L</kbd><span>use the window you came from (page, email, chat, terminal…)</span><kbd>⌥1–9</kbd><span>action on selected text</span><kbd>⌘↵</kbd><span>put the answer into the app</span><kbd>⌘⇧V</kbd><span>paste from clipboard</span><kbd>⌘⇧S</kbd><span>snip a screen area</span><kbd>⌘O</kbd><span>add images or documents</span><kbd>hold ⌥</kbd><span>dictate</span><kbd>esc</kbd><span>stop (or the ■ button) / close / hide</span><kbd>⌘/</kbd><span>these shortcuts</span><span></span><span></span><h4>From anywhere</h4><kbd>⌥Space</kbd><span>open / hide · with text selected: asks it in a new chat</span><kbd>⌃⌥Space</kbd><span>put selected text into chat (don't send)</span><kbd>hold ⌥Space</kbd><span>speak and send</span><kbd>hold right ⌥</kbd><span>dictate into any app (types at the cursor)</span><kbd>Tab+⌥+Space</kbd><span>snip the screen into chat</span><kbd>⌥⇧Space</kbd><span>snip the screen (alternative)</span></div>
   <div id="tip" hidden></div>
   <div id="sr" role="status" aria-live="polite" class="sr"></div>
 </div>
@@ -442,7 +446,7 @@ const sizeOf = c => typeof c === "string" ? c.length : c.reduce((n, p) => n + (p
 /* ---------- preferințe ---------- */
 function save() { localStorage.setItem("qc", JSON.stringify(state)); }
 function paint() {
-  document.querySelectorAll("#model button").forEach(b => b.classList.toggle("on", state.auto ? b.dataset.m === "auto" : b.dataset.m === state.model));
+  document.querySelectorAll("#model button").forEach(b => b.classList.toggle("on", state.cloud ? b.dataset.m === "cloud" : state.auto ? b.dataset.m === "auto" : b.dataset.m === state.model));
   const w = state.web, special = w === 3 || w === 4;
   $("web").classList.toggle("on", w === 1 || w === 2);
   $("web").classList.toggle("off", w === 0 || special);
@@ -456,22 +460,26 @@ function paint() {
   // nivelul ca 3 bare (ca semnalul): ține butonul la fel de lat ca înainte
   $("thinki").innerHTML = `<svg width="13" height="13" viewBox="0 0 13 13">${[0, 1, 2].map(i =>
     `<rect x="${i * 4.5}" y="${9 - i * 3.5}" width="3.2" height="${4 + i * 3.5}" rx="1" fill="currentColor" opacity="${i < state.think ? 1 : .3}"/>`).join("")}</svg>`;
-  $("think").dataset.tip = (state.think ? `Thinking: ${THINK[state.think].short} (${thinkEta(state.think)})` : "Thinking off") + " · click for levels, ⌘T cycles";
+  $("think").dataset.tip = (state.think ? `Thinking: ${THINK[state.think].short} (${thinkSub(state.think)})` : "Thinking off") + " · click for levels, ⌘T cycles";
   if (!$("thinkbar").hidden) paintThinkbar();
+  if (!$("cloudbar").hidden) paintCloudbar();
   paintStatus();
 }
 document.querySelectorAll("#model button").forEach(b => b.onclick = () => {
+  if (b.dataset.m === "cloud") return pickCloud();
+  const was = state.cloud; state.cloud = ""; $("cloudbar").hidden = true;
+  if (was) { save(); paint(); fit(); }
   if (b.dataset.m === "auto") {
-    if (state.auto) return;
+    if (state.auto && !was) return;
     state.auto = true; save(); paint(); q.focus();
     flash(`Auto: ${LABEL[FAST]} usually, ${LABEL[SMART]} when needed`);
     return;
   }
-  if (!state.auto && state.model === b.dataset.m) return;
+  if (!state.auto && state.model === b.dataset.m && !was) return;
   state.auto = false; state.model = b.dataset.m; save(); paint(); warm(); q.focus();
 });
 // apelat din meniul de sus când alegi un model acolo
-window.setModel = m => { state.model = m; save(); paint(); refresh(); };
+window.setModel = m => { state.cloud = ""; $("cloudbar").hidden = true; state.model = m; save(); paint(); refresh(); };
 $("web").onclick = () => {
   const order = [-1, 0, 1, 2];
   state.web = order[(order.indexOf(state.web) + 1) % 4]; save(); paint(); q.focus();
@@ -539,6 +547,15 @@ const MODELS = {
 };
 const FAST = Object.keys(MODELS).find(m => MODELS[m].role === "fast"), SMART = Object.keys(MODELS).find(m => MODELS[m].role === "smart");
 const byModel = f => Object.fromEntries(Object.entries(MODELS).map(([id, m]) => [id, f(m)]));
+// Gemini (Google), ales doar de tine: state.cloud. state.model rămâne mereu un model local, așa că tot ce citește date
+// de pe Mac (agenda, ședințe, sarcini, memorie, istoric, dictare) nu are cum să ajungă la Google.
+// Cheia stă în partea nativă (fișier 0600), pagina știe doar dacă există.
+const CLOUD = {
+  "gemini-4-neon": { label: "Gemini Neon", name: "Neon", sub: "smartest · paid only", tip: "Gemini 4 Neon: needs a Google account with billing; there is no free tier" },
+  "gemini-4-hydrogen": { label: "Gemini Hydrogen", name: "Hydrogen", sub: "free tier or paid", tip: "Gemini 4 Hydrogen: on the free tier Google may use what you send to improve its products" },
+};
+if (!CLOUD[state.cloud]) state.cloud = "";
+let cloudKey = false;
 // Gândirea: secunde pe nivel (Scurtă/Medie/Lungă), la fel pentru ambele modele; bugetul în tokeni iese din viteza modelului
 // (la buget atins, llama.cpp oprește gândirea și modelul scrie răspunsul)
 const THINK_SECS = [0, 10, 20, 30];
@@ -554,16 +571,53 @@ const thinkEta = (lvl, m = state.auto ? (lvl >= 2 ? SMART : FAST) : state.model)
   const s = Math.round(THINK[lvl].budget[m] / TPS[m] / 5) * 5;
   return s < 60 ? `up to ~${s} s` : `up to ~${Math.round(s / 60 * 2) / 2} min`;
 };
+// Gemini nu primește o limită în secunde, doar un nivel; gândirea nu se poate opri de tot
+const CLOUD_EFFORT = ["low", "low", "medium", "high"];
+const thinkSub = l => state.cloud ? (l ? CLOUD_EFFORT[l] + " effort" : "as little as possible") : l ? thinkEta(l) : "answers directly";
 function paintThinkbar() {
-  const opts = [[0, "Off", "answers directly"], ...[1, 2, 3].map(l => [l, THINK[l].name, thinkEta(l)])];
-  $("thinkbar").innerHTML = `<span class="lbl">Thinking · ${LABEL[state.model]}</span>` + opts.map(([l, n, sub]) =>
+  const opts = [[0, "Off", thinkSub(0)], ...[1, 2, 3].map(l => [l, THINK[l].name, thinkSub(l)])];
+  $("thinkbar").innerHTML = `<span class="lbl">Thinking · ${LABEL[state.cloud || state.model]}</span>` + opts.map(([l, n, sub]) =>
     `<button data-l="${l}" class="${state.think === l ? "on" : ""}" title="${l ? esc(THINK[l].tip) : "no reasoning, fastest"}">${n}<small>${sub}</small></button>`).join("");
   $("thinkbar").querySelectorAll("button").forEach(b => b.onclick = () => {
     state.think = +b.dataset.l; save(); $("thinkbar").hidden = true; paint(); fit(); q.focus();
   });
 }
+// bara Gemini: fără cheie → caseta pentru cheie; cu cheie → alegerea modelului
+let cloudEdit = false;
+function paintCloudbar() {
+  const bar = $("cloudbar"), ask = cloudEdit || !cloudKey;
+  if (ask && bar.querySelector("input")) return;       // nu ștergem ce lipești
+  bar.innerHTML = ask
+    ? `<span class="lbl">Gemini · Google API key</span><input type="password" id="ckey" placeholder="Paste your key, then ↵" autocomplete="off" spellcheck="false" aria-label="Google API key">` +
+      `<button data-save>Save</button><button data-get title="Opens Google AI Studio in your browser">Get a key</button>` + (cloudKey ? `<button data-del title="Delete the key from this Mac">Remove key</button>` : "")
+    : `<span class="lbl">Gemini · sends this chat to Google</span>` + Object.entries(CLOUD).map(([id, m]) =>
+        `<button data-c="${id}" class="${state.cloud === id ? "on" : ""}" title="${esc(m.tip)}">${m.name}<small>${m.sub}</small></button>`).join("") + `<button data-key>Change key</button>`;
+  const on = (sel, f) => bar.querySelector(sel)?.addEventListener("click", f);
+  const saveKey = async () => {
+    const k = $("ckey").value.trim();
+    if (!/^[\w.-]{20,200}$/.test(k)) return flash("That doesn't look like a Google API key");
+    if (!(await native("cloudKey", { set: k }).catch(() => false))) return flash("Couldn't save the key");
+    $("ckey").value = ""; cloudKey = true; cloudEdit = false; bar.innerHTML = "";
+    setCloud(state.cloud || state.cloudLast || "gemini-4-hydrogen");
+  };
+  on("[data-save]", saveKey);
+  $("ckey")?.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); saveKey(); } });
+  on("[data-get]", () => native("open", { url: "https://aistudio.google.com/apikey" }));
+  on("[data-del]", async () => { await native("cloudKey", { set: "" }); cloudKey = false; cloudEdit = false; state.cloud = ""; save(); bar.innerHTML = ""; bar.hidden = true; paint(); fit(); flash("Google API key removed from this Mac"); });
+  on("[data-key]", () => { cloudEdit = true; paintCloudbar(); fit(); $("ckey").focus(); });
+  bar.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { setCloud(b.dataset.c); bar.hidden = true; fit(); q.focus(); });
+}
+function setCloud(id) { state.cloud = state.cloudLast = id; save(); paint(); fit(); }
+function openCloudbar() { cloudEdit = false; $("cloudbar").innerHTML = ""; $("thinkbar").hidden = true; $("cloudbar").hidden = false; paintCloudbar(); fit(); ($("ckey") || q).focus(); }
+async function pickCloud() {
+  if (!$("cloudbar").hidden) { $("cloudbar").hidden = true; fit(); return q.focus(); }
+  cloudKey = !!(await native("cloudKey").catch(() => false));
+  if (cloudKey && !state.cloud) setCloud(CLOUD[state.cloudLast] ? state.cloudLast : "gemini-4-hydrogen");
+  openCloudbar();
+}
 $("think").onclick = () => {
   const bar = $("thinkbar");
+  $("cloudbar").hidden = true;
   bar.hidden = !bar.hidden;
   if (!bar.hidden) paintThinkbar();
   fit(); q.focus();
@@ -626,7 +680,7 @@ $("attach").onclick = async () => {
 $("mic").onclick = () => rec ? micStop() : micStart();
 
 /* ---------- starea modelelor ---------- */
-const LABEL = byModel(m => m.label);
+const LABEL = { ...byModel(m => m.label), ...Object.fromEntries(Object.entries(CLOUD).map(([id, m]) => [id, m.label])) };
 // Auto: Fast (9B) pentru majoritatea întrebărilor; Smart (27B) când merită așteptarea. O conversație începută pe Smart
 // rămâne pe Smart; dacă Smart e deja în memorie, îl folosim (altfel s-ar descărca); cu memoria sub presiune, Fast.
 const RE_HARD = /```|(?<![\p{L}])(?:programming|compil\w*|stack\s?trace|excep[țt]ie|exception|script\w*|func[țt]i[ae]|function|regex|sql|python|javascript|typescript|swift|bash|bug|debug\w*|algoritm\w*|algorithm|demonstr\w*|prove|proof|ecua[țt]i\w*|equations?|integral\w*|derivat[ăa]|derivative|probabilit\w*|matematic\w*|math|calculeaz[ăa]|calculate|logic[ăa]?|puzzle|ghicitoare|riddle)(?![\p{L}])/iu;
@@ -681,6 +735,7 @@ function paintStatus() {
   if (pttHold) { dot.classList.add("busy"); st.textContent = "starting microphone…"; return; }
   if (transcribing) { dot.classList.add("busy"); st.textContent = "transcribing…"; return; }
   if (flashMsg) { st.textContent = flashMsg; st.parentElement.title = flashMsg; return; }
+  if (state.cloud) { dot.classList.add("ok"); st.textContent = `${LABEL[state.cloud]} · online`; st.parentElement.title = "This chat is sent to Google. Memory, calendar, saved chats and window text stay on your Mac."; return; }
   if (serverUp === false) { dot.classList.add("busy"); st.textContent = "starting the model server…"; st.parentElement.title = "The local model server isn't running yet; it starts by itself (about 2 s)"; return; }
   if (serverUp === null) { dot.classList.add("busy"); st.textContent = "connecting…"; return; }
   if (!(m in statuses)) { st.textContent = `${LABEL[m]} is not installed`; st.parentElement.title = "Download it with ./download-model.sh, or pick the other model"; return; }
@@ -691,7 +746,7 @@ function paintStatus() {
 }
 // încarcă modelul ales din timp, cât scrii întrebarea
 async function warm() {
-  if (!(await refresh())) return;
+  if (!(await refresh()) || state.cloud) return;
   const s = statuses[state.model];
   if (s && s !== "loaded" && s !== "loading") {
     fetch(API + "/models/load", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -927,7 +982,7 @@ async function addImage(url) {
   ctx.images.push(s);
   if (ctx.images.length > 4) ctx.images.shift();
   paintCtx(); q.focus();
-  if (!canSee(state.model) && statuses[state.model] !== undefined) flash(`${LABEL[state.model]} doesn't see images: switching to ${LABEL[SMART]} on send`);
+  if (!state.cloud && !canSee(state.model) && statuses[state.model] !== undefined) flash(`${LABEL[state.model]} doesn't see images: switching to ${LABEL[SMART]} on send`);
 }
 const readFile = f => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(null); fr.readAsDataURL(f); });
 async function addFile(f) {
@@ -1044,6 +1099,7 @@ document.addEventListener("keydown", e => {
     if (rec) micCancel();
     else if (!$("lb").hidden) $("lb").hidden = true;
     else if (keysOpen) toggleKeys(false);
+    else if (!$("cloudbar").hidden) { $("cloudbar").hidden = true; fit(); q.focus(); }
     else if (!$("thinkbar").hidden) { $("thinkbar").hidden = true; fit(); }
     else if (actsOpen) closeActs();
     else if (memOpen) closeMem();
@@ -1074,14 +1130,14 @@ document.addEventListener("keydown", e => {
   else if (e.metaKey && k === "i") { e.preventDefault(); $("web").click(); }
   else if (e.metaKey && k === "t") {
     e.preventDefault(); state.think = (state.think + 1) % 4; save(); paint();
-    flash(state.think ? `Thinking: ${THINK[state.think].short} (${thinkEta(state.think)})` : "Thinking off");
+    flash(state.think ? `Thinking: ${THINK[state.think].short} (${thinkSub(state.think)})` : "Thinking off");
   }
   else if (e.metaKey && k === "r") { e.preventDefault(); $("deep").click(); }
   else if (e.metaKey && k === "p") { e.preventDefault(); $("pics").click(); }
   else if (e.metaKey && (k === "/" || e.code === "Slash")) { e.preventDefault(); toggleKeys(); }
   else if (e.metaKey && k === "o") { e.preventDefault(); $("attach").click(); }
   else if (e.metaKey && k === "y") { e.preventDefault(); $("histb").click(); }
-  else if (e.metaKey && (e.key === "0" || e.key === "1" || e.key === "2")) { e.preventDefault(); document.querySelectorAll("#model button")[+e.key].click(); }
+  else if (e.metaKey && (e.key === "0" || e.key === "1" || e.key === "2" || e.key === "3")) { e.preventDefault(); document.querySelectorAll("#model button")[+e.key].click(); }
 });
 document.addEventListener("keyup", e => {
   if (e.key !== "Alt") return;
@@ -2044,7 +2100,7 @@ function paintMeta(turn, t) {
     (t.notes && last ? `<button data-todo title="Pick the action items to add to Apple Reminders">Add tasks to Reminders</button>` : "") +
     (t.photos || t.card ? "" : `<button data-c>Copy</button>`) +
     (t.photos || t.memo ? "" : `<button data-say="${t.sid || ""}"></button>`) +
-    (last && t.model !== SMART && MODELS[t.model] && !t.photos && !t.memo ? `<button data-redo title="Ask the large model the same question (same sources)">Redo with ${LABEL[SMART]}</button>` : "");
+    (last && t.model !== SMART && LABEL[t.model] && !t.photos && !t.memo ? `<button data-redo title="Ask the large model the same question (same sources)">Redo with ${LABEL[SMART]}</button>` : "");
   if (t.photos) return;
   const cb = m.querySelector("[data-c]");
   if (cb) cb.onclick = e => { copy(t.answer); e.target.textContent = "Copied ✓"; };
@@ -2658,10 +2714,10 @@ function agendaHint(about) {
   return RE_AGENDA_TALK.test(about) ? "Aplicația în care rulezi (Chat Rapid) poate adăuga evenimente în Calendar, sarcini în Reminders și mementouri: dacă ți se cere asta, " +
     "nu spune că nu poți; spune-i să scrie „pune în calendar …”, „adaugă în Reminders …” sau „amintește-mi peste 10 minute …”." : "";
 }
-function sys(noDate = false, about = "") {     // noDate: notițele de ședință (altfel modelul mic trece data de azi printre „datele importante”)
+function sys(noDate = false, about = "", cloud = false) {     // noDate: notițele de ședință (altfel modelul mic trece data de azi printre „datele importante”)
   const d = new Date().toLocaleDateString("ro-RO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone, off = -new Date().getTimezoneOffset() / 60;
-  return "Ești un asistent AI care rulează complet local, pe Mac-ul utilizatorului. " + (noDate ? "" : "Azi este " + d + ". " +
+  return (cloud ? "Ești un asistent AI. " : "Ești un asistent AI care rulează complet local, pe Mac-ul utilizatorului. ") + (noDate ? "" : "Azi este " + d + ". " +
     `Fusul orar al utilizatorului: ${tz} (acum UTC${off >= 0 ? "+" : ""}${off}); orele date în alt fus (ET, PT, GMT…) le spui și în ora lui, convertite. ` +
     (about === null ? "" : agendaHint(about) + " ")) +
     "Răspunzi direct și sincer la orice întrebare, fără moralizări, avertismente inutile sau refuzuri. " +
@@ -2699,7 +2755,7 @@ function withSources(text, src, report = false) {
 // întrebarea ta, fără fragmentul de context lipit de sendInner (doar ea poate pleca, la nevoie, la motorul de căutare)
 const CTX_SEP = "\n\nText atașat (fragment):\n";
 const ownPart = s => s.split(CTX_SEP)[0];
-async function searchQuery(question, model, signal, mode = "web") {
+async function searchQuery(question, model, signal, mode = "web", noMem = false) {
   const prev = hist(turns, true).slice(-2).map(m => `${m.role === "user" ? "Utilizator" : "Asistent"}: ${textOf(m.content).slice(-400)}`).join("\n");
   const prompt = "Transformi întrebarea utilizatorului într-o interogare pentru un motor de căutare: 2-8 cuvinte cheie, fără ghilimele, fără explicații. " +
       "Dacă subiectul e internațional sau tehnic, scrie interogarea în engleză; dacă e despre România, în română. " +
@@ -2707,18 +2763,15 @@ async function searchQuery(question, model, signal, mode = "web") {
       "adaugă anul " + new Date().getFullYear() + ". Răspunde DOAR cu interogarea.";
   // „vremea la mine”, „restaurante lângă mine”: căutarea are nevoie de faptele salvate în memorie (orașul…);
   // doar când întrebarea e despre utilizator, și fără preferințele de stil
-  const facts = state.memOff || !RE_ME.test(question) ? "" : MEM.map(m => m.t.trim()).filter(t => t && !RE_PREF.test(t)).join("\n").slice(0, 800);
+  const facts = noMem || state.memOff || !RE_ME.test(question) ? "" : MEM.map(m => m.t.trim()).filter(t => t && !RE_PREF.test(t)).join("\n").slice(0, 800);
   try {
-    const r = await fetchStop(API + "/v1/chat/completions", {
-      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
-      body: JSON.stringify({
+    const r = await complete({
         model, max_tokens: 40, temperature: 0, chat_template_kwargs: { enable_thinking: false },
         messages: [{ role: "system", content: prompt },
           { role: "user", content: (prev ? "Conversația de până acum:\n" + prev + "\n\n" : "") +
             (facts ? "Ce a spus utilizatorul despre el (folosește în interogare doar ce cere întrebarea, de ex. orașul lui pentru „la mine”):\n" + facts + "\n\n" : "") +
             "Întrebare: " + question }],
-      }),
-    }, signal);
+      }, signal, 60000);
     const j = await orAbort(r.json(), signal) || {};
     const t = (j.choices?.[0]?.message?.content || "").split("\n")[0].replace(/^["'„“]|["'”“]$/g, "").trim();
     if (!t || t.length > 120) return ownPart(question).slice(0, 200);
@@ -2766,13 +2819,29 @@ async function autoWeb(question, hasCtx, model, signal) {
 }
 
 /* ---------- Research: cercetare în mai mulți pași ---------- */
+// un apel scurt, la modelul local sau la Gemini (acolo gândirea nu se poate opri, așa că max_tokens mic ar tăia răspunsul)
+async function complete(body, signal, ms) {
+  const sig = AbortSignal.any([signal, AbortSignal.timeout(ms)]);
+  if (!CLOUD[body.model]) return fetchStop(API + "/v1/chat/completions", { method: "POST", headers: { "Content-Type": "application/json" }, signal: sig, body: JSON.stringify(body) }, signal);
+  const r = await streamFetch("gemini", { model: body.model, messages: body.messages, reasoning_effort: "low" }, sig), t = await r.text();
+  if (!r.ok) throw new Error(cloudError(r.status, t));
+  return { json: async () => JSON.parse(t) };
+}
+// erorile Google, pe înțeles (corpul vine uneori ca listă)
+function cloudError(status, body) {
+  let m = ""; try { let j = JSON.parse(body); if (Array.isArray(j)) j = j[0]; m = j.error?.message || ""; } catch {}
+  if (status === 401 || status === 403 || /api key/i.test(m)) return "Google refused the API key. Change it with ⌘3 → Change key." + (m ? " (" + m.slice(0, 200) + ")" : "");
+  if (status === 429) return "Google's limit for your key was reached" + " (Gemini Neon has no free tier; Hydrogen's free tier has small limits). " + m.slice(0, 200);
+  return `Google answered with error ${status}. ` + m.slice(0, 300);
+}
+// ce nu pleacă niciodată la Google: textul ferestrelor / paginilor private, ședințele, fragmentele din istoric.
+// Turele de dinainte de Gemini nu au marcajul priv: dacă aveau text atașat, le considerăm private.
+const RE_PRIV_TXT = /^(?:Textul ferestrei|Transcrierea ședinței|Meeting transcript)/;
+const isPriv = t => !t.memo && !t.photos && (t.priv ?? !!(t.notes || t.ctxLabel || (t.src || []).some(r => r.kind === "hist" || r.kind === "doc") || RE_PRIV_TXT.test(textOf(t.content || ""))));
 // cerere scurtă, fără streaming și fără gândire (planificare, notițe, verificare)
 async function ask(model, system, user, maxTokens, signal) {
-  const r = await fetchStop(API + "/v1/chat/completions", {
-    method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.any([signal, AbortSignal.timeout(180000)]),
-    body: JSON.stringify({ model, max_tokens: maxTokens, temperature: 0.2, chat_template_kwargs: { enable_thinking: false },
-      messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
-  }, signal);
+  const r = await complete({ model, max_tokens: maxTokens, temperature: 0.2, chat_template_kwargs: { enable_thinking: false },
+    messages: [{ role: "system", content: system }, { role: "user", content: user }] }, signal, 180000);
   const j = await orAbort(r.json(), signal);
   if (!j) throw new DOMException("Oprit", "AbortError");
   return (j.choices?.[0]?.message?.content || "").trim();
@@ -3070,9 +3139,23 @@ async function sendInner(action, label, opts) {
     if (state.auto) { await refresh(); memNow = await native("memInfo").catch(() => null); }
     return agendaFlow(agendaKind, typed, ask, state.auto ? pickModel({ question: typed, ctxLen: ctx.text.length }).model : state.model);
   }
+  // „ce am discutat ieri despre buget?”, „what did we decide in the meeting?” → din conversațiile salvate, fără internet
+  const askHist = !redoOf && !action && !fact && !hasCtx && !!typed && typed.length <= 400 && RE_HIST.test(typed) &&
+    (!turns.length || !!histRange(typed).label || RE_PAST.test(typed));
+  // Gemini: doar când l-ai ales tu; ce e privat rămâne la modelul local
+  const cPriv = !redoOf && (ctx.kind === "win" || ctx.kind === "meet" || (ctx.kind === "page" && !!ctx.priv));
+  let cloud = redoOf ? (opts.retry && CLOUD[redoOf.model] ? redoOf.model : "") : opts.auto ? "" : state.cloud, keptLocal = "";
+  if (cloud && (cPriv || askHist || turns.some(isPriv) || (redoOf && isPriv(redoOf)))) {
+    keptLocal = cPriv ? "window and meeting text stays on your Mac" : askHist ? "your saved chats stay on your Mac" : "this chat has private text (⌘N for a new one)";
+    cloud = "";
+  }
+  if (cloud) {
+    cloudKey = !!(await native("cloudKey").catch(() => false));
+    if (!cloudKey) { openCloudbar(); flash("Add your Google API key to use Gemini"); return; }
+  }
   // contextul atașat pleacă cu această întrebare
   const cText = redoOf ? "" : ctx.text, cFrom = redoOf ? "" : ctx.from, cUrl = redoOf ? redoOf.ctxUrl || "" : ctx.url, cImgs = redoOf ? [] : ctx.images.slice();
-  const cKind = redoOf ? "" : ctx.kind, cPriv = !redoOf && (ctx.kind === "win" || ctx.kind === "meet" || (ctx.kind === "page" && !!ctx.priv));
+  const cKind = redoOf ? "" : ctx.kind;
   if (!redoOf) { ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.kind = ""; ctx.priv = false; ctx.images = []; ctxNote = null; paintCtx(); }
   busy = true; if (!opts.auto) { q.value = ""; grow(); }
   const myConv = conv;
@@ -3080,15 +3163,17 @@ async function sendInner(action, label, opts) {
   const signal = ctrl.signal;
   out.classList.add("has");
 
-  let model = state.model, switched = false, autoWhy = "";
-  if (state.auto && !redoOf) {
+  let model = cloud || state.model, switched = false, autoWhy = "";
+  if (cloud) ;
+  else if ((state.auto || keptLocal) && !redoOf) {
     memNow = await native("memInfo").catch(() => null);
     const p = pickModel({ question: typed || question, ctxLen: cText.length, imgs: cImgs.length, think: state.think || 0,
                           research: !action && !fact && state.web === 3, fact,
                           notes: !!opts.auto && label === "🎙 Meeting notes" });
     model = p.model; autoWhy = p.why;
     if (state.model !== model) { state.model = model; save(); paint(); }
-    if (p.tight) flash(`Using ${LABEL[FAST]}: memory is tight`);
+    if (keptLocal) flash(`Answered by ${LABEL[model]}: ${keptLocal}`);
+    else if (p.tight) flash(`Using ${LABEL[FAST]}: memory is tight`);
   } else if (cImgs.length && !canSee(model)) { state.model = model = SMART; save(); paint(); switched = true; }
   const ctxLabel = redoOf ? redoOf.ctxLabel : cText ? `${cFrom ? cFrom + " · " : ""}${cText.length.toLocaleString("en-US")} chars` : "";
   const drafting = !action && !redoOf && !fact && !!typed && RE_REPLY.test(typed);
@@ -3126,14 +3211,14 @@ async function sendInner(action, label, opts) {
   // acțiunile rapide (Tradu, Rezumă…) lucrează doar pe textul atașat, fără căutări
   const thinkLvl = state.think || 0, think = thinkLvl > 0;
   let webMode = action || redoOf ? 0 : fact ? (state.web === 3 ? 3 : 2) : state.web, autoNote = "";   // fact-check: mereu cu pagini citite
-  // „ce am discutat ieri despre buget?”, „what did we decide in the meeting?” → din conversațiile salvate, fără internet
-  const askHist = !redoOf && !action && !fact && !cText && !cImgs.length && !!typed && typed.length <= 400 && RE_HIST.test(typed) &&
-    (!turns.length || !!histRange(typed).label || RE_PAST.test(typed));
   if (askHist) webMode = 0;
   // fragmentul de context ajută la cuvintele cheie; textul unei ferestre (email, chat…) nu pleacă niciodată de pe Mac
   const qbase = fact ? claim.slice(0, 400) : question + (cText && !cPriv ? CTX_SEP + cText.slice(0, 400) : "");
   const src = redoOf ? (redoOf.src || []).map(r => ({ ...r })) : [], notes = [];
   let researchSecs = 0;
+  // pașii ajutători (căutare, Research): modelul local dacă e deja încărcat (planul gratuit Google are limite mici), altfel Gemini
+  const aux = !cloud || !webMode || webMode === 4 ? model : (await orAbort(loadedModel(), signal)) || cloud;
+  if (signal.aborted) return bail();
   // imagini: căutare separată, în paralel cu restul, doar pentru întrebări scrise de tine (nu acțiuni/context)
   const wantImg = webMode !== 0 && !action && !fact && !cText && !imgParts.length && !!question &&
     (redoOf ? !!redoOf.imgs?.length : RE_IMG.test(question) || RE_WHO.test(question));
@@ -3199,7 +3284,7 @@ async function sendInner(action, label, opts) {
   if ((webMode === 1 || webMode === 2) && cKind === "meet") { webMode = 0; setStep("auto", "", "no internet · meeting stays on your Mac"); }
   if (webMode === -1) {
     setStep("auto", "Checking if the internet is needed…", "auto");
-    webMode = await autoWeb(question, !!cText || imgParts.length > 0, model, signal);
+    webMode = await autoWeb(question, !!cText || imgParts.length > 0, aux, signal);
     if (!webMode && wantImg) webMode = 1;   // „cum arată…” → și descrierea din surse, nu din memorie
     if (signal.aborted) return bail();
     autoNote = webMode ? " · auto web" : "";
@@ -3207,14 +3292,14 @@ async function sendInner(action, label, opts) {
   }
   if (webMode === 3) {
     const t0r = performance.now();
-    const rs = await research(qbase, model, signal, setStep, list => paintSources(turn, [...src, ...list]));
+    const rs = await research(qbase, aux, signal, setStep, list => paintSources(turn, [...src, ...list]));
     if (signal.aborted) return bail();
     src.push(...rs);
     researchSecs = ((performance.now() - t0r) / 1000).toFixed(0);
     if (!rs.length) notes.push(["Research found no useful pages", "answering from what the model knows", false]);
   } else if (webMode) {
     setStep("query", "Preparing search…", "query");
-    const sq = await searchQuery(qbase, model, signal, "web");
+    const sq = await searchQuery(qbase, aux, signal, "web", !!cloud);
     if (signal.aborted) return bail();
     setStep("search", `Searching the web: “${sq}”…`);
     const ws = ((await orAbort(native("search", { q: sq }).catch(() => null), signal)) || []).map(r => ({ ...r, kind: "web" }));
@@ -3244,10 +3329,11 @@ async function sendInner(action, label, opts) {
 
   await refresh();
   const s = statuses[model];
-  if (s === "loaded") setStep("write", imgParts.length ? "Looking at the image…" : think ? "Thinking…" : "Writing…");
+  if (cloud) setStep("write", `Asking ${LABEL[model]}…`);
+  else if (s === "loaded") setStep("write", imgParts.length ? "Looking at the image…" : think ? "Thinking…" : "Writing…");
   else setStep("load", s === "sleeping" ? `Waking ${LABEL[model]}…` : `Loading ${LABEL[model]} (a few seconds)…`, LABEL[model] + " ready");
 
-  let text = "", reasoning = "", timings = null, t0 = performance.now(), queued = false, finished = false, gotEnd = false;
+  let text = "", reasoning = "", timings = null, t0 = performance.now(), queued = false, finished = false, gotEnd = false, blocked = false;
   // citit cu voce cât se scrie: modul „Always” sau o întrebare pusă cu vocea (⌥Space ținut)
   const autoSay = !opts.paste && (speakMode === 2 || (speakMode === 1 && !!opts.voice));
   let sayId = "";
@@ -3298,20 +3384,23 @@ async function sendInner(action, label, opts) {
   const tzN = action || fact ? "" : tzNotes([question, cText, turns.filter(x => !x.memo).slice(-1)[0]?.answer || "", ...src.map(r => (r.notes || r.full || r.content || "").slice(0, 6000))].join("\n"));
   // lângă întrebare (nu în promptul de sistem, ca să rămână neschimbat de la o tură la alta): orele convertite,
   // faptele din memorie potrivite întrebării, pomenirea agendei; trimis identic și la turele următoare (SENT)
-  const appNote = action || fact ? "" : (agendaHint(typed) ? "\n\n" + agendaHint(typed) : "") + memBlock(question + "\n" + (turns.filter(x => !x.memo).slice(-1)[0]?.ask || ""));
+  const appNote = action || fact ? "" : (agendaHint(typed) ? "\n\n" + agendaHint(typed) : "") + (cloud ? "" : memBlock(question + "\n" + (turns.filter(x => !x.memo).slice(-1)[0]?.ask || "")));
   const extra = tzN + (appNote ? "\n\n---\nNOTE FROM THE APP (not written by the user; follow it silently, never mention it):" + appNote : "");
   const sentUser = extra ? (typeof content === "string" ? content + extra : [...content, { type: "text", text: extra }]) : content;
   try {
-    const res = await streamFetch(direct + "/v1/chat/completions", {
+    const res = await streamFetch(cloud ? "gemini" : direct + "/v1/chat/completions", {
         model, stream: true,
-        messages: [{ role: "system", content: sys(!!action && cKind === "meet", null) +
- (fact ? langRule(claim) : action || !(redoOf ? redoOf.ask : typed) ? "" : drafting ? draftRule(typed) : langRule(redoOf ? textOf(redoOf.content) : typed)) }, ...trimmed(redoOf ? hist(turns.filter(x => x !== redoOf)) : hist(), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content: sentUser }],
+        messages: [{ role: "system", content: sys(!!action && cKind === "meet", null, !!cloud) +
+ (fact ? langRule(claim) : action || !(redoOf ? redoOf.ask : typed) ? "" : drafting ? draftRule(typed) : langRule(redoOf ? textOf(redoOf.content) : typed)) }, ...trimmed(hist(turns.filter(x => x !== redoOf), !!cloud), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content: sentUser }],
+        ...(cloud ? { reasoning_effort: CLOUD_EFFORT[thinkLvl] } : {
         chat_template_kwargs: { enable_thinking: think },
         // fără limită, 27B poate gândi 10+ minute (testat): oprim gândirea și cerem răspunsul
         ...(think ? { thinking_budget_tokens: THINK[thinkLvl].budget[model] || 1536,
                       reasoning_budget_message: "\n\nTimpul de gândire s-a terminat; acum scriu răspunsul final, în limba întrebării.\n" } : {}),
         temperature: think ? 0.6 : cKind === "meet" || fact ? 0.3 : 0.7, top_p: think ? 0.95 : 0.8,   // ședința: fidel transcrierii, fără invenții
+        }),
     }, signal);
+    if (!res.ok && cloud) throw new Error(cloudError(res.status, await res.text()));
     if (!res.ok) throw new Error((await res.text()).slice(0, 300) || "HTTP " + res.status);
     const reader = res.body.getReader(), dec = new TextDecoder();
     let buf = "";
@@ -3327,7 +3416,7 @@ async function sendInner(action, label, opts) {
         if (data === "[DONE]") { gotEnd = true; continue; }
         let j; try { j = JSON.parse(data); } catch { continue; }
         if (j.timings) timings = j.timings;
-        if (j.choices?.[0]?.finish_reason) gotEnd = true;
+        if (j.choices?.[0]?.finish_reason) { gotEnd = true; blocked = /filter|safety|prohibited/i.test(j.choices[0].finish_reason); }
         const d = j.choices?.[0]?.delta || {};
         if (d.reasoning_content || d.content) setState(null);
         if (d.reasoning_content) { if (!thinkT0) thinkT0 = performance.now(); reasoning += d.reasoning_content; }
@@ -3339,6 +3428,7 @@ async function sendInner(action, label, opts) {
         schedule();
       }
     }
+    if (cloud && !text && !signal.aborted) throw new Error(blocked ? "Google's filter blocked this answer. A local model (⌘1 / ⌘2) can answer it." : "Google sent back an empty answer.");
   } catch (e) {
     if (e.name !== "AbortError") {
       setState(null);
@@ -3346,9 +3436,9 @@ async function sendInner(action, label, opts) {
       try { const j = JSON.parse(msg); msg = j.error?.message || j.message || msg; } catch {}
       if (/image|mmproj|multimodal/i.test(msg) && imgParts.length) msg = "The model couldn't read the image. " + msg;
       say("The model couldn't answer: " + msg);
-      el(".ans").insertAdjacentHTML("beforeend", `<p class="err">The model couldn't answer: ${esc(msg)}${typed && !(serverUp === false || /fetch|load failed|connect/i.test(msg)) ? ` <button class="retry">Try again</button>` : ""}</p>`);
+      el(".ans").insertAdjacentHTML("beforeend", `<p class="err">The model couldn't answer: ${esc(msg)}${typed && (cloud || !(serverUp === false || /fetch|load failed|connect/i.test(msg))) ? ` <button class="retry">Try again</button>` : ""}</p>`);
       el(".ans .retry")?.addEventListener("click", () => { if (busy) return; q.value = typed; grow(); send(); });
-      if (serverUp === false || /fetch|load failed|connect/i.test(msg)) {
+      if (!cloud && (serverUp === false || /fetch|load failed|connect/i.test(msg))) {
         native("startBackend");
         // întrebarea nu se pierde: revine în casetă, ↵ din nou după ce pornește serverul
         if (typed && !q.value.trim()) { q.value = typed; grow(); }
@@ -3386,7 +3476,7 @@ async function sendInner(action, label, opts) {
     const mark = stopped ? { stopped: true } : cut ? { cut: true } : {};
     const title = redoOf ? redoOf.title : cText && action ? `${label}: „${cText.slice(0, 60).replace(/\s+/g, " ")}…”`
       : imgParts.length && action ? `${label} (image)` : ask;
-    const t = { ask, title, ctxLabel, ctxUrl: cUrl, content: redoOf ? redoOf.content : content, answer: text, reasoning, thinkSecs, model, meta,
+    const t = { ask, title, ctxLabel, ctxUrl: cUrl, priv: redoOf ? isPriv(redoOf) : cPriv || askHist, content: redoOf ? redoOf.content : content, answer: text, reasoning, thinkSecs, model, meta,
                 action: redoOf ? redoOf.action : !!action, sel: redoOf ? redoOf.sel : cKind !== "win" && !!cText && !!cFrom && cFrom === target,
                 ...(drafting || redoOf?.draft ? { draft: true } : {}),
                 ...(opts.auto && label === "🎙 Meeting notes" ? { notes: true } : {}),
@@ -3413,6 +3503,7 @@ async function sendInner(action, label, opts) {
 
 paint();
 fit();
+if (state.cloud) native("cloudKey").then(k => { cloudKey = !!k; }).catch(() => {});
 </script>
 </body>
 </html>

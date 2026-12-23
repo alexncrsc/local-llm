@@ -14,6 +14,7 @@ Private, local, uncensored LLM chat on a MacBook Pro M4 Pro, 24 GB. Owner talks 
 | Chat Rapid native (menu bar, ⌥Space, window, bridge `native(cmd)`↔`case "cmd"`) | `quick/QuickChat.swift` (~3.4k lines) | same: grep first |
 | Build + install + restart app | `./install-quick.sh` | ~30 s; restarts the user's app |
 | Model router (llama.cpp) | :8080, presets `qwen-9b`, `qwen-27b` (`models-ini.sh`, `logs/models.ini`) | 27B prompt eval ≈ 70 tok/s → keep the prompt prefix stable |
+| Gemini (opt-in, only in `sendInner`) | `state.cloud` in `quick/index.html`, `enum Gemini` in Swift | `state.model` is always local; memory/agenda/history/window text must never reach it (`isPriv`, `gemini:` ux tests). Key: `gemini.key` in the support folder, never read or print it |
 | Search | SearXNG :8081 (Docker) · Whisper :8082 · embeddings :8083 · Open WebUI :3000 (opt-in, `start-chat.sh --webui`) |
 | Feature list for the user | `FEATURES.txt` (Romanian) | update when something visible changes |
 

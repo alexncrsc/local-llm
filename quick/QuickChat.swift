@@ -1541,9 +1541,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 searchImages(body["q"] as? String ?? "", max: body["n"] as? Int ?? 8) { replyHandler($0, nil) }
             } else { search(body["q"] as? String ?? "") { replyHandler($0, nil) } }
         case "stream":
-            streamer.start(id: body["id"] as? String ?? "", url: body["url"] as? String ?? "",
-                           body: body["body"] as? String ?? "")
+            let u = body["url"] as? String ?? ""
+            streamer.start(id: body["id"] as? String ?? "", url: u, body: body["body"] as? String ?? "",
+                           key: u == "gemini" ? Gemini.key(in: support) : nil)
             replyHandler(true, nil)
+        case "cloudKey":                       // cheia Google: se poate pune / șterge din pagină, dar nu se poate citi înapoi
+            if let k = body["set"] as? String { replyHandler(Gemini.setKey(k, in: support), nil) }
+            else { replyHandler(Gemini.key(in: support) != nil, nil) }
         case "streamCancel":
             streamer.cancel(id: body["id"] as? String ?? ""); replyHandler(true, nil)
         case "copy":
@@ -3034,6 +3038,22 @@ final class ResizeGrip: NSView {
 // BEGIN STREAM
 // Cereri de chat cu streaming făcute din Swift (nu din pagină): procesele modelelor refuză cererile
 // venite din browser, iar anularea aici închide conexiunea direct, deci generarea se oprește imediat.
+// Gemini (Google): singura adresă din afara Mac-ului la care pleacă un chat, și doar când ai ales Gemini în fereastră
+enum Gemini {
+    static let endpoint = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    static func file(_ dir: URL) -> URL { dir.appendingPathComponent("gemini.key") }
+    static func key(in dir: URL) -> String? {
+        let k = (try? String(contentsOf: file(dir), encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return k.isEmpty ? nil : k
+    }
+    static func setKey(_ k: String, in dir: URL) -> Bool {
+        let f = file(dir)
+        try? FileManager.default.removeItem(at: f)
+        if k.isEmpty { return !FileManager.default.fileExists(atPath: f.path) }
+        return FileManager.default.createFile(atPath: f.path, contents: Data(k.utf8), attributes: [.posixPermissions: 0o600])
+    }
+}
+
 final class Streamer: NSObject, URLSessionDataDelegate {
     weak var web: WKWebView?
     var session: URLSession!
@@ -3048,11 +3068,14 @@ final class Streamer: NSObject, URLSessionDataDelegate {
         session = URLSession(configuration: cfg, delegate: self, delegateQueue: .main)
     }
 
-    func start(id: String, url: String, body: String) {
-        guard let u = URL(string: url) else { js("streamEnd", id, "URL invalid"); return }
+    func start(id: String, url: String, body: String, key: String? = nil) {
+        // pagina poate cere doar serverele locale sau „gemini”; nicio altă adresă
+        guard let u = URL(string: url == "gemini" ? Gemini.endpoint : url),
+              url == "gemini" ? key != nil : u.host == "127.0.0.1" else { js("streamEnd", id, "URL invalid"); return }
         var req = URLRequest(url: u)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let k = key { req.setValue("Bearer " + k, forHTTPHeaderField: "Authorization") }
         req.httpBody = body.data(using: .utf8)
         let t = session.dataTask(with: req)
         tasks[t.taskIdentifier] = id

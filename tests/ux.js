@@ -409,3 +409,86 @@ tt("harness: code can still be run for tests despite the CSP (no eval in the pag
   window.__runOut = undefined; await native("__run", { code: "function r(s){return [...s].reverse().join('')}\nreturn r('abc');" });
   await ttUntil(() => window.__runOut !== undefined, 5000, 50); ttEq(window.__runOut, "cba");
 });
+
+/* ---------- Gemini (server fals: nimic nu pleacă la Google) ---------- */
+const FKEY = "TESTKEY-not-real-000000000000";
+const cloudSent = async () => (await (await fetch(API + "/__state")).json()).cloud || [];
+async function cloudOn(over = {}) {
+  await freshAll(); $("cloudbar").hidden = true;
+  await fetch(API + "/__cloudclear", { method: "POST", body: "{}" }); await native("cloudKey", { set: FKEY });
+  Object.assign(state, { cloud: "gemini-4-neon", web: 0, think: 0, auto: true }, over); save(); paint();
+}
+const cloudOff = async () => { state.cloud = ""; state.cloudLast = ""; state.think = 0; $("cloudbar").hidden = true; MEM.length = 0; saveMem(); await native("cloudKey", { set: "" }); save(); paint(); };
+tt("gemini: key bar, then the model choice (all sizes)", async () => {
+  await cloudOff(); await freshAll();
+  try {
+    for (const [n, w, h, full] of SIZES) {
+      await native("cloudKey", { set: "" }); state.cloud = ""; $("cloudbar").hidden = true; await uxSize(w, h || 400, full);
+      await pickCloud(); ttOk($("ckey"), "no key field"); ttEq(state.cloud, "", "cloud on without a key"); await uxShot(`gemini-key-${n}`);
+      ttOk($("cloudbar").scrollWidth <= $("cloudbar").clientWidth + 1, "key bar overflows " + n);
+      $("ckey").value = FKEY; $("cloudbar").querySelector("[data-save]").click();
+      await ttUntil(() => state.cloud === "gemini-4-hydrogen", 3000, 50); await uxShot(`gemini-models-${n}`);
+      ttOk($("model").getBoundingClientRect().right <= innerWidth, "model switch overflows " + n);
+      const c = document.querySelector(".controls"); ttOk(c.scrollWidth <= c.clientWidth + 1, "controls overflow " + n);
+    }
+    ttNot(JSON.stringify(localStorage), /TESTKEY/, "key in localStorage");
+    ttEq(await native("cloudKey"), true); ttNot(document.documentElement.outerHTML, /TESTKEY/, "key left in the page");
+  } finally { await cloudOff(); }
+});
+tt("gemini: answer, thinking level, no llama-only fields, memory stays on the Mac", async () => {
+  await cloudOn({ think: 3 }); MEM.push({ t: "Numele meu e Zamfir Testescu", at: 1 });
+  try {
+    await fakeLLM({ answer: "Salut de la Gemini." }); q.value = "cum mă cheamă pe mine?"; await send();
+    const t = turns.at(-1), [r] = await cloudSent();
+    ttEq(t.model, "gemini-4-neon"); ttHas(t.answer, /Salut de la Gemini/); ttHas(t.meta, /Gemini Neon/);
+    ttEq(r.auth, "Bearer " + FKEY); ttEq([r.body.model, r.body.reasoning_effort, r.body.stream], ["gemini-4-neon", "high", true]);
+    ttNot(JSON.stringify(r.body), /Testescu|chat_template_kwargs|thinking_budget|complet local/, "wrong fields or memory sent to Google");
+    await uxShot("gemini-answer");
+  } finally { await cloudOff(); }
+});
+tt("gemini: memory beside earlier local answers and in searches is not sent", async () => {
+  await cloudOn({ cloud: "" }); MEM.push({ t: "Numele meu e Zamfir Testescu", at: 1 });
+  try {
+    await fakeLLM({ answer: "Ok.", aux: "vreme" }); q.value = "cum mă cheamă pe mine?"; await send();
+    await fakeModels({ "qwen-9b": "unloaded", "qwen-27b": "unloaded" });
+    state.cloud = "gemini-4-neon"; state.web = 1; q.value = "cum e vremea azi la mine?"; await send();
+    const c = await cloudSent(); ttOk(c.length >= 2, "expected a search helper and an answer, got " + c.length);
+    ttNot(JSON.stringify(c), /Testescu/, "memory sent to Google");
+  } finally { await fakeModels({ "qwen-9b": "loaded" }); await cloudOff(); }
+});
+tt("gemini: window text, meetings, saved chats and chats containing them stay local", async () => {
+  try {
+    await cloudOn(); await fakeLLM({ answer: "Local." });
+    ctx.text = "text sintetic din fereastră"; ctx.from = "Mail"; ctx.kind = "win"; q.value = "rezumă"; await send();
+    ttOk(MODELS[turns.at(-1).model], "window text went to " + turns.at(-1).model); ttEq(turns.at(-1).priv, true);
+    q.value = "și mai scurt?"; await send(); ttOk(MODELS[turns.at(-1).model], "follow-up of a private chat went to Google");
+    ttEq((await cloudSent()).length, 0, "requests to Google");
+    reset(); q.value = "ce am discutat ieri despre buget?"; await send(); ttEq((await cloudSent()).length, 0, "history question");
+    reset(); q.value = "salut"; await send(); ttEq(turns.at(-1).model, "gemini-4-neon", "a clean chat uses Gemini again");
+  } finally { await cloudOff(); }
+});
+tt("gemini: calendar requests stay local; Auto and Redo never use Gemini", async () => {
+  try {
+    await cloudOn({ cloud: "" }); await fakeLLM({ answer: "Ok." });
+    q.value = "scrie un script python"; await send(); ttOk(MODELS[turns.at(-1).model], "auto picked cloud");
+    state.cloud = "gemini-4-neon"; await fakeLLM({ answer: "x", aux: "{}" }); reset(); q.value = "pune în calendar dentist mâine la 10"; await send();
+    ttEq((await cloudSent()).length, 0, "calendar request sent to Google");
+    await fakeLLM({ answer: "Ok." }); reset(); q.value = "salut"; await send(); const n = (await cloudSent()).length; ttEq(n, 1);
+    await send(null, null, { redo: turns.at(-1) }); ttEq((await cloudSent()).length, 1, "redo with the local model went to Google");
+  } finally { await cloudOff(); }
+});
+tt("gemini: errors are clear and don't restart the local server", async () => {
+  try {
+    for (const [status, error, re] of [[429, "quota", /limit/], [400, "API key not valid", /refused the API key/], [503, "overloaded", /error 503/]]) {
+      await cloudOn(); await native("__calls", { clear: true }); await fakeLLM({ status, error }); q.value = "salut"; await send();
+      ttHas(out.textContent, re); ttOk(!(await native("__calls")).some(c => c.cmd === "startBackend"), "startBackend");
+    }
+    await fakeLLM({ answer: "" }); reset(); q.value = "salut"; await send(); ttHas(out.textContent, /empty answer/);
+    await native("cloudKey", { set: "" }); reset(); q.value = "păstrează întrebarea"; await send();
+    ttOk($("ckey") && !$("cloudbar").hidden, "no key bar"); ttEq(q.value, "păstrează întrebarea");
+  } finally { q.value = ""; await fakeLLM({}); await cloudOff(); }
+});
+tt("safety: the page can stream only from local servers", async () => {
+  let err = ""; try { await streamFetch("https://example.com/x", {}, new AbortController().signal); } catch (e) { err = String(e); }
+  ttHas(err, /URL invalid/);
+});
