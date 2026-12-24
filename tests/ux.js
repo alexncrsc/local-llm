@@ -501,3 +501,45 @@ tt("gemini: ⌘3 and the button really open the bar (key event, click)", async (
     await ttUntil(() => !$("cloudbar").hidden, 1500, 30); ttOk($("ckey"), "click showed nothing");
   } finally { await cloudOff(); }
 });
+tt("gemini cost: exact from usage, helpers included, month total, estimates marked, local free", async () => {
+  const spent = () => state.cloudSpend?.[monthKey()] || 0, near = (a, b, m) => ttOk(Math.abs(a - b) < 1e-9, `${m}: ${a} vs ${b}`);
+  try {
+    await cloudOn(); state.cloudSpend = {};
+    const usage = { prompt_tokens: 1000, completion_tokens: 200, total_tokens: 1500 };     // 300 = gândire, neinclusă în completion
+    await fakeLLM({ answer: "Ok.", usage }); q.value = "salut"; await send();
+    near(turns.at(-1).use.usd, (1000 * 3 + 500 * 15) / 1e6, "neon"); ttHas(turns.at(-1).meta, /~\$0\.011$|~\$0\.010$/); ttEq((await cloudSent())[0].body.stream_options, { include_usage: true });
+    ttHas(out.querySelector(".turn:last-child .meta span").title, /1,000 tokens in · 500 out/); near(spent(), .0105, "month");
+    await uxShot("gemini-cost");
+    await fakeModels({ "qwen-9b": "unloaded", "qwen-27b": "unloaded" }); reset(); state.cloud = "gemini-4-hydrogen"; state.web = 1;
+    await fakeLLM({ answer: "Ok.", aux: "vreme", usage: { ...usage, prompt_tokens_details: { cached_tokens: 400 } }, aux_usage: { prompt_tokens: 100, total_tokens: 110 } });
+    q.value = "cum e vremea azi?"; await send();
+    near(turns.at(-1).use.usd, (600 * 1.5 + 400 * .075 + 500 * 7.5 + 100 * 1.5 + 10 * 7.5) / 1e6, "hydrogen + helper");
+    state.web = 0; await fakeLLM({ answer: "Ok." }); reset(); q.value = "salut"; await send(); ttOk(turns.at(-1).use.est && turns.at(-1).use.usd > 0); ttHas(turns.at(-1).meta, /≈|</);
+    let was = spent(); await fakeLLM({ status: 429, error: "quota" }); reset(); q.value = "salut"; await send(); near(spent(), was, "refused request was charged");
+    await fakeLLM({ answer: "lung ".repeat(400), delay_ms: 20 }); reset(); q.value = "salut"; const p = send(); await ttUntil(() => /lung/.test(out.textContent), 5000, 30); ctrl.abort(); await p;
+    ttOk(turns.at(-1).use.est, "stopped answer should be marked as estimated"); ttOk(spent() > was);
+    await fakeModels({ "qwen-9b": "loaded" }); was = spent(); state.cloud = ""; await fakeLLM({ answer: "Ok.", usage }); reset(); q.value = "salut"; await send();
+    ttOk(!turns.at(-1).use); ttNot(turns.at(-1).meta, /\$/); near(spent(), was, "local answer was charged");
+    ttEq([usd({ usd: 0 }), usd({ usd: .00001 }), usd({ usd: 1.234 }), usd({ usd: .5, est: true })], ["$0", "<$0.0001", "~$1.23", "≈$0.500"]);
+  } finally { state.cloudSpend = {}; await fakeModels({ "qwen-9b": "loaded" }); await fakeLLM({}); await cloudOff(); }
+});
+tt("history: select several chats, confirm, delete (small and full window)", async () => {
+  await freshAll();
+  try {
+    for (const [n, w, h, full] of SIZES) {
+      const ids = [0, 1, 2, 3].map(i => `pick-${n}-${i}`);
+      for (const [i, id] of ids.entries()) await native("histSave", { id, data: JSON.stringify({ id, turns: [] }), meta: { title: "Chat de test " + i, updated: Date.now() + i, model: "qwen-9b", n: 1 } });
+      await uxSize(w, h || 500, full); if (full) await sideRefresh(); else await openHist();
+      $("hbar").querySelector("[data-pick]").click(); const row = i => $("hlist").querySelector(`[data-id="${ids[i]}"]`);
+      ttOk($("hbar").querySelector("[data-delsel]").disabled); row(0).click(); row(1).click(); row(2).click(); row(2).click();
+      ttHas($("hbar").textContent, /Delete 2 chats/); await uxShot("hist-select-" + n);
+      ttOk($("hbar").scrollWidth <= $("hbar").clientWidth + 1, "bar overflows " + n);
+      const del = () => $("hbar").querySelector("[data-delsel]"); del().click(); ttHas(del().textContent, /for good\?/); ttEq((await native("histList")).filter(x => ids.includes(x.id)).length, 4, "deleted without confirmation");
+      row(3).click(); ttHas(del().textContent, /Delete 3 chats/, "changing the selection must ask again"); row(3).click();
+      del().click(); await uxShot("hist-sure-" + n); del().click(); await ttUntil(() => !histPick, 3000, 30);
+      ttEq((await native("histList")).filter(x => ids.includes(x.id)).map(x => x.id).sort(), [ids[2], ids[3]]);
+      $("hbar").querySelector("[data-pick]").click(); document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); ttOk(!histPick, "Esc keeps selecting");
+      await native("histDelete", { ids }); if (!full) closeHist();
+    }
+  } finally { await uxSize(760, 400, false); if (histOpen) closeHist(); }
+});

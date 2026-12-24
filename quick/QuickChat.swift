@@ -12,6 +12,7 @@ import ScreenCaptureKit
 import Vision
 import CoreAudio
 import EventKit
+import NaturalLanguage
 
 final class Panel: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -92,6 +93,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         _ = notes
         buildMenu()
         buildPanel()
+        // chaturile neatinse de 14 zile se micșorează singure, o dată pe zi
+        let base = support
+        let slimOld = { DispatchQueue.global(qos: .background).async { History.compact(in: base) } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 60, execute: slimOld)
+        Timer.scheduledTimer(withTimeInterval: 86400, repeats: true) { _ in slimOld() }
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(spaceChanged),
             name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         // sarcinile programate (⌘J): pagina verifică în fiecare minut dacă are ceva de rulat; după trezire, imediat ce e rețea
@@ -1607,7 +1613,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             histVec.changed()
             replyHandler(true, nil)
         case "histDelete":
-            History.delete(body["id"] as? String ?? "", in: support); histVec.remove(body["id"] as? String ?? ""); replyHandler(true, nil)
+            let ids = body["ids"] as? [String] ?? [body["id"] as? String ?? ""]
+            History.delete(ids, in: support); ids.forEach(histVec.remove); replyHandler(true, nil)
         case "memInfo":
             replyHandler(Self.memInfo(), nil)
         case "histSemantic":
@@ -1802,6 +1809,7 @@ extension AppDelegate {
 // MARK: istoricul conversațiilor (~/Library/Application Support/Chat Rapid/history)
 
 enum History {
+    static let maxChats = 1000
     static func dir(_ base: URL) -> URL {
         let d = base.appendingPathComponent("history", isDirectory: true)
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
@@ -1834,15 +1842,61 @@ enum History {
         var m = meta; m["id"] = id
         idx.append(m)
         idx.sort { ($0["updated"] as? Double ?? 0) > ($1["updated"] as? Double ?? 0) }
-        for old in idx.dropFirst(150) {
+        for old in idx.dropFirst(maxChats) {
             if let oid = old["id"] as? String { try? FileManager.default.removeItem(at: dir(base).appendingPathComponent(oid + ".json")) }
         }
-        writeIndex(Array(idx.prefix(150)), base)
+        writeIndex(Array(idx.prefix(maxChats)), base)
     }
-    static func delete(_ id: String, in base: URL) {
-        guard let id = safe(id) else { return }
-        try? FileManager.default.removeItem(at: dir(base).appendingPathComponent(id + ".json"))
-        writeIndex(readIndex(base).filter { $0["id"] as? String != id }, base)
+    static func delete(_ ids: [String], in base: URL) {
+        let ids = Set(ids.compactMap(safe)).subtracting(["index"])
+        for id in ids { try? FileManager.default.removeItem(at: dir(base).appendingPathComponent(id + ".json")) }
+        writeIndex(readIndex(base).filter { !ids.contains($0["id"] as? String ?? "") }, base)
+    }
+
+    // Chaturile vechi, mai mici: fără gândirea modelului și fără textul paginilor citite de pe net. Rămân întrebarea, răspunsul,
+    // linkurile surselor, pozele și tot ce a atașat utilizatorul. nil = nimic de scos sau fișier pe care nu-l înțelegem.
+    static func slim(_ data: Data) -> Data? {
+        guard var c = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], var turns = c["turns"] as? [[String: Any]] else { return nil }
+        var changed = false
+        for k in turns.indices {
+            if let r = turns[k]["reasoning"] as? String, !r.isEmpty { turns[k]["reasoning"] = ""; changed = true }
+            if !(turns[k]["src"] as? [Any] ?? []).isEmpty, let s = turns[k]["content"] as? String, let own = ownText(s) {
+                turns[k]["content"] = own; turns[k]["slim"] = true; changed = true
+            }
+        }
+        guard changed else { return nil }
+        c["turns"] = turns
+        return try? JSONSerialization.data(withJSONObject: c)
+    }
+    // ce a scris utilizatorul, din textul făcut de withSources() în index.html (începutul, instrucțiunea, apoi cererea);
+    // fragmentele din documentele lui nu se ating
+    static func ownText(_ s: String) -> String? {
+        for (start, rule, ask) in [("Conținutul linkurilor", "\n\nFolosește-le ca să răspunzi. Citează sursele", "\n\nCererea mea:\n"),
+                                   ("Rezultate de pe internet (căutate acum)", "\n\nFolosește-le ca să răspunzi. Citează sursele", "\n\nCererea mea:\n"),
+                                   ("Notițe de cercetare din", "\n\nScrie un raport de cercetare bine structurat", "\n\nCererea mea:\n"),
+                                   ("Fragmente din conversațiile mele anterioare", "\n\nRăspunde la întrebarea mea folosind doar", "\n\nÎntrebarea mea:\n")] where s.hasPrefix(start) {
+            guard !s.prefix(200).contains("documentele mele"), let r = s.range(of: rule),
+                  let a = s.range(of: ask, range: r.upperBound..<s.endIndex) else { return nil }
+            return String(s[a.upperBound...])
+        }
+        return nil
+    }
+    // citirea și curățarea în fundal; scrierea pe main (ca save), doar dacă fișierul nu s-a schimbat între timp
+    @discardableResult
+    static func compact(in base: URL, days: Double = 14) -> (chats: Int, saved: Int) {
+        let limit = Date().timeIntervalSince1970 * 1000 - days * 864e5
+        var res = (chats: 0, saved: 0)
+        for e in list(in: base) where (e["updated"] as? Double ?? .infinity) < limit {
+            guard let id = safe(e["id"] as? String ?? "") else { continue }
+            let f = dir(base).appendingPathComponent(id + ".json")
+            guard let d = try? Data(contentsOf: f), let s = slim(d) else { continue }
+            let commit = {
+                guard (try? Data(contentsOf: f)) == d, (try? s.write(to: f, options: .atomic)) != nil else { return }
+                res.chats += 1; res.saved += d.count - s.count
+            }
+            if Thread.isMainThread { commit() } else { DispatchQueue.main.sync(execute: commit) }
+        }
+        return res
     }
 }
 
@@ -2362,11 +2416,36 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         if id != self.id { stop(); self.id = id }
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
-        let u = AVSpeechUtterance(string: t)
-        u.voice = Self.voice(lang)
-        queued += 1
-        synth.speak(u)
-        if queued == 1 { app?.callJS("speakState", id, true) }
+        let idle = queued == 0
+        for s in Self.segments(t, base: lang) {
+            let u = AVSpeechUtterance(string: s.text)
+            u.voice = Self.voice(s.lang)
+            queued += 1
+            synth.speak(u)
+        }
+        if idle { app?.callJS("speakState", id, true) }
+    }
+
+    // textul pe bucăți, fiecare în limba ei (română / engleză), ca engleza să nu fie citită de Ioana și invers.
+    // Propozițiile scurte sau nesigure rămân în limba răspunsului; la alte limbi, tot textul are o singură voce.
+    static func segments(_ text: String, base: String) -> [(lang: String, text: String)] {
+        let base = base.isEmpty ? "en" : String(base.lowercased().prefix(2))
+        guard base == "ro" || base == "en" else { return [(base, text)] }
+        var out: [(lang: String, text: String)] = []
+        let tok = NLTokenizer(unit: .sentence), rec = NLLanguageRecognizer()
+        tok.string = text
+        tok.enumerateTokens(in: text.startIndex..<text.endIndex) { r, _ in
+            let s = String(text[r])
+            var lang = base
+            if s.range(of: "[ăâîșțşţ]", options: [.regularExpression, .caseInsensitive]) != nil { lang = "ro" }
+            else if s.split(whereSeparator: { !$0.isLetter && $0 != "'" && $0 != "’" }).count >= 3 {
+                rec.reset(); rec.languageConstraints = [.romanian, .english]; rec.processString(s)
+                if let (l, p) = rec.languageHypotheses(withMaximum: 1).first, p >= 0.85 { lang = l == .romanian ? "ro" : "en" }
+            }
+            if let last = out.last, last.lang == lang { out[out.count - 1].text += s } else { out.append((lang, s)) }
+            return true
+        }
+        return out.isEmpty ? [(base, text)] : out
     }
 
     func stop() {

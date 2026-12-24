@@ -425,3 +425,44 @@ tt("files: an unknown binary is refused, not attached", async () => {
   ttFresh(); await addFile(fxFile("blob_zip", "arhiva.zip"));
   ttEq(ctx.text, "", "garbage attached");
 });
+
+/* ---------- vocea pe limbi, chaturile vechi ---------- */
+tt("read aloud: each sentence in its own language", async () => {
+  const seg = async (text, lang) => (await native("__segments", { text, lang })).map(s => s.lang).join(",");
+  ttEq(await seg("Bună ziua, acesta este un răspuns în română. Mai urmează o frază.", "ro"), "ro");
+  ttEq(await seg("This is a normal English answer. It has two sentences.", "en"), "en");
+  ttEq(await seg("Uite cum poți să îi scrii:\nThank you for your help, I will call you tomorrow.\nApoi semnezi cu numele tău.", "ro"), "ro,en,ro");
+  ttEq(await seg("Here is how you say it in Romanian.\nMulțumesc pentru ajutor, te sun mâine.\nThat is polite and natural.", "en"), "en,ro,en");
+  ttEq(await seg("Trebuie sa mergi la magazin si sa cumperi paine pentru maine.", "en"), "ro", "Romanian without diacritics");
+  ttEq(await seg("The weather is nice today and we should go outside.", "ro"), "en", "wrong base language");
+  ttEq(await seg("OK.\nPerfect.\nGoogle Maps.", "ro"), "ro", "short pieces keep the answer's language");
+  ttEq(await seg("Codul e pe ecran.\nTabelul e pe ecran.", "ro"), "ro");
+  ttEq(await seg("Deschide aplicația Google Calendar și apasă pe Settings.", "ro"), "ro", "English words inside a Romanian sentence");
+  ttEq(await seg("Bonjour, je suis très content de vous voir.", "fr"), "fr");
+  const t = "Prima frază este aici. This sentence is written in English.\nGata acum cu textul.";
+  ttEq((await native("__segments", { text: t, lang: "ro" })).map(s => s.text).join(""), t, "text lost");
+});
+tt("old chats: thinking and page text removed, everything the user wrote stays", async () => {
+  const old = Date.now() - 20 * 864e5, src = [{ title: "Pagina", url: "https://example.com/a", kind: "web", full: "PAGETEXT ".repeat(50) }];
+  const mk = (extra = {}) => ({ ask: "întrebare", answer: "răspuns [1]", content: "simplu", reasoning: "THOUGHTS", src: [], imgs: [], ...extra });
+  const turns = [mk({ src, content: withSources("Text (din Notes):\n\"\"\"\nATTACHED\n\"\"\"\n\nCererea mea:\nce zici?", src) }), mk({ src, content: withSources("raport", src, true) }),
+                 mk({ content: "ATTACHED2" }), mk({ src: [{ ...src[0], kind: "doc" }], content: withSources("din doc", [{ ...src[0], kind: "doc" }]) })];
+  const put = (id, updated, data) => native("histSave", { id, data: data ?? JSON.stringify({ id, turns }), meta: { title: id, updated, n: 4 } });
+  await put("slim-old", old); await put("slim-new", Date.now()); await put("slim-bad", old, "{bad PAGETEXT");
+  const before = await native("histLoad", { id: "slim-new" }), r = await native("__compact");
+  ttEq(r.chats, 1); ttOk(r.saved > 400);
+  const c = JSON.parse(await native("histLoad", { id: "slim-old" })).turns;
+  ttEq(c[0].content, "Text (din Notes):\n\"\"\"\nATTACHED\n\"\"\"\n\nCererea mea:\nce zici?"); ttEq(c[1].content, "raport"); ttEq(c[2].content, "ATTACHED2");
+  ttHas(c[3].content, /PAGETEXT/, "text from the user's document was removed");
+  ttEq(c.map(t => t.ask + t.answer + t.reasoning).join(), Array(4).fill("întrebarerăspuns [1]").join()); ttEq(c[0].src[0].url, src[0].url);
+  ttEq(await native("histLoad", { id: "slim-new" }), before, "recent chat changed"); ttEq(await native("histLoad", { id: "slim-bad" }), "{bad PAGETEXT");
+  ttEq((await native("histList")).find(h => h.id === "slim-old").updated, old, "date changed");
+  ttEq((await native("__compact")).chats, 0, "second run");
+  await native("histDelete", { ids: ["slim-old", "slim-new", "slim-bad", "index", "../x"] });
+  ttOk(!(await native("histList")).some(h => /^slim-/.test(h.id))); ttOk(!(await native("histLoad", { id: "slim-new" })), "file left");
+});
+tt("saved chats: more than 150 are kept", async () => {
+  const ids = Array.from({ length: 160 }, (_, i) => "many-" + i);
+  for (const [i, id] of ids.entries()) await native("histSave", { id, data: "{}", meta: { title: id, updated: 1000 + i } });
+  try { ttEq((await native("histList")).filter(h => /^many-/.test(h.id)).length, 160); } finally { await native("histDelete", { ids }); }
+});

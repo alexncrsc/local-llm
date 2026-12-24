@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8091
 DEFAULT = {"answer": "OK.", "think": "", "delay_ms": 0, "chunk": 12, "status": 200, "error": "",
-           "cut_after": -1, "broken": False, "aux": "", "hang_ms": 0}
+           "cut_after": -1, "broken": False, "aux": "", "hang_ms": 0, "usage": None, "aux_usage": None}
 S = {"script": dict(DEFAULT), "models": {"qwen-9b": "loaded", "qwen-27b": "unloaded"}, "requests": 0, "streams": 0}
 
 
@@ -73,7 +73,7 @@ class H(BaseHTTPRequestHandler):
             S["streams"] += 1
             S["sent"] = (S.get("sent", []) + [b.get("messages", [])])[-4:]     # testele verifică prefixul stabil
         if not b.get("stream"):
-            return self.json({"choices": [{"message": {"role": "assistant", "content": sc["aux"]}}]})
+            return self.json({"choices": [{"message": {"role": "assistant", "content": sc["aux"]}}], **({"usage": sc["aux_usage"]} if sc["aux_usage"] else {})})
         self.send_response(200); self.cors()
         self.send_header("Content-Type", "text/event-stream"); self.send_header("Connection", "close"); self.end_headers()
 
@@ -90,6 +90,7 @@ class H(BaseHTTPRequestHandler):
                 send({"choices": [{"delta": {"content": text[i:i + n]}}]}); sent += n
                 time.sleep(sc["delay_ms"] / 1000)
             send({"choices": [{"delta": {}, "finish_reason": "stop"}], "timings": {"predicted_per_second": 42.0, "prompt_per_second": 400.0}})
+            if sc["usage"] and (b.get("stream_options") or {}).get("include_usage"): send({"choices": [], "usage": sc["usage"]})
             send(b"[DONE]")
         except (BrokenPipeError, ConnectionResetError):
             pass                                                                   # Stop din aplicație

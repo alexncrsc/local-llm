@@ -46,6 +46,10 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   data și fusul orar. NU pleacă: memoria, calendarul și sarcinile, căutarea în conversațiile salvate, textul ferestrelor,
   paginile private, ședințele; pentru ele (și pentru chaturile care le conțin) răspunde modelul local și îți spune asta.
   Pe planul gratuit, Google poate folosi ce trimiți ca să-și îmbunătățească produsele. Gândirea are niveluri, nu secunde.
+  Costul: sub răspuns apare „~$0.004” (cu tot cu gândirea și căutările; ținând mouse-ul pe el vezi tokenii), iar în bara
+  Gemini totalul lunii. E o estimare la prețul planului cu plată: cu o cheie gratuită nu plătești nimic, iar Google nu spune
+  aplicației ce fel de cheie ai. „≈” = răspuns oprit sau fără cifre de la Google. Din 12 ianuarie 2027 Google taxează și
+  scrierea în cache, deci suma poate ieși puțin sub factură; factura exactă e în Google AI Studio.
 - Fereastra se mută trăgând de marginea de sus; se micșorează/mărește din colțul dreapta-jos
   (își ține minte poziția și mărimea; dublu-click sus sau meniul ✨ o readuc la mijloc)
 - Interfață minimalistă, negru închis: doar iconițe mici, descrierea apare instant pe hover; scurtăturile sunt în panoul ⌨ (⌘/).
@@ -163,7 +167,8 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   - „pune-mi o alarmă în 10 minute” / „set a timer for 5 minutes” = notificare
 - Citire cu voce: „Read aloud” sub fiecare răspuns (sau ⌘⇧R pentru ultimul) îl citește cu vocile macOS, offline; încă o
   dată (sau Esc) oprește. Codul, tabelele, linkurile și citările [n] nu se citesc („Codul e pe ecran.”); gândirea niciodată.
-  Vocea e aleasă după limba răspunsului (română: Ioana; engleză: cea mai bună voce instalată).
+  Fiecare propoziție e citită în limba ei (română: Ioana; engleză: cea mai bună voce instalată), chiar în același răspuns;
+  un cuvânt englezesc într-o propoziție românească rămâne la Ioana.
   - mod vocal: ții ⌥Space, întrebi, iar răspunsul se citește singur pe măsură ce se scrie (de la prima propoziție).
     Meniul ✨ › Read answers aloud: Off / After questions asked by voice (implicit) / Always.
   - voci mai naturale: System Settings › Accessibility › Spoken Content › System voice › Manage Voices… (Enhanced/Premium)
@@ -173,7 +178,9 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   editezi, ștergi sau oprești. Preferințele (stil, lungime, limbă) se aplică mereu; celelalte fapte doar când întrebarea
   e despre tine (eu/meu/-mi/my/me) sau are legătură cu ele, ca să nu apară unde n-au ce căuta. Nu intră în acțiunile pe text.
   La o întrebare despre tine cu căutare web („ce vreme e mâine la mine?”) căutarea folosește faptul potrivit (orașul).
-- Istoric (⌘Y): conversațiile se salvează singure (ultimele 150), cu căutare; click = continui
+- Istoric (⌘Y): conversațiile se salvează singure (ultimele 1000), cu căutare; click = continui.
+  Select → bifezi mai multe → Delete N chats (al doilea click confirmă). Chaturile neatinse de 14 zile se micșorează singure:
+  dispar gândirea modelului și textul paginilor citite de pe net; rămân întrebările, răspunsurile, linkurile și ce ai atașat
   - căutare după sens: sub rezultatele pe cuvinte apare „By meaning”, cu conversațiile despre același lucru chiar dacă
     ai folosit alte cuvinte sau altă limbă („mâncare cu varză” → rețeta de sarmale; „advertising budget” → bugetul de
     marketing), cu fragmentul găsit; click deschide conversația exact la mesajul acela. Merge și cu perioade: „buget

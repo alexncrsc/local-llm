@@ -65,6 +65,13 @@ final class Harness {
             }
             return true
         }
+        // limba fiecărei bucăți citite cu voce (fără sunet) și micșorarea chaturilor vechi, pe istoricul izolat
+        HarnessFake.hooks["__segments"] = { b in
+            Speaker.segments(b["text"] as? String ?? "", base: b["lang"] as? String ?? "").map { ["lang": $0.lang, "text": $0.text] }
+        }
+        HarnessFake.hooks["__compact"] = { [unowned self] _ in
+            let r = History.compact(in: self.d.support); return ["chats": r.chats, "saved": r.saved]
+        }
         HarnessFake.hooks["__size"] = { [unowned self] b in
             if let f = b["full"] as? Bool { self.d.full = f; self.d.callJS("setFull", f) }
             let w = b["w"] as? Double ?? Double(self.d.panel.frame.width), h = b["h"] as? Double ?? Double(self.d.panel.frame.height)

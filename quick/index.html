@@ -269,6 +269,14 @@ body.full.drop #app { outline: 0; }
 #hq { width: 100%; border: 0; outline: 0; background: var(--chip); color: var(--fg); border-radius: 8px; padding: 7px 10px; font: 13px -apple-system, sans-serif; margin-bottom: 6px; }
 #hlist { max-height: 380px; overflow-y: auto; }
 .hrow { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: default; }
+#hbar { display: flex; justify-content: flex-end; gap: 6px; padding: 0 4px 4px; flex: none; }
+#hbar:empty { display: none; }
+#hbar button { border: 0; background: transparent; color: var(--muted); font: 500 11px -apple-system, sans-serif; border-radius: 6px; padding: 3px 7px; cursor: pointer; white-space: nowrap; }
+#hbar button:hover { color: var(--fg); background: var(--accent-soft); }
+#hbar button.del { color: #ff8a80; margin-right: auto; } #hbar button.del.sure { background: #b3261e; color: #fff; }
+#hbar button:disabled { opacity: .45; pointer-events: none; }
+.hrow .ck { flex: none; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--muted); font: 700 10px/14px -apple-system, sans-serif; text-align: center; color: #0b0b0c; }
+.hrow[aria-checked=true] .ck { background: rgba(255,255,255,.9); border-color: transparent; }
 .hrow.sel { background: var(--accent-soft); }
 .hrow .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .hrow .d { font-size: 11px; color: var(--muted); flex: none; }
@@ -388,7 +396,7 @@ body.full #empty { display: flex; }
   <div id="thinkbar" hidden></div>
   <div id="cloudbar" hidden></div>
   </div>
-  <div id="hist" hidden><input id="hq" placeholder="Search saved chats…" spellcheck="false"><div id="hlist"></div></div>
+  <div id="hist" hidden><input id="hq" placeholder="Search saved chats…" spellcheck="false"><div id="hbar"></div><div id="hlist"></div></div>
   <div id="acts" hidden></div>
   <div id="memp" hidden></div>
   <div id="tasksp" hidden></div>
@@ -550,9 +558,11 @@ const byModel = f => Object.fromEntries(Object.entries(MODELS).map(([id, m]) => 
 // Gemini (Google), ales doar de tine: state.cloud. state.model rămâne mereu un model local, așa că tot ce citește date
 // de pe Mac (agenda, ședințe, sarcini, memorie, istoric, dictare) nu are cum să ajungă la Google.
 // Cheia stă în partea nativă (fișier 0600), pagina știe doar dacă există.
+// price: USD pe 1M tokeni (intrare, ieșire cu tot cu gândirea, intrare din cache), planul cu plată, verificate în CLOUD_PRICED
+const CLOUD_PRICED = "Dec 23, 2026";
 const CLOUD = {
-  "gemini-4-neon": { label: "Gemini Neon", name: "Neon", sub: "smartest · paid only", tip: "Gemini 4 Neon: needs a Google account with billing; there is no free tier" },
-  "gemini-4-hydrogen": { label: "Gemini Hydrogen", name: "Hydrogen", sub: "free tier or paid", tip: "Gemini 4 Hydrogen: on the free tier Google may use what you send to improve its products" },
+  "gemini-4-neon": { label: "Gemini Neon", name: "Neon", price: [3, 15, .15], tip: "Gemini 4 Neon, the smartest: needs a Google account with billing; there is no free tier" },
+  "gemini-4-hydrogen": { label: "Gemini Hydrogen", name: "Hydrogen", price: [1.5, 7.5, .075], tip: "Gemini 4 Hydrogen: free tier or paid; on the free tier Google may use what you send to improve its products" },
 };
 if (!CLOUD[state.cloud]) state.cloud = "";
 let cloudKey = false;
@@ -582,6 +592,30 @@ function paintThinkbar() {
     state.think = +b.dataset.l; save(); $("thinkbar").hidden = true; paint(); fit(); q.focus();
   });
 }
+// costul Gemini: din tokenii raportați de Google (sau estimat, dacă lipsesc); totalul pe luni în state.cloudSpend, doar pe Mac
+let cloudUse = null;             // întrebarea curentă, cu tot cu apelurile ajutătoare: { in, out, usd, est }
+const monthKey = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+const cloudMonth = () => ({ usd: state.cloudSpend?.[monthKey()] || 0 });
+function usd({ usd: v, est }) {
+  const n = !v ? "0" : v < .0001 ? "" : v < .01 ? v.toFixed(4) : v < 1 ? v.toFixed(3) : v.toFixed(2);
+  return n ? (v ? (est ? "≈" : "~") : "") + "$" + n : "<$0.0001";
+}
+const tokGuess = c => typeof c === "string" ? Math.ceil(c.length / 3.5) : (c || []).reduce((n, p) => n + (p.type === "text" ? Math.ceil(p.text.length / 3.5) : 1100), 0);
+// partial: răspuns oprit sau întrerupt, deci cifrele (dacă au venit) pot fi incomplete
+function addCloudUse(model, usage, messages, answer, partial = false) {
+  const p = CLOUD[model].price, has = usage && usage.prompt_tokens >= 0 && usage.total_tokens >= usage.prompt_tokens;
+  const guessOut = tokGuess(answer);
+  const tin = has ? usage.prompt_tokens : messages.reduce((n, m) => n + tokGuess(m.content), 0);
+  const tout = !has ? guessOut : partial ? Math.max(guessOut, usage.total_tokens - tin) : usage.total_tokens - tin;   // total − intrare = răspuns + gândire
+  const cached = has ? Math.min(tin, usage.prompt_tokens_details?.cached_tokens || 0) : 0;
+  const cost = ((tin - cached) * p[0] + cached * p[2] + tout * p[1]) / 1e6;
+  if (cloudUse) { cloudUse.in += tin; cloudUse.out += tout; cloudUse.usd += cost; cloudUse.est ||= !has || partial; }
+  const all = { ...state.cloudSpend, [monthKey()]: cloudMonth().usd + cost };
+  state.cloudSpend = Object.fromEntries(Object.entries(all).sort().slice(-12));
+  save();
+  if ($("cspend")) $("cspend").textContent = "This month: " + usd(cloudMonth());
+}
+const useTip = u => `${u.in.toLocaleString("en-US")} tokens in · ${u.out.toLocaleString("en-US")} out (thinking included)${u.est ? " · estimated" : ""} · at paid prices from ${CLOUD_PRICED}; a free-tier key pays nothing`;
 // bara Gemini: fără cheie → caseta pentru cheie; cu cheie → alegerea modelului
 let cloudEdit = false;
 function paintCloudbar() {
@@ -591,7 +625,8 @@ function paintCloudbar() {
     ? `<span class="lbl">Gemini · Google API key</span><input type="password" id="ckey" placeholder="Paste your key, then ↵" autocomplete="off" spellcheck="false" aria-label="Google API key">` +
       `<button data-save>Save</button><button data-get title="Opens Google AI Studio in your browser">Get a key</button>` + (cloudKey ? `<button data-del title="Delete the key from this Mac">Remove key</button>` : "")
     : `<span class="lbl">Gemini · sends this chat to Google</span>` + Object.entries(CLOUD).map(([id, m]) =>
-        `<button data-c="${id}" class="${state.cloud === id ? "on" : ""}" title="${esc(m.tip)}">${m.name}<small>${m.sub}</small></button>`).join("") + `<button data-key>Change key</button>`;
+        `<button data-c="${id}" class="${state.cloud === id ? "on" : ""}" title="${esc(m.tip)}">${m.name}</button>`).join("") + `<button data-key>Change key</button>` +
+      `<span class="lbl" id="cspend" title="Estimated from the tokens Google reports, at paid prices (checked ${CLOUD_PRICED}). A free-tier key pays nothing. The exact bill is in Google AI Studio.">This month: ${usd(cloudMonth())}</span>`;
   const on = (sel, f) => bar.querySelector(sel)?.addEventListener("click", f);
   const saveKey = async () => {
     const k = $("ckey").value.trim();
@@ -1098,6 +1133,7 @@ document.addEventListener("keydown", e => {
     e.preventDefault();
     if (rec) micCancel();
     else if (!$("lb").hidden) $("lb").hidden = true;
+    else if (histPick) stopPick();
     else if (keysOpen) toggleKeys(false);
     else if (!$("cloudbar").hidden) { $("cloudbar").hidden = true; fit(); q.focus(); }
     else if (!$("thinkbar").hidden) { $("thinkbar").hidden = true; fit(); }
@@ -1112,7 +1148,7 @@ document.addEventListener("keydown", e => {
   else if (histOpen && document.activeElement === $("hq") && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
     e.preventDefault(); histSel = Math.max(0, Math.min(shown.length - 1, histSel + (e.key === "ArrowDown" ? 1 : -1))); renderHist(true);
   }
-  else if (e.key === "Enter" && histOpen && document.activeElement === $("hq")) { e.preventDefault(); if (shown[histSel]) loadConv(shown[histSel].id, shown[histSel].turn); }
+  else if (e.key === "Enter" && histOpen && document.activeElement === $("hq")) { e.preventDefault(); if (shown[histSel] && !histPick) loadConv(shown[histSel].id, shown[histSel].turn); }
   else if (e.key === "Enter" && e.metaKey) { e.preventDefault(); if (!busy) insertAnswer(turns[turns.length - 1]); }
   else if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code) && !actsOpen && !memOpen && !tasksOpen && !histOpen) { e.preventDefault(); if (!busy) runAction(+e.code.slice(5) - 1); }
   else if (e.metaKey && e.key === ",") { e.preventDefault(); $("actb").click(); }
@@ -1175,12 +1211,13 @@ async function openHist() {
   if (actsOpen) closeActs();
   if (memOpen) closeMem();
   if (tasksOpen) closeTasks();
-  histOpen = true; histSel = 0; histMean = []; histMeanQ = ""; histNote = "";
+  histOpen = true; histSel = 0; histMean = []; histMeanQ = ""; histNote = ""; histPick = null; histSure = false;
   $("hist").hidden = false; if (!isFull) out.hidden = true; $("hq").value = "";
   histItems = (await native("histList")) || [];
   renderHist(); $("hq").focus();
 }
 function closeHist() {
+  histPick = null; histSure = false;
   histOpen = false; out.hidden = false;
   if (isFull) { if ($("hq").value) { $("hq").value = ""; histMean = []; histMeanQ = ""; } renderHist(); } else $("hist").hidden = true;
   q.focus(); fit();
@@ -1193,6 +1230,27 @@ function ago(ms) {
   if (d < 86400 * 7) return Math.floor(d / 86400) + (d < 172800 ? " day" : " days");
   return new Date(ms).toLocaleDateString("en-US", { day: "numeric", month: "short" });
 }
+// alegerea mai multor chaturi pentru ștergere: null = oprită; ștergerea cere al doilea click pe același buton
+let histPick = null, histSure = false;
+function paintHbar() {
+  const n = histPick?.size || 0;
+  $("hbar").innerHTML = !histPick ? (histItems.length ? `<button data-pick title="Choose several chats to delete">Select</button>` : "")
+    : `<button class="del${histSure ? " sure" : ""}" data-delsel ${n ? "" : "disabled"}>${histSure ? `Delete ${n} for good?` : `Delete ${n} ${n === 1 ? "chat" : "chats"}`}</button><button data-all>All</button><button data-nopick>Cancel</button>`;
+}
+function stopPick() { histPick = null; histSure = false; renderHist(true); }
+$("hbar").onclick = async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if ("pick" in b.dataset) { histPick = new Set(); return renderHist(true); }
+  if ("nopick" in b.dataset) return stopPick();
+  if ("all" in b.dataset) { histSure = false; shown.forEach(h => histPick.add(h.id)); return renderHist(true); }
+  if (!histSure) { histSure = true; return paintHbar(); }
+  const ids = [...histPick];
+  if (busy && ids.includes(convId)) { histSure = false; paintHbar(); return flash("That chat is still answering · esc stops it"); }
+  await native("histDelete", { ids });
+  histItems = histItems.filter(h => !histPick.has(h.id)); histMean = histMean.filter(h => !histPick.has(h.id));
+  if (histPick.has(convId)) convId = null;
+  stopPick(); flash(`Deleted ${ids.length} ${ids.length === 1 ? "chat" : "chats"}`);
+};
 function renderHist(keepScroll) {
   const raw = $("hq").value.trim(), r = histRange(raw), f = r.rest.toLowerCase();
   const inRange = h => (r.from == null || (h.updated || 0) >= r.from) && (r.to == null || (h.updated || 0) < r.to);
@@ -1200,10 +1258,11 @@ function renderHist(keepScroll) {
   const seen = new Set(kw.map(h => h.id)), mean = histMeanQ === raw ? histMean.filter(m => !seen.has(m.id)) : [];
   shown = [...kw, ...mean];
   histSel = Math.max(0, Math.min(histSel, shown.length - 1));
-  const row = (h, k) => `<div class="hrow${h.mean ? " mean" : ""}${histOpen && k === histSel ? " sel" : ""}${isFull && h.id === convId ? " cur" : ""}" data-id="${esc(h.id)}"${h.mean ? ` data-turn="${h.turn}"` : ""}>` +
+  const row = (h, k) => `<div class="hrow${h.mean ? " mean" : ""}${histOpen && k === histSel ? " sel" : ""}${isFull && h.id === convId ? " cur" : ""}" data-id="${esc(h.id)}"${h.mean ? ` data-turn="${h.turn}"` : ""}${histPick ? ` role="checkbox" aria-checked="${histPick.has(h.id)}"` : ""}>` +
+    (histPick ? `<span class="ck">${histPick.has(h.id) ? "✓" : ""}</span>` : "") +
     `<span class="t">${esc(h.title || "(untitled)")}${h.mean ? `<small>${esc(h.snip.replace(/\s*\n\s*/g, " · ").slice(0, 220))}</small>` : ""}</span>` +
     `<span class="d">${h.mean ? "" : `${LABEL[h.model] || ""} · ${h.n || 1} ${h.n === 1 ? "message" : "messages"} · `}${ago(h.updated || 0)}</span>` +
-    (h.mean ? "" : `<button class="x" data-ren title="Rename">✎</button>`) + `<button class="x" data-del title="Delete">×</button></div>`;
+    (histPick ? "" : (h.mean ? "" : `<button class="x" data-ren title="Rename">✎</button>`) + `<button class="x" data-del title="Delete">×</button>`) + `</div>`;
   const waiting = !!f && f.length >= 3 && histMeanQ !== raw;
   // fereastra mare, fără căutare: pe zile (Today / Yesterday / …)
   const day0 = new Date().setHours(0, 0, 0, 0), D = 864e5;
@@ -1215,7 +1274,8 @@ function renderHist(keepScroll) {
     (!shown.length ? `<div class="empty">${!histItems.length ? "No saved chats yet. They save automatically after each answer."
                        : waiting ? "Searching by meaning…" : "Nothing found."}</div>` : "") +
     (histNote ? `<div class="empty">${esc(histNote)}</div>` : "");
-  if (keepScroll) $("hlist").querySelector(".sel")?.scrollIntoView({ block: "nearest" });
+  paintHbar();
+  if (keepScroll && !histPick) $("hlist").querySelector(".sel")?.scrollIntoView({ block: "nearest" });
   fit();
 }
 // căutare după sens: EmbeddingGemma pe Mac (serverul pornește la prima căutare); rezultatele vin sub cele pe cuvinte
@@ -1246,6 +1306,7 @@ $("hq").addEventListener("input", () => {
 });
 $("hlist").addEventListener("click", async e => {
   const row = e.target.closest(".hrow"); if (!row) return;
+  if (histPick) { const id = row.dataset.id; histSure = false; histPick.has(id) ? histPick.delete(id) : histPick.add(id); return renderHist(true); }
   if (e.target.closest("[data-ren]")) { renameChat(row); return; }
   if (e.target.closest(".ren")) return;
   if (e.target.closest("[data-del]")) {
@@ -1279,7 +1340,7 @@ function renameChat(row) {
   inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); finish(true); } else if (e.key === "Escape") { e.preventDefault(); finish(false); } });
   inp.addEventListener("blur", () => finish(true));
 }
-$("hlist").addEventListener("dblclick", e => { const row = e.target.closest(".hrow:not(.mean)"); if (row && !e.target.closest("button, input")) renameChat(row); });
+$("hlist").addEventListener("dblclick", e => { const row = e.target.closest(".hrow:not(.mean)"); if (row && !histPick && !e.target.closest("button, input")) renameChat(row); });
 async function loadConv(id, turn) {
   const s = await native("histLoad", { id });
   if (!s) { flash("That chat no longer exists"); return; }
@@ -2094,7 +2155,7 @@ function paintMeta(turn, t) {
   const m = turn.querySelector(".meta");
   m.hidden = false;
   m.innerHTML = (t.stopped ? `<span class="mark">■ Stopped</span>` : t.cut ? `<span class="mark bad" title="The model server closed the connection before the answer was finished">⚠ Cut off</span>` : "") +
-    `<span${t.why ? ` title="Auto picked ${esc(LABEL[t.model] || t.model)}: ${esc(t.why)}"` : ""}>${esc(t.meta || "")}</span><span class="sep"></span>` +
+    `<span${t.why ? ` title="Auto picked ${esc(LABEL[t.model] || t.model)}: ${esc(t.why)}"` : t.use ? ` title="${esc(useTip(t.use))}"` : ""}>${esc(t.meta || "")}</span><span class="sep"></span>` +
     (last && (t.stopped || t.cut) && !t.photos && !t.memo ? `<button data-retry title="Ask the same question again">Try again</button>` : "") +
     (k >= 0 && !t.photos && !t.memo ? `<button data-ins="${k}"${(t.sel && t.action) || t.draft ? ' class="primary"' : ""} title="⌘↵ for the last answer"${target ? "" : " hidden"}>${esc(insLabel(t))}</button>` : "") +
     (t.notes && last ? `<button data-todo title="Pick the action items to add to Apple Reminders">Add tasks to Reminders</button>` : "") +
@@ -2823,9 +2884,13 @@ async function autoWeb(question, hasCtx, model, signal) {
 async function complete(body, signal, ms) {
   const sig = AbortSignal.any([signal, AbortSignal.timeout(ms)]);
   if (!CLOUD[body.model]) return fetchStop(API + "/v1/chat/completions", { method: "POST", headers: { "Content-Type": "application/json" }, signal: sig, body: JSON.stringify(body) }, signal);
-  const r = await streamFetch("gemini", { model: body.model, messages: body.messages, reasoning_effort: "low" }, sig), t = await r.text();
+  let r, t;
+  try { r = await streamFetch("gemini", { model: body.model, messages: body.messages, reasoning_effort: "low" }, sig); t = await r.text(); }
+  catch (e) { if (e.name === "AbortError") addCloudUse(body.model, null, body.messages, "", true); throw e; }   // Google taxează și ce a apucat să citească
   if (!r.ok) throw new Error(cloudError(r.status, t));
-  return { json: async () => JSON.parse(t) };
+  const j = JSON.parse(t);
+  addCloudUse(body.model, j.usage, body.messages, j.choices?.[0]?.message?.content || "");
+  return { json: async () => j };
 }
 // erorile Google, pe înțeles (corpul vine uneori ca listă)
 function cloudError(status, body) {
@@ -3040,12 +3105,14 @@ function paintGallery(turn, imgs, grid) {
   });
   fit();
 }
+// ce se salvează dintr-o poză găsită: miniatura, originalul (dacă e altul), pagina, titlul scurt
+const slimImg = m => ({ thumb: m.thumb || m.img, ...(m.img && m.img !== m.thumb ? { img: m.img } : {}), ...(m.url ? { url: m.url } : {}), title: (m.title || "").slice(0, 100) });
 function openLightbox(m) {
   const lb = $("lb"), im = lb.querySelector("img"), a = lb.querySelector("a");
   im.src = m.thumb || m.img;
   if (m.img && m.img !== m.thumb) { const big = new Image(); big.onload = () => { im.src = m.img; }; big.src = m.img; }
-  a.textContent = "open source page · " + host(m.url || m.img);
-  a.onclick = e => { e.preventDefault(); e.stopPropagation(); native("open", { url: m.url || m.img }); };
+  a.textContent = "open source page · " + host(m.url || m.img || m.thumb);
+  a.onclick = e => { e.preventDefault(); e.stopPropagation(); native("open", { url: m.url || m.img || m.thumb }); };
   lb.hidden = false;
 }
 $("lb").onclick = () => { $("lb").hidden = true; };
@@ -3163,6 +3230,7 @@ async function sendInner(action, label, opts) {
   const signal = ctrl.signal;
   out.classList.add("has");
 
+  cloudUse = cloud ? { in: 0, out: 0, usd: 0, est: false } : null;
   let model = cloud || state.model, switched = false, autoWhy = "";
   if (cloud) ;
   else if ((state.auto || keptLocal) && !redoOf) {
@@ -3214,7 +3282,7 @@ async function sendInner(action, label, opts) {
   if (askHist) webMode = 0;
   // fragmentul de context ajută la cuvintele cheie; textul unei ferestre (email, chat…) nu pleacă niciodată de pe Mac
   const qbase = fact ? claim.slice(0, 400) : question + (cText && !cPriv ? CTX_SEP + cText.slice(0, 400) : "");
-  const src = redoOf ? (redoOf.src || []).map(r => ({ ...r })) : [], notes = [];
+  const src = redoOf && !redoOf.slim ? (redoOf.src || []).map(r => ({ ...r })) : [], notes = [];
   let researchSecs = 0;
   // pașii ajutători (căutare, Research): modelul local dacă e deja încărcat (planul gratuit Google are limite mici), altfel Gemini
   const aux = !cloud || !webMode || webMode === 4 ? model : (await orAbort(loadedModel(), signal)) || cloud;
@@ -3229,7 +3297,7 @@ async function sendInner(action, label, opts) {
     const list = (await orAbort(native("search", { q: pq, cat: "images", n: 16 }).catch(() => null), signal)) || [];
     if (signal.aborted || myConv !== conv) return bail();
     setState(null);
-    const t = { ask, title: "🖼 " + ask, ctxLabel: "", content: question, photos: pq, model, src: [], imgs: list, action: false, sel: false,
+    const t = { ask, title: "🖼 " + ask, ctxLabel: "", content: question, photos: pq, model, src: [], imgs: list.map(slimImg), action: false, sel: false,
                 answer: list.length ? "" : `_No photos found for “${pq}”._`,
                 meta: `photos only · ${list.length} images · ${((performance.now() - tp0) / 1000).toFixed(1)} s · click a photo to enlarge` };
     turns.push(t); persist();
@@ -3333,7 +3401,7 @@ async function sendInner(action, label, opts) {
   else if (s === "loaded") setStep("write", imgParts.length ? "Looking at the image…" : think ? "Thinking…" : "Writing…");
   else setStep("load", s === "sleeping" ? `Waking ${LABEL[model]}…` : `Loading ${LABEL[model]} (a few seconds)…`, LABEL[model] + " ready");
 
-  let text = "", reasoning = "", timings = null, t0 = performance.now(), queued = false, finished = false, gotEnd = false, blocked = false;
+  let text = "", reasoning = "", timings = null, t0 = performance.now(), queued = false, finished = false, gotEnd = false, blocked = false, usage = null, sentMsgs = null;
   // citit cu voce cât se scrie: modul „Always” sau o întrebare pusă cu vocea (⌥Space ținut)
   const autoSay = !opts.paste && (speakMode === 2 || (speakMode === 1 && !!opts.voice));
   let sayId = "";
@@ -3388,11 +3456,12 @@ async function sendInner(action, label, opts) {
   const extra = tzN + (appNote ? "\n\n---\nNOTE FROM THE APP (not written by the user; follow it silently, never mention it):" + appNote : "");
   const sentUser = extra ? (typeof content === "string" ? content + extra : [...content, { type: "text", text: extra }]) : content;
   try {
+    const messages = [{ role: "system", content: sys(!!action && cKind === "meet", null, !!cloud) +
+ (fact ? langRule(claim) : action || !(redoOf ? redoOf.ask : typed) ? "" : drafting ? draftRule(typed) : langRule(redoOf ? textOf(redoOf.content) : typed)) }, ...trimmed(hist(turns.filter(x => x !== redoOf), !!cloud), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content: sentUser }];
+    if (cloud) sentMsgs = messages;
     const res = await streamFetch(cloud ? "gemini" : direct + "/v1/chat/completions", {
-        model, stream: true,
-        messages: [{ role: "system", content: sys(!!action && cKind === "meet", null, !!cloud) +
- (fact ? langRule(claim) : action || !(redoOf ? redoOf.ask : typed) ? "" : drafting ? draftRule(typed) : langRule(redoOf ? textOf(redoOf.content) : typed)) }, ...trimmed(hist(turns.filter(x => x !== redoOf), !!cloud), Math.max(8000, 70000 - sizeOf(content))), { role: "user", content: sentUser }],
-        ...(cloud ? { reasoning_effort: CLOUD_EFFORT[thinkLvl] } : {
+        model, stream: true, messages,
+        ...(cloud ? { reasoning_effort: CLOUD_EFFORT[thinkLvl], stream_options: { include_usage: true } } : {
         chat_template_kwargs: { enable_thinking: think },
         // fără limită, 27B poate gândi 10+ minute (testat): oprim gândirea și cerem răspunsul
         ...(think ? { thinking_budget_tokens: THINK[thinkLvl].budget[model] || 1536,
@@ -3400,6 +3469,7 @@ async function sendInner(action, label, opts) {
         temperature: think ? 0.6 : cKind === "meet" || fact ? 0.3 : 0.7, top_p: think ? 0.95 : 0.8,   // ședința: fidel transcrierii, fără invenții
         }),
     }, signal);
+    if (!res.ok) sentMsgs = null;      // refuzată: nu costă
     if (!res.ok && cloud) throw new Error(cloudError(res.status, await res.text()));
     if (!res.ok) throw new Error((await res.text()).slice(0, 300) || "HTTP " + res.status);
     const reader = res.body.getReader(), dec = new TextDecoder();
@@ -3416,6 +3486,7 @@ async function sendInner(action, label, opts) {
         if (data === "[DONE]") { gotEnd = true; continue; }
         let j; try { j = JSON.parse(data); } catch { continue; }
         if (j.timings) timings = j.timings;
+        if (j.usage) usage = j.usage;
         if (j.choices?.[0]?.finish_reason) { gotEnd = true; blocked = /filter|safety|prohibited/i.test(j.choices[0].finish_reason); }
         const d = j.choices?.[0]?.delta || {};
         if (d.reasoning_content || d.content) setState(null);
@@ -3446,6 +3517,8 @@ async function sendInner(action, label, opts) {
       }
     } else if (!text) text = "_(stopped)_";
   }
+  if (sentMsgs) addCloudUse(model, usage, sentMsgs, text === "_(stopped)_" ? "" : text, signal.aborted || !gotEnd);
+  const use = cloudUse; cloudUse = null;
   streamDone = true;
   if (pumping) await new Promise(r => { drained = r; });
   if (myConv !== conv) return;   // între timp s-a început o conversație nouă
@@ -3472,7 +3545,7 @@ async function sendInner(action, label, opts) {
     const tps = timings?.predicted_per_second ? ` · ${timings.predicted_per_second.toFixed(0)} tok/s` : "";
     if (reasoning && !thinkSecs) thinkSecs = Math.max(1, Math.round((performance.now() - thinkT0) / 1000));
     const meta = `${autoWhy ? "auto · " : ""}${LABEL[model]}${switched ? " (auto-picked for image)" : ""}${think ? " · thinking " + THINK[thinkLvl].short : ""}${autoNote}` +
-      `${src.length ? " · " + src.length + (src.length === 1 ? " source" : " sources") : ""}${webMode === 2 && !fact ? " · deep" : ""}${fact ? " · fact-check" : ""}${webMode === 3 ? " · research " + researchSecs + " s" : ""} · ${secs} s${tps}`;
+      `${src.length ? " · " + src.length + (src.length === 1 ? " source" : " sources") : ""}${webMode === 2 && !fact ? " · deep" : ""}${fact ? " · fact-check" : ""}${webMode === 3 ? " · research " + researchSecs + " s" : ""} · ${secs} s${tps}${use ? " · " + usd(use) : ""}`;
     const mark = stopped ? { stopped: true } : cut ? { cut: true } : {};
     const title = redoOf ? redoOf.title : cText && action ? `${label}: „${cText.slice(0, 60).replace(/\s+/g, " ")}…”`
       : imgParts.length && action ? `${label} (image)` : ask;
@@ -3481,8 +3554,8 @@ async function sendInner(action, label, opts) {
                 ...(drafting || redoOf?.draft ? { draft: true } : {}),
                 ...(opts.auto && label === "🎙 Meeting notes" ? { notes: true } : {}),
                 src: src.map(({ title, url, kind, read, date }) => ({ title, url, kind, read, ...(date ? { date } : {}) })),
-                ...(autoWhy ? { why: autoWhy } : {}), ...mark,
-                imgs: await imgP.catch(() => []) };
+                ...(autoWhy ? { why: autoWhy } : {}), ...(use ? { use } : {}), ...mark,
+                imgs: (await imgP.catch(() => [])).map(slimImg) };
     if (sayId) t.sid = sayId;
     if (sentUser !== content) SENT.set(t, sentUser);
     turns.push(t);
