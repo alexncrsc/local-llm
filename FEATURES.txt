@@ -167,7 +167,8 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   - „pune-mi o alarmă în 10 minute” / „set a timer for 5 minutes” = notificare
 - Citire cu voce: „Read aloud” sub fiecare răspuns (sau ⌘⇧R pentru ultimul) îl citește cu vocile macOS, offline; încă o
   dată (sau Esc) oprește. Codul, tabelele, linkurile și citările [n] nu se citesc („Codul e pe ecran.”); gândirea niciodată.
-  Fiecare propoziție e citită în limba ei (română: Ioana; engleză: cea mai bună voce instalată), chiar în același răspuns;
+  Fiecare propoziție e citită în limba ei (română: Ioana; engleză: vocea Siri, dacă ai ales una în setările macOS
+  pentru citire și sistemul e în engleză; altfel cea mai bună voce instalată), chiar în același răspuns;
   un cuvânt englezesc într-o propoziție românească rămâne la Ioana.
   - mod vocal: ții ⌥Space, întrebi, iar răspunsul se citește singur pe măsură ce se scrie (de la prima propoziție).
     Meniul ✨ › Read answers aloud: Off / After questions asked by voice (implicit) / Always.

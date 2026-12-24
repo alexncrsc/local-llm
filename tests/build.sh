@@ -29,7 +29,8 @@ put("    func start(id: String, url: String, body: String, key: String? = nil) {
             try? body.write(toFile: "\\(dir)/req-\\(n).json", atomically: true, encoding: .utf8)
         }
 ''')
-put("synth.speak(u)", "_ = u   // harness: fără sunet")
+put("synth.speak(u)", "_ = u /* harness: fără sunet */")
+put("?? n.startSpeaking(s.text)", "?? true")
 open(p, "w").write(s)
 PY
 swiftc -O "$B/h.swift" -o "$B/harness" -framework Cocoa -framework WebKit -framework Carbon -framework PDFKit -framework AVFoundation \

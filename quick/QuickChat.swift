@@ -2392,13 +2392,28 @@ final class Agenda {
 
 // MARK: citire cu voce: vocile macOS (offline); răspunsul e citit propoziție cu propoziție, pe măsură ce se scrie
 
-final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
+final class Speaker: NSObject, AVSpeechSynthesizerDelegate, NSSpeechSynthesizerDelegate {
     let synth = AVSpeechSynthesizer()
     weak var app: AppDelegate?
     private(set) var id = ""            // răspunsul citit acum (id din JS)
-    private var queued = 0              // propoziții încă necitite
+    private var queue: [(lang: String, text: String)] = []      // bucăți încă necitite; prima e cea citită acum
+    private var siri: NSSpeechSynthesizer?                       // doar cât citește vocea Siri
+    var silent: URL?                                             // teste: sinteză în fișier / memorie, fără sunet
+    private(set) var log: [String] = []                          // teste: ce motor a citit fiecare bucată
 
     override init() { super.init(); synth.delegate = self }
+
+    // Vocile Siri nu apar în lista pentru aplicații, dar NSSpeechSynthesizer fără voce cerută o folosește pe cea aleasă de
+    // utilizator în System Settings (vocea sistemului). O luăm la engleză doar când acolo chiar e aleasă o voce Siri
+    // și limba sistemului e engleza; altfel, cea mai bună voce obișnuită.
+    static func siriVoice(_ lang: String) -> String? {
+        guard lang == "en", Locale.preferredLanguages.first?.hasPrefix("en") == true, NSSpeechSynthesizer.defaultVoice.rawValue.isEmpty,
+              let a = UserDefaults(suiteName: "com.apple.Accessibility")?.array(forKey: "SpokenContentDefaultVoiceSelectionsByLanguage") else { return nil }
+        for k in a.indices.dropLast() where (a[k] as? String)?.hasPrefix("en") == true {
+            if let v = (a[k + 1] as? [String: Any])?["voiceId"] as? String, v.lowercased().contains("siri") { return v }
+        }
+        return nil
+    }
 
     // cea mai bună voce instalată pentru limbă (Premium > Enhanced > implicită), fără vocile „novelty” și Personal Voice
     static func voice(_ lang: String) -> AVSpeechSynthesisVoice? {
@@ -2416,14 +2431,33 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         if id != self.id { stop(); self.id = id }
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
-        let idle = queued == 0
-        for s in Self.segments(t, base: lang) {
-            let u = AVSpeechUtterance(string: s.text)
-            u.voice = Self.voice(s.lang)
-            queued += 1
-            synth.speak(u)
+        let idle = queue.isEmpty
+        queue += Self.segments(t, base: lang)
+        if idle { app?.callJS("speakState", id, true); play() }
+    }
+
+    // bucățile se citesc pe rând, fiecare cu motorul ei (Siri sau vocile obișnuite)
+    private func play() {
+        guard let s = queue.first else { app?.callJS("speakState", id, false); return }
+        if Self.siriVoice(s.lang) != nil, let n = NSSpeechSynthesizer(voice: nil) {
+            n.delegate = self; siri = n
+            if silent.map({ n.startSpeaking(s.text, to: $0) }) ?? n.startSpeaking(s.text) { log.append("siri:" + s.lang); return }
+            n.delegate = nil; siri = nil
         }
-        if idle { app?.callJS("speakState", id, true) }
+        log.append("av:" + s.lang)
+        let u = AVSpeechUtterance(string: s.text)
+        u.voice = Self.voice(s.lang)
+        if silent != nil {
+            var ended = false
+            synth.write(u) { [weak self] b in
+                if (b as? AVAudioPCMBuffer)?.frameLength == 0 { DispatchQueue.main.async { if !ended { ended = true; self?.next() } } }
+            }
+        } else { synth.speak(u) }
+    }
+    private func next() { if !queue.isEmpty { queue.removeFirst(); play() } }
+    func speechSynthesizer(_ s: NSSpeechSynthesizer, didFinishSpeaking ok: Bool) {
+        guard s === siri else { return }
+        siri = nil; next()
     }
 
     // textul pe bucăți, fiecare în limba ei (română / engleză), ca engleza să nu fie citită de Ioana și invers.
@@ -2449,16 +2483,15 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     func stop() {
-        guard queued > 0 || synth.isSpeaking else { return }
-        queued = 0
+        guard !queue.isEmpty || synth.isSpeaking else { return }
+        queue = []
+        siri?.delegate = nil; siri?.stopSpeaking(); siri = nil
         synth.stopSpeaking(at: .immediate)
         app?.callJS("speakState", id, false)
     }
 
     func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
-        guard queued > 0 else { return }
-        queued -= 1
-        if queued == 0 { app?.callJS("speakState", id, false) }
+        if siri == nil { next() }
     }
 }
 
@@ -3375,8 +3408,23 @@ if let i = argv.firstIndex(of: "--test-speak"), i + 1 < argv.count {
                                          "en": AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") }.count]]
     let cases = [("ro", "Bună ziua. Acesta este un test de citire cu voce, cu diacritice: mâine, ședință, țară."),
                  ("en", "Hello. This is a short read-aloud test of the answer.")]
+    // coada adevărată, română → engleză → română, tot fără sunet
+    func queueTest() {
+        let s = Speaker(); s.silent = URL(fileURLWithPath: path + ".aiff")
+        s.speak(id: "t", text: "Uite cum poți să îi scrii.\nThank you for your help, I will call you tomorrow.\nApoi semnezi cu numele tău.", lang: "ro")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+            res["siri"] = Speaker.siriVoice("en") ?? ""; res["queue"] = s.log
+            s.speak(id: "u", text: "This one is stopped right away, before it ends.", lang: "en"); s.stop()
+            let n = s.log.count
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                res["afterStop"] = s.log.count - n
+                try? FileManager.default.removeItem(at: s.silent!)
+                writeTestResult(res, path); exit(0)
+            }
+        }
+    }
     func run(_ k: Int) {
-        guard k < cases.count else { writeTestResult(res, path); exit(0) }
+        guard k < cases.count else { queueTest(); return }
         let (lang, text) = cases[k]
         let v = Speaker.voice(lang)
         let u = AVSpeechUtterance(string: text); u.voice = v
@@ -3395,7 +3443,7 @@ if let i = argv.firstIndex(of: "--test-speak"), i + 1 < argv.count {
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { finish() }
     }
     run(0)
-    dispatchMain()
+    RunLoop.main.run()          // nu dispatchMain: NSSpeechSynthesizer anunță sfârșitul prin run loop, ca în aplicație
 }
 
 // Fereastra mare, pe ecran (câteva secunde, doar ferestre Chat Rapid): ⌘E, Dock, redimensionare ținută minte,
