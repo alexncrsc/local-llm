@@ -284,3 +284,10 @@ TEHNIC
 - Teste Chat Rapid: ./tests/run.sh unit (fără model, ~1 min), ./tests/run.sh ux (interfața: ~27 de stări în 5 mărimi, cu capturi
   în tests/.build/ux-shots, plus fluxuri: scurtături, Stop, erori, comutări; model fals, ~3 min) și ./tests/run.sh live [filtru] (cu routerul, ~1 oră);
   rulează într-o fereastră invizibilă, cu istoric separat și Calendar/Reminders/sunet/tastare înlocuite cu variante false
+
+CHAT RAPID LITE (alt Mac, fără modele locale; instalare cu o comandă, vezi README)
+- Doar Gemini, cu o cheie Google gratuită: ⌘1 Hydrogen, ⌘2 Flash, ⌘3 Gemma. O întrebare = o singură cerere, și cu căutare pe net
+  (DuckDuckGo, rezervă Bing, fără Docker). Are nevoie de Apple Silicon și macOS 14 sau mai nou.
+- Modul cafea (butonul cu ceașca, ⌘B): un expert care răspunde doar la întrebări despre cafea; la restul spune pe scurt că nu.
+- La Google pleacă ce scrii și ce atașezi tu (inclusiv textul unei ferestre, doar când apeși pe butonul ei).
+- Nu are: memorie, calendar, sarcini, mementouri, ședințe, dictare, Research, doar poze, căutare după sens în chaturi.

@@ -19,6 +19,10 @@ final class Panel: NSPanel {
     override var canBecomeMain: Bool { true }
 }
 
+// Chat Rapid Lite (make-lite.sh): fără modele locale, doar Gemini cu cheia ta; date separate de aplicația completă
+let LITE = Bundle.main.object(forInfoDictionaryKey: "ChatRapidLite") as? Bool ?? (ProcessInfo.processInfo.environment["CHATRAPID_LITE"] == "1")
+let APP_NAME = LITE ? "Chat Rapid Lite" : "Chat Rapid"
+
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate,
     WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate, UNUserNotificationCenterDelegate {
 
@@ -33,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var selItem = NSMenuItem()
     var autoAskItem = NSMenuItem()
     var autoAsk: Bool {
-        get { UserDefaults.standard.object(forKey: "autoAskSelection") as? Bool ?? true }
+        get { UserDefaults.standard.object(forKey: "autoAskSelection") as? Bool ?? !LITE }     // Lite: textul selectat nu pleacă la Google fără ↵
         set { UserDefaults.standard.set(newValue, forKey: "autoAskSelection") }
     }
     var voice: Voice!
@@ -59,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     let support: URL = {
         let u = ProcessInfo.processInfo.environment["CHATRAPID_SUPPORT"].map { URL(fileURLWithPath: $0, isDirectory: true) }
             ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-                .appendingPathComponent("Chat Rapid", isDirectory: true)
+                .appendingPathComponent(APP_NAME, isDirectory: true)
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         return u
     }()
@@ -69,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func menuWillOpen(_ menu: NSMenu) {
+        if LITE { paintMenu(); return }
         memLine.title = String(format: "   Wired memory (model + system): %.1f GB", wiredGB())
         paintMenu(); refreshModels()
     }
@@ -89,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func applicationDidFinishLaunching(_ note: Notification) {
         voice = Voice(root: root)
         dictation = Dictation(app: self)
-        dictation.install()
+        if !LITE { dictation.install() }
         _ = notes
         buildMenu()
         buildPanel()
@@ -220,7 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         _ = add("Put selection into chat, don't send  (⌃⌥Space)", #selector(selectionToInput))
         _ = add("Snip screen into chat  (Tab+⌥+Space)", #selector(snipToChat))
         _ = add("Open full window  (⌘E in the chat)", #selector(openFullChat))
-        _ = add("Open WebUI in the browser (old chat)", #selector(openWebUI))
+        let webItem = add("Open WebUI in the browser (old chat)", #selector(openWebUI))
         m.addItem(.separator())
         item9 = add("Load fast model (9B)", #selector(load9))
         item27 = add("Load smart model (27B)", #selector(load27))
@@ -246,17 +251,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         speakRoot.submenu = speakMenu; m.addItem(speakRoot)
         _ = add("Reset window position and size", #selector(resetPlacement))
         m.addItem(.separator())
-        let quit = NSMenuItem(title: "Quit Chat Rapid", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit \(APP_NAME)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.target = NSApp
         m.addItem(quit)
         m.delegate = self
         statusItem.menu = m
         paintMenu()
+        if LITE {
+            for it in [memLine, webItem, item9, item27, itemUnload, itemServer, meetItem, dictItem, cleanItem] { it.isHidden = true }
+            speakItems[1].isHidden = true
+            let k = NSMenuItem(title: "Google API key…", action: #selector(editKey), keyEquivalent: "")
+            k.target = self; m.insertItem(k, at: m.index(of: webItem))
+            // fără linii despărțitoare una după alta
+            var prev = false
+            for it in m.items where !it.isHidden { if it.isSeparatorItem && prev { it.isHidden = true } else { prev = it.isSeparatorItem } }
+            return
+        }
         refreshModels()
         Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.refreshModels() }
     }
 
+    @objc func editKey() { showPanel(); callJS("editKey") }
+
     func refreshModels() {
+        if LITE { return }
         var req = URLRequest(url: URL(string: api + "/v1/models")!)
         req.timeoutInterval = 2
         URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
@@ -351,6 +369,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             statusLine.title = sleeping != nil ? "○ \(name[sleeping!] ?? "") asleep (memory free)" : "○ No model in memory"
             symbol = "moon.zzz"
         }
+        if LITE { statusLine.title = "Gemini, with your key"; symbol = working ? "ellipsis.bubble" : "sparkles" }
         if meeting?.on == true { symbol = "record.circle" }
         if dictation?.inUse == true { symbol = "mic.fill" }
         meetItem.title = meeting?.on == true ? "■ Stop the meeting → make the notes" : meeting?.stopping == true ? "◌ Transcribing the end of the meeting…"
@@ -580,6 +599,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         holding = false
         hideOnRelease = panel.isVisible && panel.isKeyWindow
         if !hideOnRelease { toggle() }
+        if LITE { return }            // ținut apăsat = dictare, care are nevoie de Whisper local
         let t = DispatchWorkItem { [weak self] in
             guard let self = self, self.keyDown else { return }
             self.holding = true
@@ -3180,6 +3200,7 @@ enum Gemini {
     static func file(_ dir: URL) -> URL { dir.appendingPathComponent("gemini.key") }
     static func secondaryFile(_ dir: URL) -> URL { dir.appendingPathComponent("gemini-secondary.key") }
     static func profile(for model: String) -> Profile? {
+        if LITE { return ["gemini-4-hydrogen", "gemini-3.8-flash", "gemma-4-31b"].contains(model) ? .primary : nil }   // o singură cheie, doar modele gratuite
         switch model {
         case "gemini-4-neon", "gemini-4-hydrogen", "neon", "hydrogen": return .primary
         case "hydrogen-free", "gemini-3.8-flash", "gemma-4-31b": return .secondary
@@ -3473,7 +3494,7 @@ if let i = argv.firstIndex(of: "--test-meeting-live"), i + 1 < argv.count {
 // o singură cerere scurtă, adevărată, la Google, cu cheia profilului; scrie doar codul, modelul și eroarea (consumă din cotă!)
 if let i = argv.firstIndex(of: "--test-cloud"), i + 2 < argv.count {
     let model = argv[i + 1], path = argv[i + 2]
-    let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Chat Rapid")
+    let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(APP_NAME)
     guard let profile = Gemini.profile(for: model), let key = Gemini.key(in: dir, profile: profile),
           let body = Gemini.wire(["model": model, "stream": true, "stream_options": ["include_usage": true], "reasoning_effort": "low",
                                   "messages": [["role": "system", "content": "Answer briefly."], ["role": "user", "content": "Reply with OK."]]], model: model) else {

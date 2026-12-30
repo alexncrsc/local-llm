@@ -1,5 +1,30 @@
 # Local LLM (Apple Silicon)
 
+## Chat Rapid Lite: Gemini only, no local models
+
+A small menu bar chat for any Apple Silicon Mac (also with 8 GB), macOS 14 or newer. No Docker, no model downloads: it uses your own **free** Google API key.
+
+1. Paste this in Terminal (run it again any time to update):
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/alexncrsc/local-llm/main/install-lite.sh | bash
+   ```
+
+2. Get a free key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
+3. Press **⌥Space** (Option+Space) and paste the key. That's it.
+
+- Models: ⌘1 Hydrogen, ⌘2 Flash, ⌘3 Gemma. Each has its own free limit from Google. One question = one request, also with web search.
+- ☕ button (⌘B): coffee mode, a coffee expert that answers only coffee questions.
+- What you write and attach goes to Google, and on the free tier Google may use it to improve its products. Web searches go to DuckDuckGo (or Bing). The key and your chats stay on your Mac.
+- macOS asks for Accessibility (to use selected text and read a window you attach) and Screen Recording (for screenshots); both are optional.
+- Uninstall: the same command, ending in `| bash -s -- --remove`.
+
+It is built from the same code as the full app: `./make-lite.sh` (add `--publish` to release it).
+
+---
+
+# The full local version
+
 Două lucruri în același proiect:
 
 1. **Chat local necenzurat cu interfață web** — vezi [CHAT.md](CHAT.md). Pornire rapidă: `./install.sh && ./download-model.sh && ./start-chat.sh`.

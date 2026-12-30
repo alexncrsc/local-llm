@@ -37,4 +37,5 @@ swiftc -O "$B/h.swift" -o "$B/harness" -framework Cocoa -framework WebKit -frame
   -framework UserNotifications -framework ScreenCaptureKit -framework Vision -framework EventKit -lsqlite3 2> "$B/build.log" \
   || { grep -m5 error: "$B/build.log"; exit 1; }
 sed "s#http://127.0.0.1:8080#http://127.0.0.1:$PORT#" "$R/quick/index.html" > "$B/index.html"
+[[ "${CHATRAPID_LITE:-}" == 1 ]] && sed -i "" 's/<html lang="en">/<html lang="en" data-lite="1">/' "$B/index.html"
 echo "harness ok (API :$PORT)"

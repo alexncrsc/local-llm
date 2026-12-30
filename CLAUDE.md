@@ -15,11 +15,13 @@ Private, local, uncensored LLM chat on a MacBook Pro M4 Pro, 24 GB. Owner talks 
 | Build + install + restart app | `./install-quick.sh` | ~30 s; restarts the user's app |
 | Model router (llama.cpp) | :8080, presets `qwen-9b`, `qwen-27b` (`models-ini.sh`, `logs/models.ini`) | 27B prompt eval ≈ 70 tok/s → keep the prompt prefix stable |
 | Gemini (opt-in, only in `sendInner`) | `state.cloud` in `quick/index.html`, `enum Gemini` in Swift | `state.model` is always local; memory/agenda/history/window text must never reach it (`isPriv`, `gemini:` ux tests). Key: `gemini.key` in the support folder, never read or print it |
+| Chat Rapid Lite (Gemini only, other Macs) | `LITE` flag in both files, `make-lite.sh [--publish]`, `install-lite.sh`, `tests/lite.js` | same code, separate bundle id and support folder. Never install it on the owner's Mac. `coffeeSys` = coffee mode prompt |
 | Search | SearXNG :8081 (Docker) · Whisper :8082 · embeddings :8083 · Open WebUI :3000 (opt-in, `start-chat.sh --webui`) |
 | Feature list for the user | `FEATURES.txt` (Romanian) | update when something visible changes |
 
 ## Tests (all in an offscreen WKWebView harness, isolated `CHATRAPID_SUPPORT`, fake Calendar/Reminders/sound/keystrokes)
 - `./tests/run.sh unit [regex]` — no model, ~1 min. `./tests/run.sh ux [regex]` — fake model server `tests/fakellm.py`, screenshots in `tests/.build/ux-shots`, ~3 min. `./tests/run.sh live [regex]` — real router, ~1–2 h: run in background, never twice at once.
+- `./tests/run.sh lite [regex]`: the Lite build with a fake Google, ~1 min.
 - **Only one harness run at a time** (they share `tests/.build`). Check `tools/claude-status.sh` before starting one.
 - Always pass a regex filter while iterating; run the full suite once at the end.
 - Read results from `tests/.build/report-<mode>.txt` with `grep -E "FAIL|trecute"`; don't cat whole logs.
@@ -27,6 +29,7 @@ Private, local, uncensored LLM chat on a MacBook Pro M4 Pro, 24 GB. Owner talks 
 - Model-quality flakiness is recorded in the report, never hidden or "fixed" by loosening the test.
 
 ## Hard rules (privacy, safety)
+- The GitHub repo is **public**: everything pushed is visible to anyone.
 - Never commit: `.env*`, `searxng/settings.yml`, models, `logs/`, `backups/`, `runtime/`, `.claude/progress.md`.
 - Commits: `git -c user.email=61351673+alexncrsc@users.noreply.github.com commit …`, message ends with the Co-Authored-By line. One commit per coherent group. **Push only when the user asked** for this piece of work.
 - Never put the user's window/page/clipboard/chat content into files, screenshots or reports — synthetic test data only.
