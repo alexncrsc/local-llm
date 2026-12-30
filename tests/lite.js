@@ -55,8 +55,9 @@ tt("lite: web search uses DuckDuckGo directly, one Gemini request", async () => 
 });
 tt("lite: Bing is the backup and its links are decoded", async () => {
   await liteFresh();
-  await ttFake("fetchPage", { html: `<li class="b_algo"><h2><a href="https://www.bing.com/ck/a?u=a1${btoa("https://exemplu.example/a").replace(/=+$/, "")}&ntb=1">Titlu</a></h2><div class="b_caption"><p>text</p></div></li>` });
-  ttEq(await webSearch("x"), [{ title: "Titlu", url: "https://exemplu.example/a", content: "text" }]);
+  await ttFake("fetchPage", { html: `<li class="b_algo"><h2><a href="https://www.bing.com/ck/a?u=a1${btoa("https://exemplu.example/a").replace(/=+$/, "")}&ntb=1">Rețetă sarmale</a></h2><div class="b_caption"><p>text</p></div></li>` +
+    `<li class="b_algo"><h2><a href="https://alt.example/">Excel help</a></h2><div class="b_caption"><p>columns</p></div></li>` });
+  ttEq(await webSearch("reteta sarmale"), [{ title: "Rețetă sarmale", url: "https://exemplu.example/a", content: "text" }]);
   await ttFake("fetchPage", { error: "offline" }); ttEq(await webSearch("x"), []);
 });
 tt("lite: window text goes only when attached with its button", async () => {
@@ -72,7 +73,7 @@ tt("lite: memory, saved chats, agenda are never used", async () => {
   try {
     await fakeLLM({ answer: "Ok." });
     for (const s of ["cum mă numesc?", "ce am discutat ieri despre buget?", "pune în calendar dentist mâine la 10", "ține minte că îmi place ceaiul", "amintește-mi peste 20 de minute să sun"]) { reset(); await ttSend(s); }
-    const c = await cloudBodies(); ttEq(c.length, 5); ttNot(JSON.stringify(c), /Zamfir|Chat Rapid\)/);
+    const c = await cloudBodies(); ttEq(c.length, 5); ttOk(c.every(x => /cannot set reminders/.test(x.body.messages[0].content)), "the limits are missing"); ttNot(JSON.stringify(c), /Zamfir|Chat Rapid\)/);
     const cmds = (await ttCalls()).map(x => x.cmd); for (const b of ["histSemantic", "calAdd", "todoAdd", "startBackend", "micStart", "meetStart"]) ttOk(!cmds.includes(b), b);
   } finally { MEM.length = 0; saveMem(); }
 });
@@ -88,7 +89,7 @@ tt("lite: coffee mode swaps the prompt, is remembered, and turns off", async () 
   await liteFresh(); const sysOf = async () => (await cloudBodies()).at(-1).body.messages[0].content;
   key("b", { metaKey: true }); ttOk(state.coffee && $("coffee").classList.contains("on")); ttEq(q.placeholder, "Ask about coffee…"); ttOk(JSON.parse(localStorage.getItem("qc")).coffee, "not saved");
   await fakeLLM({ answer: "Ok." }); let t = await ttSend("care e capitala Franței?"); ttHas(t.meta, /coffee/);
-  ttHas(await sysOf(), /Scope: coffee only/); ttNot(await sysOf(), /orice întrebare/);
+  ttHas(await sysOf(), /Scope: coffee only/); ttHas(await sysOf(), /cannot set reminders/); ttNot(await sysOf(), /orice întrebare/);
   ttHas(JSON.stringify((await cloudBodies()).at(-1).body.messages.at(-1)), /coffee mode is on/); ttNot(JSON.stringify(t.content), /coffee mode is on/, "note saved in the chat");
   $("coffee").click(); await ttSend("salut"); ttNot(await sysOf(), /coffee only/); ttHas(await sysOf(), /orice întrebare/); ttEq(q.placeholder, "Ask anything…");
 });
@@ -98,4 +99,18 @@ tt("lite: coffee mode searches the web only for coffee", async () => {
   t = await ttSend("cât costă o cafea de specialitate azi?"); ttEq(t.src.length, 2);
   reset(); ttEq(liteQuery("cele mai bune modele sub 500 de lei"), "cafea cele mai bune modele sub 500 de lei"); ttEq(liteQuery("latest V60 recipe from a champion"), "latest V60 recipe from a champion");
   state.coffee = false; ttEq(liteQuery("cele mai bune modele sub 500 de lei"), "cele mai bune modele sub 500 de lei");
+});
+tt("lite: a failed request keeps what was attached, for questions and for actions", async () => {
+  for (const act of [false, true]) {
+    await liteFresh(); setContext("DOCSINTETIC: contractul expiră pe 5 mai.", "contract.pdf"); await fakeLLM({ status: 429, error: "x" });
+    if (act) await send("Rezumă textul.", "Summarize"); else { q.value = "când expiră?"; await send(); }
+    const b = out.querySelector(".retry"); ttOk(b, "no Try again"); await fakeLLM({ answer: "Pe 5 mai." }); b.click();
+    await ttUntil(() => turns.at(-1)?.answer === "Pe 5 mai.", 5000, 50);
+    const c = await cloudBodies(); ttEq(c.length, 2); ttHas(JSON.stringify(c[1].body.messages.at(-1)), /DOCSINTETIC/); ttOk(!out.querySelector(".err"), "old error still shown");
+  }
+});
+tt("lite: only real follow-ups are searched together with the question before", async () => {
+  await liteFresh(); turns.push({ ask: "care e capitala Australiei?", answer: "Canberra", src: [], imgs: [] });
+  ttEq(liteQuery("vremea Cluj azi"), "vremea Cluj azi"); ttHas(liteQuery("dar în Cluj?"), /Australiei/); ttHas(liteQuery("și azi?"), /Australiei/);
+  turns.length = 0;
 });

@@ -22,6 +22,9 @@ temp = 0.7
 top-p = 0.8
 top-k = 20
 min-p = 0
+# puncte de reluare a conversației: ~50 MB unul la 9B, ~150 MB la 27B; implicit 32 + 8 GB de cache, prea mult pe 24 GB
+ctx-checkpoints = 6
+cache-ram = 3072
 INI
 
 # section id model [mmproj] [extra lines…]

@@ -49,6 +49,8 @@ class H(BaseHTTPRequestHandler):
             S["models"].update(b); return self.json({"ok": True})
         if self.path in ("/models/load", "/models/unload"):
             m = b.get("model")
+            if not self.path.endswith("unload") and S["models"].get(m) == "sleeping":      # ca routerul adevărat
+                return self.json({"error": {"message": "model is already running"}}, 400)
             if self.path.endswith("unload"): S["models"][m] = "unloaded"
             else:
                 for k in S["models"]: S["models"][k] = "unloaded" if k != m else "loaded"
@@ -69,6 +71,7 @@ class H(BaseHTTPRequestHandler):
 
     def chat(self, b):
         sc = S["script"]
+        S["last"] = b.get("messages")          # și apelurile ajutătoare, nu doar răspunsurile
         if sc["hang_ms"]: time.sleep(sc["hang_ms"] / 1000)
         if sc["status"] != 200:
             return self.json({"error": {"message": sc["error"] or "fake error"}}, sc["status"])

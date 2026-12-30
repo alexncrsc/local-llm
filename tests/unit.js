@@ -326,8 +326,8 @@ tt("history: save, list, open at turn, delete", async () => {
   const id = convId;
   const l = await native("histList");
   ttOk(JSON.stringify(l).includes(id), "not listed");
-  ttFresh(); await loadConv(id, 1); await ttSleep(300);
-  ttEq(turns.length, 2, "loaded"); ttOk(document.querySelector(".turn.hit, .hit"), "turn not highlighted");
+  ttFresh(); await loadConv(id, 1);
+  ttEq(turns.length, 2, "loaded"); await ttUntil(() => out.querySelectorAll(".turn")[1]?.classList.contains("hit"), 1500, 30);   // evidențierea ține 1,8 s
   await native("histDelete", { id });
   ttOk(!JSON.stringify(await native("histList")).includes(id), "still listed");
 });

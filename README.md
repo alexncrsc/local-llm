@@ -15,8 +15,8 @@ A small menu bar chat for any Apple Silicon Mac (also with 8 GB), macOS 14 or ne
 
 - Models: ⌘1 Hydrogen, ⌘2 Flash, ⌘3 Gemma. Each has its own free limit from Google. One question = one request, also with web search.
 - ☕ button (⌘B): coffee mode, a coffee expert that answers only coffee questions.
-- What you write and attach goes to Google, and on the free tier Google may use it to improve its products. Web searches go to DuckDuckGo (or Bing). The key and your chats stay on your Mac.
-- macOS asks for Accessibility (to use selected text and read a window you attach) and Screen Recording (for screenshots); both are optional.
+- What you write and attach goes to Google, and on the free tier Google may use it to improve its products. Don't send anything sensitive on the free tier: Google's reviewers may read it. Web searches go to DuckDuckGo (or Bing), and pages the app reads for you, or links you paste, are opened directly from your Mac. The key and your chats stay on your Mac.
+- macOS may ask for permissions, all optional: Accessibility (to use selected text and read a window you attach), Screen Recording (for screenshots), control of your browser (to see which page is open) and notifications (when an answer is ready).
 - Uninstall: the same command, ending in `| bash -s -- --remove`.
 
 It is built from the same code as the full app: `./make-lite.sh` (add `--publish` to release it).

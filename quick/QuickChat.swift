@@ -6,7 +6,6 @@ import Carbon.HIToolbox
 import ApplicationServices
 import AVFoundation
 import PDFKit
-import SQLite3
 import UserNotifications
 import ScreenCaptureKit
 import Vision
@@ -22,6 +21,8 @@ final class Panel: NSPanel {
 // Chat Rapid Lite (make-lite.sh): fără modele locale, doar Gemini cu cheia ta; date separate de aplicația completă
 let LITE = Bundle.main.object(forInfoDictionaryKey: "ChatRapidLite") as? Bool ?? (ProcessInfo.processInfo.environment["CHATRAPID_LITE"] == "1")
 let APP_NAME = LITE ? "Chat Rapid Lite" : "Chat Rapid"
+// fără cache și cookie-uri pe disc: căutările sunt în URL și ar rămâne acolo și după ce ștergi chatul
+let net = URLSession(configuration: .ephemeral)
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate,
     WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate, UNUserNotificationCenterDelegate {
@@ -49,12 +50,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var speakItems: [NSMenuItem] = []
     // citirea cu voce a răspunsurilor: 0 = oprită, 1 = după întrebările puse cu vocea (⌥Space ținut), 2 = mereu
     var speakMode: Int {
-        get { UserDefaults.standard.object(forKey: "speakMode") as? Int ?? 1 }
+        get { UserDefaults.standard.object(forKey: "speakMode") as? Int ?? (LITE ? 0 : 1) }     // Lite n-are întrebări cu vocea
         set { UserDefaults.standard.set(newValue, forKey: "speakMode"); callJS("setSpeakMode", newValue) }
     }
     var dictItem = NSMenuItem(), cleanItem = NSMenuItem(), meetItem = NSMenuItem()
     var meeting: Meeting?                  // înregistrarea unei ședințe (⌘⇧M în fereastră sau din meniu)
     var targetApp: NSRunningApplication?   // aplicația din față la ⌥Space: aici se pune răspunsul
+    var busyCount = 0
     var working = false                    // un răspuns e în lucru (iconiță diferită)
     var workActivity: NSObjectProtocol?    // cât lucrează: fără App Nap (panoul ascuns nu încetinește răspunsul / sarcina)
     lazy var notes: UNUserNotificationCenter? = Bundle.main.bundleIdentifier == nil ? nil : {
@@ -74,7 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func menuWillOpen(_ menu: NSMenu) {
         if LITE { paintMenu(); return }
-        memLine.title = String(format: "   Wired memory (model + system): %.1f GB", wiredGB())
+        memLine.title = String(format: "   Wired memory (model + system): %.1f GB", Self.memInfo()["wiredGB"] as? Double ?? 0)      // „wired” = practic modelul de pe GPU
         paintMenu(); refreshModels()
     }
     // mărimea și poziția alese de utilizator (trage de sus / din colțul dreapta-jos)
@@ -92,6 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func applicationWillTerminate(_ note: Notification) { embedder.stop() }
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        URLCache.shared.removeAllCachedResponses()        // ce au lăsat versiunile vechi, care foloseau cache-ul comun
         voice = Voice(root: root)
         dictation = Dictation(app: self)
         if !LITE { dictation.install() }
@@ -115,7 +118,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         buildStatusItem()
         registerHotKey()
         // pune aplicația (cu semnătura curentă) în lista Accessibility și cere aprobarea
-        if grabSelection && !AXIsProcessTrusted() { askAccessibility() }
+        // Lite: permisiunea e opțională, o cerem singuri o singură dată (apoi doar din meniu)
+        if grabSelection && !AXIsProcessTrusted() && !(LITE && UserDefaults.standard.bool(forKey: "askedAccess")) {
+            UserDefaults.standard.set(true, forKey: "askedAccess"); askAccessibility()
+        }
     }
 
     // ⌘C/⌘V/⌘A/⌘Z funcționează doar dacă există un meniu Edit.
@@ -277,7 +283,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if LITE { return }
         var req = URLRequest(url: URL(string: api + "/v1/models")!)
         req.timeoutInterval = 2
-        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
+        net.dataTask(with: req) { [weak self] data, _, _ in
             var map: [String: String] = [:]
             var up = false
             if let data = data,
@@ -303,7 +309,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         switch action {
         case "load:qwen-9b": return models["qwen-9b"] == "loaded"
         case "load:qwen-27b": return models["qwen-27b"] == "loaded"
-        case "unload": return !models.values.contains { $0 == "loaded" || $0 == "loading" }
+        case "unload": return !models.values.contains { $0 == "loaded" || $0 == "loading" || $0 == "sleeping" }
         case "start": return serverUp
         case "stop": return !serverUp
         default: return true
@@ -325,20 +331,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 "wiredGB": kr == KERN_SUCCESS ? Double(st.wire_count) * page / gb : 0,
                 "swapGB": sysctlbyname("vm.swapusage", &sw, &ssz, nil, 0) == 0 ? Double(sw.xsu_used) / gb : 0,
                 "totalGB": Double(ProcessInfo.processInfo.physicalMemory) / gb]
-    }
-
-    func wiredGB() -> Double {
-        // memorie „wired” = practic modelul de pe GPU
-        let p = Process(); let pipe = Pipe()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/vm_stat"); p.standardOutput = pipe
-        guard (try? p.run()) != nil else { return 0 }
-        p.waitUntilExit()
-        let s = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-        for line in s.split(separator: "\n") where line.hasPrefix("Pages wired down") {
-            let n = Double(line.filter(\.isNumber)) ?? 0
-            return n * 16384 / 1_073_741_824
-        }
-        return 0
     }
 
     func setBusy(_ action: String) {
@@ -366,7 +358,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             symbol = "hourglass"
         } else {
             let sleeping = models.first { $0.value == "sleeping" }?.key
-            statusLine.title = sleeping != nil ? "○ \(name[sleeping!] ?? "") asleep (memory free)" : "○ No model in memory"
+            statusLine.title = sleeping != nil ? "○ \(name[sleeping!] ?? "") asleep (mostly freed)" : "○ No model in memory"
             symbol = "moon.zzz"
         }
         if LITE { statusLine.title = "Gemini, with your key"; symbol = working ? "ellipsis.bubble" : "sparkles" }
@@ -383,7 +375,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         item27.state = models["qwen-27b"] == "loaded" ? .on : .off
         item9.isEnabled = !busy && models["qwen-9b"] != "loaded" && (models["qwen-9b"] != nil || !serverUp)
         item27.isEnabled = !busy && models["qwen-27b"] != "loaded" && (models["qwen-27b"] != nil || !serverUp)
-        itemUnload.isEnabled = !busy && serverUp && models.values.contains { $0 == "loaded" || $0 == "loading" }
+        itemUnload.isEnabled = !busy && serverUp && models.values.contains { $0 == "loaded" || $0 == "loading" || $0 == "sleeping" }
         itemServer.title = serverUp ? "Stop everything (server + UI)" : "Start server (no model)"
         itemServer.isEnabled = !busy
 
@@ -436,9 +428,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         var req = URLRequest(url: URL(string: api + path)!)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try? JSONSerialization.data(withJSONObject: ["model": model])
+        var b: [String: Any] = ["model": model]
+        if path.hasPrefix("/v1/") { b["max_tokens"] = 1; b["messages"] = [["role": "user", "content": "."]] }
+        req.httpBody = try? JSONSerialization.data(withJSONObject: b)
         req.timeoutInterval = 120
-        URLSession.shared.dataTask(with: req) { [weak self] _, _, _ in
+        net.dataTask(with: req) { [weak self] _, _, _ in
             DispatchQueue.main.async { self?.refreshModels() }
         }.resume()
     }
@@ -446,7 +440,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func load(_ model: String) {
         setBusy("load:" + model)
         if serverUp {
-            post("/models/load", model)   // celălalt model iese singur din memorie
+            // celălalt model iese singur din memorie; unul adormit se trezește doar cu o cerere
+            post(models[model] == "sleeping" ? "/v1/chat/completions" : "/models/load", model)
         } else {
             runScript("start-chat.sh --no-open", env: model == "qwen-9b" ? "MODEL=9b" : "")
         }
@@ -458,7 +453,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     @objc func unloadAll() {
         setBusy("unload")
-        for (id, st) in models where st == "loaded" || st == "loading" { post("/models/unload", id) }
+        for (id, st) in models where st == "loaded" || st == "loading" || st == "sleeping" { post("/models/unload", id) }
     }
 
     @objc func toggleServer() {
@@ -629,7 +624,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             capturePage(front)
         }
         captureSelection { [weak self] text, app in
-            guard let self = self else { return }
+            guard let self = self, !self.snipping else { return }      // Tab+⌥+Space între timp: nu acoperim captura
             self.showPanel()
             guard let text = text else { return }
             if !self.autoAsk || self.holding { self.callJS("setContext", text, app ?? "") }
@@ -1098,16 +1093,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func captureSelection(force: Bool = false, done: @escaping (String?, String?) -> Void) {
         guard grabSelection || force, AXIsProcessTrusted(),
               let front = NSWorkspace.shared.frontmostApplication,
-              front.processIdentifier != getpid() else { done(nil, nil); return }
+              front.processIdentifier != getpid(), !capturing,
+              !Self.privateApps.contains(front.bundleIdentifier ?? "") else { done(nil, nil); return }     // din managerele de parole nu luăm nimic
         let appName = front.localizedName
         let finish: (String?) -> Void = { s in
             let t = s?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             done(t.isEmpty ? nil : String(t.prefix(40000)), appName)
         }
         let axApp = AXUIElementCreateApplication(front.processIdentifier)
+        AXUIElementSetMessagingTimeout(axApp, 0.3)          // o aplicație blocată nu ține ⌥Space pe loc
         var focused: CFTypeRef?
         if AXUIElementCopyAttributeValue(axApp, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
            let el = focused, CFGetTypeID(el) == AXUIElementGetTypeID() {
+            AXUIElementSetMessagingTimeout(el as! AXUIElement, 0.3)
             var sel: CFTypeRef?
             let r = AXUIElementCopyAttributeValue(el as! AXUIElement, kAXSelectedTextAttribute as CFString, &sel)
             if r == .success, let s = sel as? String {
@@ -1125,12 +1123,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             e?.flags = .maskCommand
             e?.postToPid(front.processIdentifier)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-            guard pb.changeCount != before else { finish(nil); return }
-            let s = pb.string(forType: .string)
-            Self.restoreClipboard(saved)
-            finish(s)
+        // verificăm des, ca panoul să apară imediat; după 0,25 s îl deschidem fără selecție, dar până la 0,8 s
+        // tot punem la loc clipboardul dacă aplicația copiază târziu
+        capturing = true
+        let t0 = Date(); var told = false
+        func look() {
+            let dt = Date().timeIntervalSince(t0)
+            if pb.changeCount != before {
+                let s = pb.string(forType: .string)
+                if s != nil || dt > 0.25 {
+                    let line = Self.copiedWholeLine(pb)
+                    Self.restoreClipboard(saved); capturing = false
+                    if !told { finish(line ? nil : s) }
+                    return
+                }
+            }
+            if dt > 0.25 && !told { told = true; finish(nil) }
+            if dt > 0.8 { capturing = false; return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) { look() }
         }
+        look()
+    }
+    var capturing = false
+    // VS Code & co.: ⌘C fără selecție copiază toată linia; asta nu e o selecție
+    static func copiedWholeLine(_ pb: NSPasteboard) -> Bool {
+        guard let d = pb.data(forType: NSPasteboard.PasteboardType("org.chromium.web-custom-data")),
+              let mark = "\"isFromEmptySelection\":true".data(using: .utf16LittleEndian) else { return false }
+        return d.range(of: mark) != nil
     }
 
     typealias Clip = [[NSPasteboard.PasteboardType: Data]]
@@ -1243,6 +1262,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let m = Meeting(voice: voice)
             m.onSeg = { [weak self] s in self?.callJS("meetSeg", s) }
             m.onLevel = { [weak self] a, b in self?.callJS("meetLevel", a, b) }
+            m.onProblem = { [weak self] s in self?.callJS("meetProblem", s) }
             m.onDone = { [weak self] secs in self?.callJS("meetDone", ["secs": secs]); self?.paintMenu() }
             meeting = m
         }
@@ -1308,7 +1328,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let h = panel.frame.height
             var origin: NSPoint
             if let tl = savedTopLeft,
-               NSScreen.screens.contains(where: { NSPointInRect(NSPoint(x: tl.x + 40, y: tl.y - 10), $0.visibleFrame) }) {
+               Self.onScreen(tl) {
                 origin = NSPoint(x: tl.x, y: tl.y - h)
             } else {
                 let screen = NSScreen.screens.first { NSPointInRect(NSEvent.mouseLocation, $0.frame) }
@@ -1321,6 +1341,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             panel.setFrame(NSRect(origin: origin, size: NSSize(width: width, height: h)), display: true)
             movingProgrammatically = false
             anchorTopLeft = NSPoint(x: origin.x, y: origin.y + h)
+            resize(to: lastWanted)               // alt ecran, altă înălțime disponibilă
         }
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
@@ -1384,7 +1405,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     // Open WebUI (chatul vechi din browser) nu mai pornește automat: îl pornim la cerere, apoi se deschide browserul
     @objc func openWebUI() {
         var req = URLRequest(url: URL(string: "http://127.0.0.1:3000/health")!); req.timeoutInterval = 1.5
-        URLSession.shared.dataTask(with: req) { _, resp, _ in
+        net.dataTask(with: req) { _, resp, _ in
             DispatchQueue.main.async {
                 if (resp as? HTTPURLResponse)?.statusCode == 200 { NSWorkspace.shared.open(URL(string: "http://localhost:3000")!) }
                 else { self.notify(title: "Starting Open WebUI…", body: "The browser opens when it's ready (about 20–60 s)."); self.runScript("start-chat.sh --webui", env: "NO_PRELOAD=1") }
@@ -1431,7 +1452,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             panel.level = .floating
             panel.collectionBehavior = [.fullScreenAuxiliary]
             let vf = (panel.screen ?? NSScreen.main!).visibleFrame
-            let tl = anchorTopLeft ?? NSPoint(x: vf.midX - width / 2, y: vf.maxY - vf.height * 0.18)
+            let tl = anchorTopLeft.flatMap { Self.onScreen($0) ? $0 : nil } ?? NSPoint(x: vf.midX - width / 2, y: vf.maxY - vf.height * 0.18)
             anchorTopLeft = tl
             panel.setFrame(NSRect(x: tl.x, y: tl.y - 120, width: width, height: 120), display: true, animate: false)
             NSApp.setActivationPolicy(.accessory)
@@ -1465,12 +1486,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         lastWanted = h
         if full { return }
         let screen = panel.screen ?? NSScreen.main!
-        let maxH = min(screen.visibleFrame.height * 0.8, userMaxH ?? .greatestFiniteMagnitude)
+        var maxH = min(screen.visibleFrame.height * 0.8, userMaxH ?? .greatestFiniteMagnitude)
+        // panoul tras mai jos pe ecran: nu trece de marginea de jos
+        if let s = panel.screen { maxH = min(maxH, max(200, panel.frame.maxY - s.visibleFrame.minY - 8)) }
         let newH = min(max(h, 60), maxH)
         var f = panel.frame
         let top = f.maxY
         f.size.height = newH
         f.origin.y = top - newH
+        if f == panel.frame { return }          // la fiecare cadru din răspuns: nimic de redesenat
         movingProgrammatically = true
         panel.setFrame(f, display: true, animate: false)
         movingProgrammatically = false
@@ -1479,6 +1503,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     // Unde trebuie să stea panoul cât e vizibil. La schimbarea de Space (swipe cu degetele)
     // macOS mută uneori fereastra în colțul stânga-jos; o readucem aici.
     var anchorTopLeft: NSPoint?
+    static func onScreen(_ tl: NSPoint) -> Bool { NSScreen.screens.contains { NSPointInRect(NSPoint(x: tl.x + 40, y: tl.y - 10), $0.visibleFrame) } }
     func windowDidMove(_ notification: Notification) {
         if movingProgrammatically { return }
         if full { if NSEvent.pressedMouseButtons & 1 != 0 { fullFrame = panel.frame }; return }
@@ -1493,6 +1518,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func restoreAnchor() {
         guard panel.isVisible, !full, let a = anchorTopLeft else { return }
+        if !Self.onScreen(a) { anchorTopLeft = nil; return }         // ecranul acela a fost deconectat
         let f = panel.frame
         if abs(f.minX - a.x) < 1 && abs(f.maxY - a.y) < 1 { return }
         movingProgrammatically = true
@@ -1603,7 +1629,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         case "insert":
             insert(body["text"] as? String ?? "") { replyHandler($0, nil) }
         case "busy":
-            working = body["on"] as? Bool ?? false
+            busyCount = max(0, busyCount + (body["on"] as? Bool ?? false ? 1 : -1))      // o sarcină programată se poate termina în timpul unui răspuns
+            working = busyCount > 0
             if working, workActivity == nil {
                 workActivity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Chat Rapid answer")
             } else if !working, let a = workActivity { ProcessInfo.processInfo.endActivity(a); workActivity = nil }
@@ -1695,7 +1722,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         c.queryItems = [URLQueryItem(name: "q", value: q), URLQueryItem(name: "format", value: "json")]
         var req = URLRequest(url: c.url!)
         req.timeoutInterval = 10
-        URLSession.shared.dataTask(with: req) { data, _, _ in
+        net.dataTask(with: req) { data, _, _ in
             var out: [[String: String]] = []
             if let data = data,
                let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -1721,7 +1748,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                         URLQueryItem(name: "categories", value: "images"), URLQueryItem(name: "safesearch", value: "1")]
         var req = URLRequest(url: c.url!)
         req.timeoutInterval = 10
-        URLSession.shared.dataTask(with: req) { data, _, _ in
+        net.dataTask(with: req) { data, _, _ in
             var out: [[String: String]] = []
             if let data = data,
                let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -1744,9 +1771,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func startBackend() {
-        if busyAction != nil || serverUp { return }
+        if busyAction != nil { return }        // serverUp poate fi vechi de 4 s; scriptul verifică singur /health
         setBusy("start")
         runScript("start-chat.sh --no-open", env: "NO_PRELOAD=1")
+    }
+
+    // procesul paginii a căzut (memorie puțină): o reîncărcăm și o aducem în aceeași stare
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        for t in streamer.byId.values { t.cancel() }
+        busyCount = 0; working = false
+        if let a = workActivity { ProcessInfo.processInfo.endActivity(a); workActivity = nil }
+        webView.reload()
+    }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if full { callJS("setFull", true) }
+        // Lite, prima pornire: fereastra cu caseta pentru cheie, nu doar o iconiță în bara de sus
+        if LITE, Gemini.key(in: support, profile: .primary) == nil, statusItem != nil { showPanel() }
     }
 
     // linkurile se deschid în browser, nu în panou
@@ -1795,6 +1835,11 @@ extension AppDelegate {
     }
 
     func screenshot(done: @escaping (String?) -> Void) {
+        guard CGPreflightScreenCaptureAccess() else {       // altfel captura ar avea doar fundalul ecranului
+            CGRequestScreenCaptureAccess()
+            showPanel(); callJS("flash", "To snip, allow \(APP_NAME) in System Settings › Privacy & Security › Screen & System Audio Recording, then reopen it")
+            done(nil); return
+        }
         let path = NSTemporaryDirectory() + "chatrapid-\(UUID().uuidString).png"
         let wasPinned = pinned, wasVisible = panel.isVisible
         pinned = true                // să nu se închidă panoul cât facem captura
@@ -1823,9 +1868,9 @@ extension AppDelegate {
         req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
                      forHTTPHeaderField: "User-Agent")
         req.setValue("ro,en;q=0.8", forHTTPHeaderField: "Accept-Language")
-        URLSession.shared.dataTask(with: req) { data, resp, err in
+        PageLoad.start(req) { data, resp, err in
             var out: [String: Any] = [:]
-            if let data = data, data.count <= 3_000_000, let http = resp as? HTTPURLResponse, http.statusCode < 400 {
+            if let data = data, let http = resp as? HTTPURLResponse, http.statusCode < 400 {
                 let type = (http.mimeType ?? "").lowercased()
                 if type.contains("pdf") {
                     out["text"] = String((PDFDocument(data: data)?.string ?? "").prefix(20000))
@@ -1842,7 +1887,34 @@ extension AppDelegate {
                 out["error"] = err?.localizedDescription ?? "couldn't read the page"
             }
             DispatchQueue.main.async { done(out) }
-        }.resume()
+        }
+    }
+}
+
+// o pagină web, cel mult 3 MB și 12 s cu totul (o pagină care curge încet sau un fișier uriaș ar ține răspunsul pe loc)
+final class PageLoad: NSObject, URLSessionDataDelegate {
+    static let limit = 3_000_000
+    private var buf = Data(), done: ((Data?, URLResponse?, Error?) -> Void)?
+    static func start(_ req: URLRequest, seconds: Double = 12, done: @escaping (Data?, URLResponse?, Error?) -> Void) {
+        let c = URLSessionConfiguration.ephemeral
+        c.timeoutIntervalForRequest = req.timeoutInterval; c.timeoutIntervalForResource = seconds
+        let l = PageLoad(); l.done = done
+        let s = URLSession(configuration: c, delegate: l, delegateQueue: nil)
+        s.dataTask(with: req).resume()
+        s.finishTasksAndInvalidate()
+    }
+    func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive r: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        completionHandler(r.expectedContentLength > Int64(Self.limit) ? .cancel : .allow)
+    }
+    func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        buf.append(data)
+        if buf.count > Self.limit { dataTask.cancel() }
+    }
+    func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        let big = (error as? URLError)?.code == .cancelled
+        done?(error == nil ? buf : nil, task.response,
+              big ? NSError(domain: "PageLoad", code: 1, userInfo: [NSLocalizedDescriptionKey: "the page is too big"]) : error)
+        done = nil
     }
 }
 
@@ -1861,8 +1933,22 @@ enum History {
     }
     static func indexURL(_ base: URL) -> URL { dir(base).appendingPathComponent("index.json") }
     static func readIndex(_ base: URL) -> [[String: Any]] {
-        guard let d = try? Data(contentsOf: indexURL(base)),
-              let a = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]] else { return [] }
+        if let d = try? Data(contentsOf: indexURL(base)), let a = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]] { return a }
+        return rebuild(base)
+    }
+    // lista lipsește sau e stricată: o refacem din fișierele chaturilor (altfel toate ar dispărea din istoric)
+    static func rebuild(_ base: URL) -> [[String: Any]] {
+        let fs = (try? FileManager.default.contentsOfDirectory(at: dir(base), includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        let a: [[String: Any]] = fs.compactMap { f in
+            let id = f.deletingPathExtension().lastPathComponent
+            guard f.pathExtension == "json", id != "index", safe(id) != nil, let d = try? Data(contentsOf: f),
+                  let c = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], let t = c["turns"] as? [[String: Any]], let first = t.first else { return nil }
+            let when = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()
+            let title = (first["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? first["ask"] as? String ?? "Chat"
+            return ["id": id, "title": String(title.prefix(100)), "updated": (when.timeIntervalSince1970 * 1000).rounded(), "model": t.last?["model"] as? String ?? "",
+                    "n": t.count, "text": String(t.compactMap { $0["ask"] as? String }.joined(separator: " · ").prefix(2000))]
+        }
+        if !a.isEmpty, Thread.isMainThread { writeIndex(a, base) }
         return a
     }
     static func writeIndex(_ a: [[String: Any]], _ base: URL) {
@@ -2039,7 +2125,7 @@ final class Voice: NSObject {
             req.httpMethod = "POST"
             req.httpBody = audio
             req.timeoutInterval = 120
-            URLSession.shared.dataTask(with: req) { data, _, err in
+            net.dataTask(with: req) { data, _, err in
                 var out: [String: Any] = ["error": err?.localizedDescription ?? "Transcription failed."]
                 if let d = data, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
                     out = j["text"] != nil ? ["text": j["text"]!, "language": j["language"] ?? ""] : ["error": j["error"] ?? "Transcription failed."]
@@ -2052,7 +2138,7 @@ final class Voice: NSObject {
     func health(_ done: @escaping (Bool) -> Void) {
         var req = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/health")!)
         req.timeoutInterval = 1
-        URLSession.shared.dataTask(with: req) { _, resp, _ in
+        net.dataTask(with: req) { _, resp, _ in
             done((resp as? HTTPURLResponse)?.statusCode == 200)
         }.resume()
     }
@@ -2114,7 +2200,7 @@ final class Embedder {
     private func sync(_ req: URLRequest) -> (Data, Int)? {
         let sem = DispatchSemaphore(value: 0)
         var out: (Data, Int)?
-        URLSession.shared.dataTask(with: req) { d, r, _ in
+        net.dataTask(with: req) { d, r, _ in
             if let d = d, let h = r as? HTTPURLResponse { out = (d, h.statusCode) }
             sem.signal()
         }.resume()
@@ -2541,6 +2627,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, NSSpeechSynthesizerD
 final class Meeting: NSObject, SCStreamOutput, SCStreamDelegate {
     let voice: Voice
     var onSeg: (([String: Any]) -> Void)?          // pe main: {who: "me"|"them", t: secunde de la start, text, language}
+    var onProblem: ((String) -> Void)?              // pe main: sunetul s-a oprit la mijloc și nu a mai pornit
+    private var micObs: NSObjectProtocol?
     var onLevel: ((Bool, Bool) -> Void)?            // pe main, o dată pe secundă: se aude microfonul / sunetul Mac-ului
     var onDone: ((Double) -> Void)?                 // pe main, după ce s-a transcris tot ce s-a înregistrat
     private(set) var on = false
@@ -2662,6 +2750,21 @@ final class Meeting: NSObject, SCStreamOutput, SCStreamDelegate {
         e.prepare()
         try e.start()
         engine = e
+        // căști puse sau scoase, alt microfon: motorul se oprește singur; îl pornim din nou, pe noul microfon
+        if let o = micObs { NotificationCenter.default.removeObserver(o) }
+        micObs = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: e, queue: .main) { [weak self] _ in self?.micChanged() }
+    }
+    func micChanged() {
+        guard on, let e = engine else { return }
+        e.inputNode.removeTap(onBus: 0); e.stop(); engine = nil
+        retryMic(3)
+    }
+    private func retryMic(_ left: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self = self, self.on, self.engine == nil else { return }
+            do { try self.startMic(); self.onProblem?("") }
+            catch { left > 1 ? self.retryMic(left - 1) : self.onProblem?("The microphone stopped (\(error.localizedDescription)): you are no longer recorded. Stop the meeting and start a new one.") }
+        }
     }
     private func startSystemAudio(_ done: @escaping (Bool, String?) -> Void) {
         SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: true) { content, err in
@@ -2697,7 +2800,19 @@ final class Meeting: NSObject, SCStreamOutput, SCStreamDelegate {
         feedSys(Self.to16k(pcm, &sysConv), at: CACurrentMediaTime() - mediaT0)
     }
     func stream(_ stream: SCStream, didStopWithError error: Error) {
-        DispatchQueue.main.async { if self.stream === stream { self.stream = nil } }    // ex. permisiune retrasă: rămâne microfonul
+        DispatchQueue.main.async {
+            guard self.stream === stream else { return }
+            self.stream = nil
+            guard self.on else { return }
+            // ecran deconectat: încă o încercare; permisiune retrasă: rămâne microfonul, dar se vede în bară
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                guard self.on, self.stream == nil else { return }
+                self.startSystemAudio { ok, _ in DispatchQueue.main.async {
+                    if !self.on, let s = self.stream { self.stream = nil; s.stopCapture { _ in } }       // oprită între timp
+                    else if !ok { self.onProblem?("The Mac's sound stopped being recorded: only your microphone is, from now on.") }
+                } }
+            }
+        }
     }
 
     static func to16k(_ buf: AVAudioPCMBuffer, _ conv: inout AVAudioConverter?) -> [Float] {
@@ -2853,6 +2968,7 @@ final class Meeting: NSObject, SCStreamOutput, SCStreamDelegate {
         guard on else { return }
         on = false; stopping = true; drained = false
         levelTimer?.invalidate(); levelTimer = nil
+        if let o = micObs { NotificationCenter.default.removeObserver(o); micObs = nil }
         if let e = engine { e.inputNode.removeTap(onBus: 0); e.stop(); engine = nil }
         if let s = stream { stream = nil; s.stopCapture { _ in } }
         let secs = Date().timeIntervalSince(started)
@@ -3041,7 +3157,7 @@ final class Dictation {
         hud.show("Cleaning up…", mode: .working)
         var mreq = URLRequest(url: URL(string: "http://127.0.0.1:8080/models")!)
         mreq.timeoutInterval = 1.5
-        URLSession.shared.dataTask(with: mreq) { d, _, _ in
+        net.dataTask(with: mreq) { d, _, _ in
             let list = (d.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any])?["data"] as? [[String: Any]] ?? []
             guard let model = list.first(where: { (($0["status"] as? [String: Any])?["value"] as? String) == "loaded" })?["id"] as? String else {
                 DispatchQueue.main.async { done(text) }; return
@@ -3054,7 +3170,7 @@ final class Dictation {
                                        "chat_template_kwargs": ["enable_thinking": false],
                                        "messages": [["role": "system", "content": Self.cleanPrompt(lang)], ["role": "user", "content": text]]]
             req.httpBody = try? JSONSerialization.data(withJSONObject: body)
-            URLSession.shared.dataTask(with: req) { d, _, _ in
+            net.dataTask(with: req) { d, _, _ in
                 var out = text
                 if let d = d, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
                    let c = ((j["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])?["content"] as? String {
@@ -3259,7 +3375,7 @@ final class Streamer: NSObject, URLSessionDataDelegate {
     init(web: WKWebView) {
         super.init()
         self.web = web
-        let cfg = URLSessionConfiguration.default
+        let cfg = URLSessionConfiguration.ephemeral
         cfg.timeoutIntervalForRequest = 600
         session = URLSession(configuration: cfg, delegate: self, delegateQueue: .main)
     }
@@ -3504,7 +3620,7 @@ if let i = argv.firstIndex(of: "--test-cloud"), i + 2 < argv.count {
     req.httpMethod = "POST"; req.httpBody = Data(body.utf8)
     req.setValue("application/json", forHTTPHeaderField: "Content-Type")
     req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
-    URLSession.shared.dataTask(with: req) { d, r, e in
+    net.dataTask(with: req) { d, r, e in
         let t = String(data: d ?? Data(), encoding: .utf8) ?? ""
         let code = (r as? HTTPURLResponse)?.statusCode ?? 0
         writeTestResult(["model": Gemini.apiModel(model), "status": code, "done": t.contains("[DONE]"), "usage": t.contains("total_tokens"),

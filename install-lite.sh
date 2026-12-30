@@ -21,7 +21,9 @@ main() {
   curl -fL --progress-bar "$URL" -o "$TMP/app.zip"
   ditto -x -k "$TMP/app.zip" "$TMP/new"
   codesign --verify --deep --strict "$TMP/new/$NAME.app" || { echo "The download is damaged. Try again." >&2; exit 1; }
-  pkill -x ChatRapidLite 2>/dev/null || true
+  if pkill -x ChatRapidLite 2>/dev/null; then          # an update: wait until the old one is really closed
+    for _ in $(seq 1 50); do pgrep -x ChatRapidLite >/dev/null || break; sleep 0.1; done
+  fi
   mkdir -p "$DIR"; rm -rf "$APP"; mv "$TMP/new/$NAME.app" "$APP"
   if [[ -z "${LITE_NO_START:-}" ]]; then
     # starts by itself at login

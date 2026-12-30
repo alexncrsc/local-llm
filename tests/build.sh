@@ -18,7 +18,12 @@ put('''            replyHandler(nil, "bad message"); return
         }
         switch cmd {''', '''            replyHandler(nil, "bad message"); return
         }
-        if let r = HarnessFake.reply(cmd, body) { replyHandler(r, nil); return }
+        if let r = HarnessFake.reply(cmd, body) {
+            // ttFake("__delay_search_images", 800): răspuns fals întârziat, pentru cursele de timp
+            if let ms = HarnessFake.table["__delay_" + cmd + ((body["cat"] as? String).map { "_" + $0 } ?? "")] as? Double, ms > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + ms / 1000) { replyHandler(r, nil) } }
+            else { replyHandler(r, nil) }
+            return
+        }
         switch cmd {''')
 # corpul fiecărei cereri spre model, dacă CAPTURE e setat (pentru testele de confidențialitate)
 # Gemini fals: testele nu trimit nimic la Google, în niciun mod
@@ -34,7 +39,7 @@ put("?? n.startSpeaking(s.text)", "?? true")
 open(p, "w").write(s)
 PY
 swiftc -O "$B/h.swift" -o "$B/harness" -framework Cocoa -framework WebKit -framework Carbon -framework PDFKit -framework AVFoundation \
-  -framework UserNotifications -framework ScreenCaptureKit -framework Vision -framework EventKit -lsqlite3 2> "$B/build.log" \
+  -framework UserNotifications -framework ScreenCaptureKit -framework Vision -framework EventKit 2> "$B/build.log" \
   || { grep -m5 error: "$B/build.log"; exit 1; }
 sed "s#http://127.0.0.1:8080#http://127.0.0.1:$PORT#" "$R/quick/index.html" > "$B/index.html"
 [[ "${CHATRAPID_LITE:-}" == 1 ]] && sed -i "" 's/<html lang="en">/<html lang="en" data-lite="1">/' "$B/index.html"

@@ -511,9 +511,11 @@ tt("gemini: answer, thinking level, no llama-only fields, memory stays on the Ma
 tt("gemini: memory beside earlier local answers and in searches is not sent", async () => {
   await cloudOn({ cloud: "" }); MEM.push({ t: "Numele meu e Zamfir Testescu", at: 1 });
   try {
-    await fakeLLM({ answer: "Ok.", aux: "vreme" }); q.value = "cum mă cheamă pe mine?"; await send();
+    // răspunsul spune ce era în memorie: chatul rămâne local și după ce alegi Gemini
+    await fakeLLM({ answer: "Te cheamă Zamfir Testescu.", aux: "vreme" }); q.value = "cum mă cheamă pe mine?"; await send();
+    state.cloud = "gemini-4-neon"; q.value = "și mai scurt?"; await send(); ttEq((await cloudSent()).length, 0, "answer built from memory went to Google"); reset();
     await fakeModels({ "qwen-9b": "unloaded", "qwen-27b": "unloaded" });
-    state.cloud = "gemini-4-neon"; state.web = 1; q.value = "cum e vremea azi la mine?"; await send();
+    state.web = 1; q.value = "cum e vremea azi la mine?"; await send();
     const c = await cloudSent(); ttOk(c.length >= 2, "expected a search helper and an answer, got " + c.length);
     ttNot(JSON.stringify(c), /Testescu/, "memory sent to Google");
   } finally { await fakeModels({ "qwen-9b": "loaded" }); await cloudOff(); }
@@ -604,4 +606,82 @@ tt("history: select several chats, confirm, delete (small and full window)", asy
       await native("histDelete", { ids }); if (!full) closeHist();
     }
   } finally { await uxSize(760, 400, false); if (histOpen) closeHist(); }
+});
+
+/* ---------- audit dec. 2026: cazuri găsite pe drumuri reale ---------- */
+const savedConvs = async () => { const r = []; for (const h of await native("histList")) r.push(JSON.parse(await native("histLoad", { id: h.id }))); return r; };
+tt("audit: Stop or an error while Research is planning frees the app and gives the question back", async () => {
+  await freshAll(); state.web = 3; await fakeLLM({ answer: "x", hang_ms: 2500 });
+  q.value = "istoria cafelei în Europa"; const p = send(); await ttSleep(500); key("Escape", { code: "Escape" }); await p;
+  ttOk(!busy, "still busy"); ttEq(q.value, "istoria cafelei în Europa"); ttOk(!out.querySelector(".turn"), "empty turn left"); await ttSleep(2300);
+  await fakeLLM({ status: 500, error: "x" }); await send(); ttOk(!busy, "busy after an error"); ttOk(out.querySelector(".retry"), "no Try again"); state.web = 0;
+});
+tt("audit: photos that arrive late never put the answer in another chat", async () => {
+  await freshAll(); state.web = 0; await fakeLLM({ answer: "Prima." }); q.value = "prima întrebare"; await send(); const id1 = convId;
+  reset(); await fakeLLM({ answer: "Ada a fost matematiciană." });
+  await ttFake("search", [{ title: "a", url: "https://a.example", img: "https://a.example/a.jpg", thumb: PX(40, 30, "#456") }]); state.web = 1;
+  await ttFake("__delay_search_images", 900);
+  try {
+    q.value = "cine e Ada Lovelace"; const p = send(); await ttUntil(() => /matematician/.test(out.textContent), 6000, 20);
+    await ttUntil(() => !busy, 600, 20).catch(() => {}); await loadConv(id1); await ttSleep(1200);
+  } finally { await ttFake("__delay_search_images", 0); await ttFake("search", []); }
+  ttEq(turns.map(t => t.ask), ["prima întrebare"]);
+  for (const c of await savedConvs()) if (c.id === id1) ttEq(c.turns.length, 1, "mixed chats");
+});
+tt("audit: another chat can't be opened over an answer in progress; ⌘N keeps what was written", async () => {
+  await freshAll(); state.web = 0; await fakeLLM({ answer: "Prima." }); q.value = "chat vechi audit"; await send(); const id1 = convId; reset();
+  await fakeLLM({ answer: LONG_MD, delay_ms: 30, chunk: 10 }); q.value = "chat întrerupt audit"; send(); await ttSleep(900);
+  await loadConv(id1); ttOk(busy && convId !== id1, "the answer was dropped");
+  key("n", { metaKey: true }); await ttSleep(600); ttEq(turns.length, 0);
+  const c = (await savedConvs()).find(c => c.turns[0].ask === "chat întrerupt audit"); ttOk(c, "interrupted chat not saved"); ttOk(c.turns[0].stopped && LONG_MD.startsWith(c.turns[0].answer.slice(0, 40)), "partial answer");
+});
+tt("audit: Try again after an error sends the attachment again, private kind included", async () => {
+  await freshAll(); state.web = 0; await fakeLLM({ status: 500, error: "x" });
+  setContext("DOCSINTETIC de probă, factura din mai.", "Mail"); ctx.kind = "win"; q.value = "ce sumă?"; await send();
+  await fakeLLM({ answer: "Mai." }); out.querySelector(".retry").click(); await ttUntil(() => turns.at(-1)?.answer === "Mai.", 5000, 50);
+  const st = await (await fetch(API + "/__state")).json(); ttHas(JSON.stringify(st.sent.at(-1)), /DOCSINTETIC/); ttOk(turns.at(-1).priv, "private mark lost");
+});
+tt("audit: private answers don't reach web queries or an online fact-check", async () => {
+  await freshAll(); turns.push({ ask: "rezumă", content: "Textul ferestrei x", priv: true, answer: "Factura SECRETSINTETIC 3400 lei", src: [], imgs: [] });
+  await fakeLLM({ answer: "ok", aux: "factura" }); await searchQuery("ce trebuie să fac azi?", FAST, new AbortController().signal);
+  const st = await (await fetch(API + "/__state")).json(); ttHas(JSON.stringify(st.last), /ce trebuie să fac azi/); ttNot(JSON.stringify(st.last), /SECRETSINTETIC/);
+  key("f", { metaKey: true, shiftKey: true }); await ttSleep(300); ttEq(turns.length, 1, "private answer sent to fact-check");
+});
+tt("audit: short follow-ups keep the system prompt identical", async () => {
+  await freshAll(); MEM.length = 0; state.web = 0; const sent = [];
+  for (const s of ["Care este capitala Franței?", "da, mai scurt", "more detail please"]) { await fakeLLM({ answer: "Ok." }); q.value = s; await send(); sent.push((await (await fetch(API + "/__state")).json()).sent.at(-1)); }
+  ttEq(sent[1][0], sent[0][0]); ttEq(sent[2][0], sent[0][0]); ttEq(sent[2][1], sent[0][1]); ttHas(JSON.stringify(sent[0].at(-1)), /LANGUAGE RULE.*Romanian/);
+});
+tt("audit: a very long chat is cut rarely, not at every question", async () => {
+  await freshAll(); const h = []; let last = null, cuts = 0;
+  for (let i = 0; i < 40; i++) { h.push({ content: "q" + i + "x".repeat(2000) }, { content: "a".repeat(2000) }); const k = trimmed(h, 60000); const f = k[0].content.slice(0, 4); ttOk(k.length && k.reduce((n, m) => n + m.content.length, 0) < 60000); if (last && f !== last) cuts++; last = f; }
+  ttOk(cuts >= 1 && cuts <= 5, "cuts: " + cuts);
+});
+tt("audit: opening the window wakes a sleeping model, and on Auto the right one", async () => {
+  await freshAll(); state.auto = true; state.cloud = ""; state.model = SMART; const st = async () => (await fetch(API + "/__state")).json();
+  await fetch(API + "/__models", { method: "POST", body: JSON.stringify({ [FAST]: "sleeping", [SMART]: "unloaded" }) }); const n = (await st()).requests;
+  await warm(); await ttSleep(300); const s = await st(); ttOk(s.requests > n, "nothing was sent to wake it"); ttEq(s.models[SMART], "unloaded", "loaded the large model for nothing");
+});
+tt("audit: greetings, documents and the web", async () => {
+  const s = new AbortController().signal; await fakeLLM({ answer: "NU" });
+  for (const t of ["salut ce vreme e azi în Cluj", "hey what's the latest iPhone price", "Highest inflation rate this month 2026"]) ttOk(await autoWeb(t, false, FAST, s) >= 1, t);
+  for (const t of ["salut", "bună ziua!", "thanks", "hi"]) ttEq(await autoWeb(t, false, FAST, s), 0, t);
+  ttEq(await autoWeb("care e ultima clauză din contract?", true, FAST, s), 0, "searched for something in the document");
+});
+tt("audit: italics, links with brackets, translations", async () => {
+  ttHas(md("_(stopped)_", []), /<em>\(stopped\)<\/em>/); ttNot(md("snake_case_name și _x_y", []), /<em>/);
+  ttHas(md("[Java](https://en.wikipedia.org/wiki/Java_(island))", []), /href="https:\/\/en\.wikipedia\.org\/wiki\/Java_\(island\)"/);
+  ttHas(langRule("Tradu în engleză: vreau o cafea și un ceai"), /translation/); ttNot(langRule("Tradu în engleză: vreau o cafea"), /whole answer in Romanian/);
+});
+tt("audit: the window grows to show a whole panel", async () => {
+  await freshAll(); await openHist(); ttOk($("histb").classList.contains("on")); await native("full", { on: true }); await ttSleep(300); await native("full", { on: false }); await ttSleep(300);
+  ttOk(!$("histb").classList.contains("on"), "History icon left lit"); await uxSize(760, undefined, false);
+  for (const [id, open, close] of [["keys", () => toggleKeys(true), () => toggleKeys(false)], ["acts", openActs, closeActs]]) {
+    open(); await ttSleep(600); const k = $(id); ttOk(k.clientHeight > 150 && k.scrollHeight - k.clientHeight <= 1, id + ": " + k.clientHeight + " of " + k.scrollHeight + " px"); close(); await ttSleep(200);
+  }
+});
+tt("audit: panels scroll in a short window; Defaults asks first", async () => {
+  await freshAll(); openActs(); const n = ACTIONS.length; ACTIONS.push({ name: "A mea", prompt: "x", paste: false }); renderActs();
+  const b = () => $("acts").querySelector('[data-op="reset"]'); b().click(); ttEq(ACTIONS.length, n + 1, "erased in one click"); ttHas(b().textContent, /Replace all/); b().click(); ttEq(ACTIONS.at(-1).name === "A mea", false); closeActs();
+  $("app").style.maxHeight = "260px"; try { toggleKeys(true); const k = $("keys"); ttOk(k.scrollHeight > k.clientHeight + 20 && getComputedStyle(k).overflowY === "auto" && k.getBoundingClientRect().bottom <= $("app").getBoundingClientRect().bottom + 1, "cut off"); } finally { toggleKeys(false); $("app").style.maxHeight = ""; }
 });

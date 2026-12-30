@@ -155,6 +155,7 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
     filtrul se oprește singur, ca să nu piardă ce spui peste ceilalți
   - totul rămâne pe Mac: sunetul nu se salvează nicăieri, transcrierea nu intră în căutări web; dacă Chat Rapid se
     închide în timpul ședinței, transcrierea de până atunci apare în istoric, cu „(interrupted)”
+  - căști puse sau scoase în timpul ședinței: înregistrarea continuă pe noul microfon; dacă nu se poate, apare în bara ședinței
   - necesită Whisper (./install-quick.sh --voice); merge cu ecranul deblocat (macOS oprește microfonul și captura când e blocat)
 - Calendar și Reminders: scrii „pune în calendar întâlnirea cu Ion joi la 10 la Origo”, „add dinner with Sarah next
   Tuesday at 7:30pm to my calendar”, „adaugă în Reminders să sun la bancă mâine la 9” sau, cu un email / o fereastră
@@ -213,6 +214,8 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
 - „Refă cu 27B” sub un răspuns de la 9B: aceeași întrebare, cu aceleași surse, modelului mare
 - Răspuns formatat frumos: liste, tabele, cod cu buton „Copy”, temă neagră
 - ⌘N conversație nouă; Esc ascunde (sau oprește răspunsul în curs, pe loc)
+- Nimic nu se pierde: la ⌘N în timpul unui răspuns, ce s-a scris rămâne în istoric; după o eroare, „Try again” trimite din nou
+  întrebarea cu tot cu fișierul, textul sau poza atașată; Stop înainte de răspuns pune întrebarea la loc în casetă
 - Iconița ✨ din bara de sus (dreapta), ca la Docker: arată ce model e în memorie și câtă memorie e ocupată
   - Pornește modelul rapid (9B) / deștept (27B)
   - Oprește modelul (eliberează memoria imediat)
