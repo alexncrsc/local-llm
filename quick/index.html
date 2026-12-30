@@ -561,11 +561,18 @@ const byModel = f => Object.fromEntries(Object.entries(MODELS).map(([id, m]) => 
 // price: USD pe 1M tokeni (intrare, ieșire cu tot cu gândirea, intrare din cache), planul cu plată, verificate în CLOUD_PRICED
 const CLOUD_PRICED = "Dec 23, 2026";
 const CLOUD = {
-  "gemini-4-neon": { label: "Gemini Neon", name: "Neon", price: [3, 15, .15], tip: "Gemini 4 Neon, the smartest: needs a Google account with billing; there is no free tier" },
-  "gemini-4-hydrogen": { label: "Gemini Hydrogen", name: "Hydrogen", price: [1.5, 7.5, .075], tip: "Gemini 4 Hydrogen: free tier or paid; on the free tier Google may use what you send to improve its products" },
+  "gemini-4-neon": { label: "Gemini Neon", name: "Neon", profile: "primary", price: [3, 15, .15], tip: "Gemini 4 Neon, the smartest: needs a Google account with billing; there is no free tier" },
+  "gemini-4-hydrogen": { label: "Gemini Hydrogen", name: "Hydrogen", profile: "primary", price: [1.5, 7.5, .075], tip: "Gemini 4 Hydrogen: free tier or paid; on the free tier Google may use what you send to improve its products" },
+  "hydrogen-free": { label: "Hydrogen Free", name: "Hydrogen Free", profile: "secondary", price: [0, 0, 0], tip: "Hydrogen Free: zero-cost tier, subject to Google's quota" },
+  "gemini-3.8-flash": { label: "Gemini 3.8 Flash", name: "3.8 Flash", profile: "secondary", price: null, tip: "Gemini 3.8 Flash · uses the separate secondary Google API key" },
+  "gemma-4-31b": { label: "Gemma 4 31B", name: "Gemma 31B", profile: "secondary", price: null, tip: "Gemma 4 31B · uses the separate secondary Google API key" },
 };
 if (!CLOUD[state.cloud]) state.cloud = "";
 let cloudKey = false;
+let secondaryCloudKey = false;
+const cloudProfile = id => CLOUD[id]?.profile || "primary";
+const selectedCloud = () => CLOUD[state.cloud] ? state.cloud : CLOUD[state.cloudLast] ? state.cloudLast : "gemini-4-hydrogen";
+const cloudKeyAvailable = profile => profile === "secondary" ? secondaryCloudKey : cloudKey;
 // Gândirea: secunde pe nivel (Scurtă/Medie/Lungă), la fel pentru ambele modele; bugetul în tokeni iese din viteza modelului
 // (la buget atins, llama.cpp oprește gândirea și modelul scrie răspunsul)
 const THINK_SECS = [0, 10, 20, 30];
@@ -583,7 +590,9 @@ const thinkEta = (lvl, m = state.auto ? (lvl >= 2 ? SMART : FAST) : state.model)
 };
 // Gemini nu primește o limită în secunde, doar un nivel; gândirea nu se poate opri de tot
 const CLOUD_EFFORT = ["low", "low", "medium", "high"];
-const thinkSub = l => state.cloud ? (l ? CLOUD_EFFORT[l] + " effort" : "as little as possible") : l ? thinkEta(l) : "answers directly";
+// Gemma știe doar gândire pornită („high”) sau deloc; la oprit nu trimitem câmpul
+const cloudEffort = (id, l) => id.startsWith("gemma") ? (l ? "high" : undefined) : CLOUD_EFFORT[l];
+const thinkSub = l => state.cloud ? (l ? cloudEffort(state.cloud, l) + " effort" : "as little as possible") : l ? thinkEta(l) : "answers directly";
 function paintThinkbar() {
   const opts = [[0, "Off", thinkSub(0)], ...[1, 2, 3].map(l => [l, THINK[l].name, thinkSub(l)])];
   $("thinkbar").innerHTML = `<span class="lbl">Thinking · ${LABEL[state.cloud || state.model]}</span>` + opts.map(([l, n, sub]) =>
@@ -608,47 +617,79 @@ function addCloudUse(model, usage, messages, answer, partial = false) {
   const tin = has ? usage.prompt_tokens : messages.reduce((n, m) => n + tokGuess(m.content), 0);
   const tout = !has ? guessOut : partial ? Math.max(guessOut, usage.total_tokens - tin) : usage.total_tokens - tin;   // total − intrare = răspuns + gândire
   const cached = has ? Math.min(tin, usage.prompt_tokens_details?.cached_tokens || 0) : 0;
-  const cost = ((tin - cached) * p[0] + cached * p[2] + tout * p[1]) / 1e6;
-  if (cloudUse) { cloudUse.in += tin; cloudUse.out += tout; cloudUse.usd += cost; cloudUse.est ||= !has || partial; }
-  const all = { ...state.cloudSpend, [monthKey()]: cloudMonth().usd + cost };
-  state.cloudSpend = Object.fromEntries(Object.entries(all).sort().slice(-12));
-  save();
+  const cost = p ? ((tin - cached) * p[0] + cached * p[2] + tout * p[1]) / 1e6 : null;
+  if (cloudUse) {
+    cloudUse.in += tin; cloudUse.out += tout;
+    if (cost === null) cloudUse.costKnown = false;
+    else cloudUse.usd += cost;
+    cloudUse.est ||= !has || partial;
+  }
+  if (cost !== null) {
+    const all = { ...state.cloudSpend, [monthKey()]: cloudMonth().usd + cost };
+    state.cloudSpend = Object.fromEntries(Object.entries(all).sort().slice(-12));
+    save();
+  }
   if ($("cspend")) $("cspend").textContent = "This month: " + usd(cloudMonth());
 }
-const useTip = u => `${u.in.toLocaleString("en-US")} tokens in · ${u.out.toLocaleString("en-US")} out (thinking included)${u.est ? " · estimated" : ""} · at paid prices from ${CLOUD_PRICED}; a free-tier key pays nothing`;
+const useTip = u => `${u.in.toLocaleString("en-US")} tokens in · ${u.out.toLocaleString("en-US")} out (thinking included)${u.est ? " · estimated" : ""}` +
+  (u.costKnown === false ? " · pricing unavailable" : ` · at paid prices from ${CLOUD_PRICED}; a free-tier key pays nothing`);
 // bara Gemini: fără cheie → caseta pentru cheie; cu cheie → alegerea modelului
-let cloudEdit = false;
+let cloudEdit = "";
 function paintCloudbar() {
-  const bar = $("cloudbar"), ask = cloudEdit || !cloudKey;
+  const bar = $("cloudbar"), profile = cloudEdit || cloudProfile(selectedCloud()), ask = !!cloudEdit || !cloudKeyAvailable(profile);
   if (ask && bar.querySelector("input")) return;       // nu ștergem ce lipești
   bar.innerHTML = ask
-    ? `<span class="lbl">Gemini · Google API key</span><input type="password" id="ckey" placeholder="Paste your key, then ↵" autocomplete="off" spellcheck="false" aria-label="Google API key">` +
-      `<button data-save>Save</button><button data-get title="Opens Google AI Studio in your browser">Get a key</button>` + (cloudKey ? `<button data-del title="Delete the key from this Mac">Remove key</button>` : "")
+    ? `<span class="lbl">Google API key · ${profile}</span><input type="password" id="ckey" placeholder="Paste your key, then ↵" autocomplete="off" spellcheck="false" aria-label="Google API key">` +
+      `<button data-save>Save</button><button data-get title="Opens Google AI Studio in your browser">Get a key</button>` +
+      `<button data-switch-profile="${profile === "primary" ? "secondary" : "primary"}">Use ${profile === "primary" ? "secondary" : "primary"} profile</button>` +
+      (cloudKeyAvailable(profile) ? `<button data-del title="Delete this profile's key from this Mac">Remove ${profile} key</button>` : "")
     : `<span class="lbl">Gemini · sends this chat to Google</span>` + Object.entries(CLOUD).map(([id, m]) =>
-        `<button data-c="${id}" class="${state.cloud === id ? "on" : ""}" title="${esc(m.tip)}">${m.name}</button>`).join("") + `<button data-key>Change key</button>` +
+        `<button data-c="${id}" class="${state.cloud === id ? "on" : ""}" title="${esc(m.tip)}">${m.name}</button>`).join("") +
+      `<button data-key="primary">Primary key</button><button data-key="secondary">Secondary key</button>` +
       `<span class="lbl" id="cspend" title="Estimated from the tokens Google reports, at paid prices (checked ${CLOUD_PRICED}). A free-tier key pays nothing. The exact bill is in Google AI Studio.">This month: ${usd(cloudMonth())}</span>`;
   const on = (sel, f) => bar.querySelector(sel)?.addEventListener("click", f);
   const saveKey = async () => {
     const k = $("ckey").value.trim();
     if (!/^[\w.-]{20,200}$/.test(k)) return flash("That doesn't look like a Google API key");
-    if (!(await native("cloudKey", { set: k }).catch(() => false))) return flash("Couldn't save the key");
-    $("ckey").value = ""; cloudKey = true; cloudEdit = false; bar.innerHTML = "";
-    setCloud(state.cloud || state.cloudLast || "gemini-4-hydrogen");
+    if (!(await native("cloudKey", { profile, set: k }).catch(() => false))) return flash("Couldn't save the key");
+    $("ckey").value = "";
+    if (profile === "secondary") secondaryCloudKey = true; else cloudKey = true;
+    cloudEdit = ""; bar.innerHTML = "";
+    const target = CLOUD[state.cloud] ? state.cloud
+      : CLOUD[state.cloudLast]?.profile === profile ? state.cloudLast
+      : profile === "secondary" ? "hydrogen-free" : "gemini-4-hydrogen";
+    setCloud(target);
   };
   on("[data-save]", saveKey);
   $("ckey")?.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); saveKey(); } });
+  $("ckey")?.addEventListener("input", e => { bar.querySelector("[data-switch-profile]").disabled = !!e.target.value; });
   on("[data-get]", () => native("open", { url: "https://aistudio.google.com/apikey" }));
-  on("[data-del]", async () => { await native("cloudKey", { set: "" }); cloudKey = false; cloudEdit = false; state.cloud = ""; save(); bar.innerHTML = ""; bar.hidden = true; paint(); fit(); flash("Google API key removed from this Mac"); });
-  on("[data-key]", () => { cloudEdit = true; paintCloudbar(); fit(); $("ckey").focus(); });
-  bar.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { setCloud(b.dataset.c); bar.hidden = true; fit(); q.focus(); });
+  on("[data-switch-profile]", e => { cloudEdit = e.currentTarget.dataset.switchProfile; bar.innerHTML = ""; paintCloudbar(); fit(); $("ckey").focus(); });
+  on("[data-del]", async () => {
+    await native("cloudKey", { profile, set: "" });
+    if (profile === "secondary") secondaryCloudKey = false; else cloudKey = false;
+    cloudEdit = "";
+    if (cloudProfile(state.cloud) === profile) state.cloud = "";
+    save(); bar.innerHTML = ""; bar.hidden = true; paint(); fit(); flash(`${profile} Google API key removed from this Mac`);
+  });
+  bar.querySelectorAll("[data-key]").forEach(b => b.onclick = () => { cloudEdit = b.dataset.key; paintCloudbar(); fit(); $("ckey").focus(); });
+  bar.querySelectorAll("[data-c]").forEach(b => b.onclick = () => {
+    setCloud(b.dataset.c);
+    const selectedProfile = cloudProfile(b.dataset.c);
+    if (!cloudKeyAvailable(selectedProfile)) {
+      cloudEdit = selectedProfile; paintCloudbar(); fit(); $("ckey").focus(); return;
+    }
+    bar.hidden = true; fit(); q.focus();
+  });
 }
 function setCloud(id) { state.cloud = state.cloudLast = id; save(); paint(); fit(); }
-function openCloudbar() { cloudEdit = false; $("cloudbar").innerHTML = ""; $("thinkbar").hidden = true; $("cloudbar").hidden = false; paintCloudbar(); fit(); ($("ckey") || q).focus(); }
+function openCloudbar(profile = "") { cloudEdit = profile; $("cloudbar").innerHTML = ""; $("thinkbar").hidden = true; $("cloudbar").hidden = false; paintCloudbar(); fit(); ($("ckey") || q).focus(); }
 async function pickCloud() {
   if (!$("cloudbar").hidden) { $("cloudbar").hidden = true; fit(); return q.focus(); }
   cloudKey = !!(await native("cloudKey").catch(() => false));
+  secondaryCloudKey = !!(await native("cloudKey", { profile: "secondary" }).catch(() => false));
   if (cloudKey && !state.cloud) setCloud(CLOUD[state.cloudLast] ? state.cloudLast : "gemini-4-hydrogen");
-  openCloudbar();
+  openCloudbar(cloudKeyAvailable(cloudProfile(selectedCloud())) ? "" : cloudProfile(selectedCloud()));
 }
 $("think").onclick = () => {
   const bar = $("thinkbar");
@@ -2885,19 +2926,23 @@ async function complete(body, signal, ms) {
   const sig = AbortSignal.any([signal, AbortSignal.timeout(ms)]);
   if (!CLOUD[body.model]) return fetchStop(API + "/v1/chat/completions", { method: "POST", headers: { "Content-Type": "application/json" }, signal: sig, body: JSON.stringify(body) }, signal);
   let r, t;
-  try { r = await streamFetch("gemini", { model: body.model, messages: body.messages, reasoning_effort: "low" }, sig); t = await r.text(); }
+  try { r = await streamFetch("gemini", { model: body.model, messages: body.messages, reasoning_effort: cloudEffort(body.model, 0) }, sig); t = await r.text(); }
   catch (e) { if (e.name === "AbortError") addCloudUse(body.model, null, body.messages, "", true); throw e; }   // Google taxează și ce a apucat să citească
-  if (!r.ok) throw new Error(cloudError(r.status, t));
+  if (!r.ok) throw new Error(cloudError(r.status, t, body.model));
   const j = JSON.parse(t);
   addCloudUse(body.model, j.usage, body.messages, j.choices?.[0]?.message?.content || "");
   return { json: async () => j };
 }
 // erorile Google, pe înțeles (corpul vine uneori ca listă)
-function cloudError(status, body) {
+function cloudError(status, body, model) {
   let m = ""; try { let j = JSON.parse(body); if (Array.isArray(j)) j = j[0]; m = j.error?.message || ""; } catch {}
-  if (status === 401 || status === 403 || /api key/i.test(m)) return "Google refused the API key. Change it with ⌘3 → Change key." + (m ? " (" + m.slice(0, 200) + ")" : "");
-  if (status === 429) return "Google's limit for your key was reached" + " (Gemini Neon has no free tier; Hydrogen's free tier has small limits). " + m.slice(0, 200);
-  return `Google answered with error ${status}. ` + m.slice(0, 300);
+  const profile = cloudProfile(model);
+  if (status === 401 || status === 403 || /api key|credential|unauthorized/i.test(m))
+    return `Google refused the API key for the ${profile} profile. Change that profile's key with ⌘3.`;
+  if (status === 429) return `Google's limit was reached (quota for the ${profile} API key); no other credential or model was tried.`;
+  if (status === 404) return `Google doesn't offer ${CLOUD[model]?.label || "this model"} to this API key (error 404). Pick another model with ⌘3.`;
+  if (status === 503) return `Google is overloaded right now (error 503). Try again in a minute; nothing was resent automatically, to save your quota.`;
+  return `Google answered with error ${status}. No other credential or model was tried.`;
 }
 // ce nu pleacă niciodată la Google: textul ferestrelor / paginilor private, ședințele, fragmentele din istoric.
 // Turele de dinainte de Gemini nu au marcajul priv: dacă aveau text atașat, le considerăm private.
@@ -3217,8 +3262,10 @@ async function sendInner(action, label, opts) {
     cloud = "";
   }
   if (cloud) {
-    cloudKey = !!(await native("cloudKey").catch(() => false));
-    if (!cloudKey) { openCloudbar(); flash("Add your Google API key to use Gemini"); return; }
+    const profile = cloudProfile(cloud);
+    const available = !!(await native("cloudKey", { profile }).catch(() => false));
+    if (profile === "secondary") secondaryCloudKey = available; else cloudKey = available;
+    if (!available) { openCloudbar(profile); flash(`Add your ${profile} Google API key to use this model`); return; }
   }
   // contextul atașat pleacă cu această întrebare
   const cText = redoOf ? "" : ctx.text, cFrom = redoOf ? "" : ctx.from, cUrl = redoOf ? redoOf.ctxUrl || "" : ctx.url, cImgs = redoOf ? [] : ctx.images.slice();
@@ -3230,7 +3277,7 @@ async function sendInner(action, label, opts) {
   const signal = ctrl.signal;
   out.classList.add("has");
 
-  cloudUse = cloud ? { in: 0, out: 0, usd: 0, est: false } : null;
+  cloudUse = cloud ? { in: 0, out: 0, usd: 0, est: false, costKnown: true } : null;
   let model = cloud || state.model, switched = false, autoWhy = "";
   if (cloud) ;
   else if ((state.auto || keptLocal) && !redoOf) {
@@ -3461,7 +3508,7 @@ async function sendInner(action, label, opts) {
     if (cloud) sentMsgs = messages;
     const res = await streamFetch(cloud ? "gemini" : direct + "/v1/chat/completions", {
         model, stream: true, messages,
-        ...(cloud ? { reasoning_effort: CLOUD_EFFORT[thinkLvl], stream_options: { include_usage: true } } : {
+        ...(cloud ? { reasoning_effort: cloudEffort(model, thinkLvl), stream_options: { include_usage: true } } : {
         chat_template_kwargs: { enable_thinking: think },
         // fără limită, 27B poate gândi 10+ minute (testat): oprim gândirea și cerem răspunsul
         ...(think ? { thinking_budget_tokens: THINK[thinkLvl].budget[model] || 1536,
@@ -3470,7 +3517,7 @@ async function sendInner(action, label, opts) {
         }),
     }, signal);
     if (!res.ok) sentMsgs = null;      // refuzată: nu costă
-    if (!res.ok && cloud) throw new Error(cloudError(res.status, await res.text()));
+    if (!res.ok && cloud) throw new Error(cloudError(res.status, await res.text(), model));
     if (!res.ok) throw new Error((await res.text()).slice(0, 300) || "HTTP " + res.status);
     const reader = res.body.getReader(), dec = new TextDecoder();
     let buf = "";
@@ -3545,7 +3592,7 @@ async function sendInner(action, label, opts) {
     const tps = timings?.predicted_per_second ? ` · ${timings.predicted_per_second.toFixed(0)} tok/s` : "";
     if (reasoning && !thinkSecs) thinkSecs = Math.max(1, Math.round((performance.now() - thinkT0) / 1000));
     const meta = `${autoWhy ? "auto · " : ""}${LABEL[model]}${switched ? " (auto-picked for image)" : ""}${think ? " · thinking " + THINK[thinkLvl].short : ""}${autoNote}` +
-      `${src.length ? " · " + src.length + (src.length === 1 ? " source" : " sources") : ""}${webMode === 2 && !fact ? " · deep" : ""}${fact ? " · fact-check" : ""}${webMode === 3 ? " · research " + researchSecs + " s" : ""} · ${secs} s${tps}${use ? " · " + usd(use) : ""}`;
+      `${src.length ? " · " + src.length + (src.length === 1 ? " source" : " sources") : ""}${webMode === 2 && !fact ? " · deep" : ""}${fact ? " · fact-check" : ""}${webMode === 3 ? " · research " + researchSecs + " s" : ""} · ${secs} s${tps}${use ? " · " + (use.costKnown === false ? "pricing unavailable" : usd(use)) : ""}`;
     const mark = stopped ? { stopped: true } : cut ? { cut: true } : {};
     const title = redoOf ? redoOf.title : cText && action ? `${label}: „${cText.slice(0, 60).replace(/\s+/g, " ")}…”`
       : imgParts.length && action ? `${label} (image)` : ask;
@@ -3576,7 +3623,10 @@ async function sendInner(action, label, opts) {
 
 paint();
 fit();
-if (state.cloud) native("cloudKey").then(k => { cloudKey = !!k; }).catch(() => {});
+if (state.cloud) {
+  native("cloudKey", { profile: "primary" }).then(k => { cloudKey = !!k; }).catch(() => {});
+  native("cloudKey", { profile: "secondary" }).then(k => { secondaryCloudKey = !!k; }).catch(() => {});
+}
 </script>
 </body>
 </html>

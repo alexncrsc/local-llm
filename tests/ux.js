@@ -412,13 +412,18 @@ tt("harness: code can still be run for tests despite the CSP (no eval in the pag
 
 /* ---------- Gemini (server fals: nimic nu pleacă la Google) ---------- */
 const FKEY = "TESTKEY-not-real-000000000000";
+const SKEY = "TESTSECONDARY-not-real-000000000000";
 const cloudSent = async () => (await (await fetch(API + "/__state")).json()).cloud || [];
 async function cloudOn(over = {}) {
   await freshAll(); $("cloudbar").hidden = true;
   await fetch(API + "/__cloudclear", { method: "POST", body: "{}" }); await native("cloudKey", { set: FKEY });
   Object.assign(state, { cloud: "gemini-4-neon", web: 0, think: 0, auto: true }, over); save(); paint();
 }
-const cloudOff = async () => { state.cloud = ""; state.cloudLast = ""; state.think = 0; $("cloudbar").hidden = true; MEM.length = 0; saveMem(); await native("cloudKey", { set: "" }); save(); paint(); };
+const cloudOff = async () => {
+  state.cloud = ""; state.cloudLast = ""; state.think = 0; cloudEdit = ""; $("cloudbar").hidden = true; MEM.length = 0; saveMem();
+  await native("cloudKey", { set: "" }); await native("cloudKey", { profile: "secondary", set: "" });
+  cloudKey = false; secondaryCloudKey = false; save(); paint();
+};
 tt("gemini: key bar, then the model choice (all sizes)", async () => {
   await cloudOff(); await freshAll();
   try {
@@ -428,12 +433,69 @@ tt("gemini: key bar, then the model choice (all sizes)", async () => {
       ttOk($("cloudbar").scrollWidth <= $("cloudbar").clientWidth + 1, "key bar overflows " + n);
       $("ckey").value = FKEY; $("cloudbar").querySelector("[data-save]").click();
       await ttUntil(() => state.cloud === "gemini-4-hydrogen", 3000, 50); await uxShot(`gemini-models-${n}`);
+      ttOk(["hydrogen-free", "gemini-3.8-flash", "gemma-4-31b"].every(id => $("cloudbar").querySelector(`[data-c="${id}"]`)), "secondary models missing");
       ttOk($("model").getBoundingClientRect().right <= innerWidth, "model switch overflows " + n);
       const c = document.querySelector(".controls"); ttOk(c.scrollWidth <= c.clientWidth + 1, "controls overflow " + n);
     }
     ttNot(JSON.stringify(localStorage), /TESTKEY/, "key in localStorage");
     ttEq(await native("cloudKey"), true); ttNot(document.documentElement.outerHTML, /TESTKEY/, "key left in the page");
   } finally { await cloudOff(); }
+});
+tt("gemini: model registry binds legacy models to primary and new targets to secondary", async () => {
+  await cloudOff(); await freshAll(); await fetch(API + "/__cloudclear", { method: "POST", body: "{}" });
+  try {
+    await native("cloudKey", { set: FKEY });
+    await native("cloudKey", { profile: "secondary", set: SKEY });
+    const expected = [
+      ["gemini-4-neon", FKEY], ["gemini-4-hydrogen", FKEY],
+      ["hydrogen-free", SKEY, "gemini-4-hydrogen"], ["gemini-3.8-flash", SKEY], ["gemma-4-31b", SKEY, "gemma-4-31b-it"],
+    ];
+    for (const [model, key, api = model] of expected) {
+      state.cloud = model; state.auto = false; state.web = 0; save(); paint(); reset(); q.value = "synthetic routing check";
+      await fakeLLM({ answer: "OK." }); await send();
+      const req = (await cloudSent()).at(-1);
+      ttEq([req?.body.model, req?.auth], [api, "Bearer " + key], model + " credential binding");
+      ttHas(turns.at(-1)?.answer || "", /OK/, model + " got no answer"); ttEq(turns.at(-1).model, model);
+      ttEq(req.body.reasoning_effort, model === "gemma-4-31b" ? undefined : "low", model + " effort");
+    }
+    ttNot(localStorage.getItem("qc"), /TESTKEY|TESTSECONDARY/, "key persisted in UI state");
+    ttNot(document.documentElement.outerHTML, /TESTKEY|TESTSECONDARY/, "key leaked into page");
+    ttNot(JSON.stringify(await cloudSent()).replace(/"auth":"Bearer [^"]+"/g, ""), /TESTKEY|TESTSECONDARY/, "key leaked outside authorization header");
+  } finally { await fakeLLM({}); await cloudOff(); }
+});
+tt("gemini: secondary profile can be configured and used without a primary key", async () => {
+  await cloudOff(); await freshAll(); await fetch(API + "/__cloudclear", { method: "POST", body: "{}" });
+  try {
+    await pickCloud();
+    ttHas($("cloudbar").textContent, /Google API key · primary/);
+    $("cloudbar").querySelector("[data-switch-profile]").click();
+    ttHas($("cloudbar").textContent, /Google API key · secondary/);
+    $("ckey").value = SKEY; $("cloudbar").querySelector("[data-save]").click();
+    await ttUntil(() => state.cloud === "hydrogen-free" && secondaryCloudKey, 3000, 50);
+    ttEq(await native("cloudKey"), false, "secondary setup changed primary credential");
+    ttEq(await native("cloudKey", { profile: "secondary" }), true);
+    $("cloudbar").querySelector('[data-c="gemma-4-31b"]').click();
+    reset(); q.value = "secondary-only route"; await fakeLLM({ answer: "OK." }); await send();
+    const requests = await cloudSent();
+    ttOk(requests.length > 0 && requests.every(r => r.auth === "Bearer " + SKEY), "secondary-only route used another credential");
+  } finally { await fakeLLM({}); await cloudOff(); }
+});
+tt("gemini: secondary auth and quota failures do not fall back or expose provider text", async () => {
+  await cloudOff(); await cloudOn(); await fetch(API + "/__cloudclear", { method: "POST", body: "{}" });
+  try {
+    state.cloud = "gemma-4-31b"; save(); paint(); await native("cloudKey", { profile: "secondary", set: "" });
+    q.value = "keep question"; await send();
+    ttOk(!$("cloudbar").hidden && $("ckey"), "missing secondary credential did not request its own key");
+    ttEq(q.value, "keep question"); ttEq((await cloudSent()).length, 0, "missing secondary key used another route");
+    await native("cloudKey", { profile: "secondary", set: SKEY }); secondaryCloudKey = true;
+    $("cloudbar").hidden = true; await native("__calls", { clear: true });
+    await fakeLLM({ status: 429, error: "quota" }); reset(); q.value = "quota isolation"; await send();
+    ttEq((await cloudSent()).map(r => r.auth), ["Bearer " + SKEY], "quota failure retried another credential");
+    ttHas(out.textContent, /quota for the secondary API key/);
+    ttNot(JSON.stringify(await native("__calls")), /startBackend/, "quota failure restarted the local model server");
+    await fakeLLM({ status: 401, error: SKEY }); reset(); q.value = "redaction check"; await send();
+    ttNot(out.textContent + localStorage.getItem("qc") + document.documentElement.outerHTML, /TESTSECONDARY/, "provider error exposed the secondary key");
+  } finally { await fakeLLM({}); await cloudOff(); }
 });
 tt("gemini: answer, thinking level, no llama-only fields, memory stays on the Mac", async () => {
   await cloudOn({ think: 3 }); MEM.push({ t: "Numele meu e Zamfir Testescu", at: 1 });
@@ -479,7 +541,7 @@ tt("gemini: calendar requests stay local; Auto and Redo never use Gemini", async
 });
 tt("gemini: errors are clear and don't restart the local server", async () => {
   try {
-    for (const [status, error, re] of [[429, "quota", /limit/], [400, "API key not valid", /refused the API key/], [503, "overloaded", /error 503/]]) {
+    for (const [status, error, re] of [[429, "quota", /limit/], [400, "API key not valid", /refused the API key/], [503, "overloaded", /overloaded right now \(error 503\)/], [404, "not found", /error 404.*⌘3/]]) {
       await cloudOn(); await native("__calls", { clear: true }); await fakeLLM({ status, error }); q.value = "salut"; await send();
       ttHas(out.textContent, re); ttOk(!(await native("__calls")).some(c => c.cmd === "startBackend"), "startBackend");
     }

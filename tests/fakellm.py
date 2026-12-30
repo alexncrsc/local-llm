@@ -56,6 +56,9 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/gemini/"):         # Gemini fals: ținem minte ce a primit „Google”
             S["cloud"] = S.get("cloud", []) + [{"auth": self.headers.get("Authorization"), "body": b}]
             S["requests"] += 1
+            # ca la Google: un id care nu e în documentație (verificat 27 dec. 2026) primește 404
+            if b.get("model") not in ("gemini-4-neon", "gemini-4-hydrogen", "gemini-3.8-flash", "gemma-4-31b-it"):
+                return self.json([{"error": {"code": 404, "message": "model not found", "status": "NOT_FOUND"}}], 404)
             return self.chat(b)
         if self.path == "/__cloudclear":
             S["cloud"] = []; return self.json({"ok": True})

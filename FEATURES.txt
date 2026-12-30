@@ -40,8 +40,12 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
   atașate lungi (peste ~12.000 de caractere) sau întrebări lungi. O conversație începută pe Smart rămâne pe Smart; dacă
   Smart e deja în memorie îl folosește (altfel l-ar descărca); când macOS semnalează memorie puțină, rămâne pe Fast.
   Sub răspuns scrie „auto · 27B”; ținând mouse-ul pe el vezi de ce l-a ales.
-- Gemini (Google), opțional (⌘3): Neon (doar cu plată) sau Hydrogen (gratuit cu limite, sau cu plată). Prima dată cere o
-  cheie API Google; cheia stă doar pe Mac, într-un fișier pe care îl poate citi doar contul tău (Change key → Remove key o șterge).
+- Modele Google, opționale (⌘3): Neon și Hydrogen păstrează cheia Google principală; Hydrogen Free, Gemini 3.8 Flash și
+  Gemma 4 31B folosesc un profil separat, cu o cheie secundară distinctă. Cheile sunt stocate separat pe Mac, în fișiere
+  pe care le poate citi doar contul tău; schimbarea sau ștergerea unui profil nu atinge celălalt.
+  Hydrogen Free este tarifat ca nivel fără cost; prețul Gemini 3.8 Flash și Gemma 4 31B nu este estimat de aplicație.
+  Prima configurare cere cheia profilului folosit; modelul selectat nu trece automat la altă cheie sau la alt model la
+  eroare de autentificare ori epuizarea cotei.
   Auto nu îl alege niciodată. La Google pleacă: întrebarea, conversația de până atunci, ce atașezi, sursele găsite pe net,
   data și fusul orar. NU pleacă: memoria, calendarul și sarcinile, căutarea în conversațiile salvate, textul ferestrelor,
   paginile private, ședințele; pentru ele (și pentru chaturile care le conțin) răspunde modelul local și îți spune asta.

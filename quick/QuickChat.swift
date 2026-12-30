@@ -1548,12 +1548,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             } else { search(body["q"] as? String ?? "") { replyHandler($0, nil) } }
         case "stream":
             let u = body["url"] as? String ?? ""
-            streamer.start(id: body["id"] as? String ?? "", url: u, body: body["body"] as? String ?? "",
-                           key: u == "gemini" ? Gemini.key(in: support) : nil)
+            let id = body["id"] as? String ?? ""
+            var streamBody = body["body"] as? String ?? ""
+            let key: String?
+            if u == "gemini" {
+                guard let data = streamBody.data(using: .utf8),
+                      let request = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let model = request["model"] as? String,
+                      let profile = Gemini.profile(for: model),
+                      let wired = Gemini.wire(request, model: model) else {
+                    streamer.fail(id: id, message: "Google model is not registered")
+                    replyHandler(true, nil); return
+                }
+                guard let resolved = Gemini.key(in: support, profile: profile) else {
+                    streamer.fail(id: id, message: "Credential for the selected Google model is not configured")
+                    replyHandler(true, nil); return
+                }
+                key = resolved; streamBody = wired
+            } else { key = nil }
+            streamer.start(id: id, url: u, body: streamBody, key: key)
             replyHandler(true, nil)
         case "cloudKey":                       // cheia Google: se poate pune / șterge din pagină, dar nu se poate citi înapoi
-            if let k = body["set"] as? String { replyHandler(Gemini.setKey(k, in: support), nil) }
-            else { replyHandler(Gemini.key(in: support) != nil, nil) }
+            guard let profile = Gemini.Profile(rawValue: body["profile"] as? String ?? "primary") else {
+                replyHandler(nil, "unknown credential profile"); return
+            }
+            if let k = body["set"] as? String { replyHandler(Gemini.setKey(k, in: support, profile: profile), nil) }
+            else { replyHandler(Gemini.key(in: support, profile: profile) != nil, nil) }
         case "streamCancel":
             streamer.cancel(id: body["id"] as? String ?? ""); replyHandler(true, nil)
         case "copy":
@@ -3152,17 +3172,60 @@ final class ResizeGrip: NSView {
 // venite din browser, iar anularea aici închide conexiunea direct, deci generarea se oprește imediat.
 // Gemini (Google): singura adresă din afara Mac-ului la care pleacă un chat, și doar când ai ales Gemini în fereastră
 enum Gemini {
+    enum Profile: String {
+        case primary, secondary
+    }
+
     static let endpoint = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
     static func file(_ dir: URL) -> URL { dir.appendingPathComponent("gemini.key") }
+    static func secondaryFile(_ dir: URL) -> URL { dir.appendingPathComponent("gemini-secondary.key") }
+    static func profile(for model: String) -> Profile? {
+        switch model {
+        case "gemini-4-neon", "gemini-4-hydrogen", "neon", "hydrogen": return .primary
+        case "hydrogen-free", "gemini-3.8-flash", "gemma-4-31b": return .secondary
+        default: return nil
+        }
+    }
+    // numele din aplicație → id-ul din API-ul Google („Hydrogen Free” e același model, cu cealaltă cheie)
+    static func apiModel(_ model: String) -> String {
+        switch model {
+        case "neon": return "gemini-4-neon"
+        case "hydrogen", "hydrogen-free": return "gemini-4-hydrogen"
+        case "gemma-4-31b": return "gemma-4-31b-it"
+        default: return model
+        }
+    }
+    static func wire(_ request: [String: Any], model: String) -> String? {
+        var r = request
+        r["model"] = apiModel(model)
+        return (try? JSONSerialization.data(withJSONObject: r)).flatMap { String(data: $0, encoding: .utf8) }
+    }
     static func key(in dir: URL) -> String? {
         let k = (try? String(contentsOf: file(dir), encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return k.isEmpty ? nil : k
+    }
+    static func key(in dir: URL, profile: Profile) -> String? {
+        switch profile {
+        case .primary: return key(in: dir)
+        case .secondary:
+            let k = (try? String(contentsOf: secondaryFile(dir), encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return k.isEmpty ? nil : k
+        }
     }
     static func setKey(_ k: String, in dir: URL) -> Bool {
         let f = file(dir)
         try? FileManager.default.removeItem(at: f)
         if k.isEmpty { return !FileManager.default.fileExists(atPath: f.path) }
         return FileManager.default.createFile(atPath: f.path, contents: Data(k.utf8), attributes: [.posixPermissions: 0o600])
+    }
+    static func setKey(_ k: String, in dir: URL, profile: Profile) -> Bool {
+        guard profile == .secondary else { return setKey(k, in: dir) }
+        let f = secondaryFile(dir), manager = FileManager.default
+        do {
+            if manager.fileExists(atPath: f.path) { try manager.removeItem(at: f) }
+            if k.isEmpty { return !manager.fileExists(atPath: f.path) }
+            return manager.createFile(atPath: f.path, contents: Data(k.utf8), attributes: [.posixPermissions: 0o600])
+        } catch { return false }
     }
 }
 
@@ -3183,7 +3246,10 @@ final class Streamer: NSObject, URLSessionDataDelegate {
     func start(id: String, url: String, body: String, key: String? = nil) {
         // pagina poate cere doar serverele locale sau „gemini”; nicio altă adresă
         guard let u = URL(string: url == "gemini" ? Gemini.endpoint : url),
-              url == "gemini" ? key != nil : u.host == "127.0.0.1" else { js("streamEnd", id, "URL invalid"); return }
+              url == "gemini" ? key != nil : u.host == "127.0.0.1" else {
+            js("streamEnd", id, url == "gemini" ? "Google credential unavailable" : "URL invalid")
+            return
+        }
         var req = URLRequest(url: u)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -3197,6 +3263,10 @@ final class Streamer: NSObject, URLSessionDataDelegate {
 
     func cancel(id: String) {
         byId[id]?.cancel()
+    }
+
+    func fail(id: String, message: String) {
+        js("streamEnd", id, message)
     }
 
     func js(_ fn: String, _ args: Any...) {
@@ -3398,6 +3468,29 @@ if let i = argv.firstIndex(of: "--test-meeting-live"), i + 1 < argv.count {
         }
     }
     a.run()
+}
+
+// o singură cerere scurtă, adevărată, la Google, cu cheia profilului; scrie doar codul, modelul și eroarea (consumă din cotă!)
+if let i = argv.firstIndex(of: "--test-cloud"), i + 2 < argv.count {
+    let model = argv[i + 1], path = argv[i + 2]
+    let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Chat Rapid")
+    guard let profile = Gemini.profile(for: model), let key = Gemini.key(in: dir, profile: profile),
+          let body = Gemini.wire(["model": model, "stream": true, "stream_options": ["include_usage": true], "reasoning_effort": "low",
+                                  "messages": [["role": "system", "content": "Answer briefly."], ["role": "user", "content": "Reply with OK."]]], model: model) else {
+        writeTestResult(["error": "no key or unknown model"], path); exit(1)
+    }
+    var req = URLRequest(url: URL(string: Gemini.endpoint)!, timeoutInterval: 90)
+    req.httpMethod = "POST"; req.httpBody = Data(body.utf8)
+    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
+    URLSession.shared.dataTask(with: req) { d, r, e in
+        let t = String(data: d ?? Data(), encoding: .utf8) ?? ""
+        let code = (r as? HTTPURLResponse)?.statusCode ?? 0
+        writeTestResult(["model": Gemini.apiModel(model), "status": code, "done": t.contains("[DONE]"), "usage": t.contains("total_tokens"),
+                         "error": code == 200 ? "" : (e?.localizedDescription ?? String(t.replacingOccurrences(of: key, with: "***").prefix(600)))], path)
+        exit(0)
+    }.resume()
+    dispatchMain()
 }
 
 // citirea cu voce, fără sunet: sintetizează în memorie (AVSpeechSynthesizer.write) și numără mostrele, pe limbă
