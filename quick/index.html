@@ -989,6 +989,8 @@ window.autoAsk = (text, from) => {
   const t = String(text).trim(); if (!t) return;
   if (busy) { window.putInput(text, from); flash("Still answering: your selection is in the chat, send it when it's done"); return; }
   reset(); ctx.text = ""; ctx.from = ""; ctx.url = ""; ctx.kind = ""; ctx.images = []; paintCtx();
+  // cu Gemini ales, selecția așteaptă ↵: nimic nu pleacă la Google fără să apeși tu
+  if (state.cloud && !LITE) { window.putInput(t, from); flash("Press ↵ to send it to Gemini"); return; }
   if (t.length <= 300 && t.split(/\s+/).length <= 50) { q.value = t; grow(); send(); }
   else { setContext(t, from); send(); }
 };

@@ -685,3 +685,14 @@ tt("audit: panels scroll in a short window; Defaults asks first", async () => {
   const b = () => $("acts").querySelector('[data-op="reset"]'); b().click(); ttEq(ACTIONS.length, n + 1, "erased in one click"); ttHas(b().textContent, /Replace all/); b().click(); ttEq(ACTIONS.at(-1).name === "A mea", false); closeActs();
   $("app").style.maxHeight = "260px"; try { toggleKeys(true); const k = $("keys"); ttOk(k.scrollHeight > k.clientHeight + 20 && getComputedStyle(k).overflowY === "auto" && k.getBoundingClientRect().bottom <= $("app").getBoundingClientRect().bottom + 1, "cut off"); } finally { toggleKeys(false); $("app").style.maxHeight = ""; }
 });
+tt("gemini: ⌥Space over selected text waits for ↵, local models still answer at once", async () => {
+  try {
+    await cloudOn(); await fakeLLM({ answer: "Ok." });
+    for (const s of ["ce înseamnă sintetic?", "Text sintetic lung. ".repeat(40)]) {
+      window.autoAsk(s, "Notes"); await ttSleep(400);
+      ttEq((await cloudSent()).length, 0, "sent without ↵"); ttOk(!busy && (q.value + ctx.text).includes(s.trim().slice(0, 15)), "the text is not in the chat");
+    }
+    await send(); ttEq((await cloudSent()).length, 1);
+    state.cloud = ""; window.autoAsk("ce înseamnă sintetic?", "Notes"); await ttUntil(() => turns.length === 1 && !busy, 5000, 50); ttEq((await cloudSent()).length, 1);
+  } finally { await cloudOff(); }
+});

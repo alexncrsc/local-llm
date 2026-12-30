@@ -68,6 +68,7 @@ CHAT RAPID (⌥Space + iconița din bara de sus)
 - Documente: doar manual, cu butonul + (⌘O) sau tras în fereastră; nu mai caută singur prin fișiere
   - indexare locală, automată, doar ce s-a schimbat; răspunsul arată fișierul și pagina
 - Text selectat + ⌥Space: se deschide un chat nou și selecția se trimite imediat
+  (cu Gemini ales, așteaptă ↵: nimic nu pleacă la Google fără să apeși tu)
   (o frază/întrebare scurtă = întrebare, cu internet Auto; un text lung = atașat și explicat).
   Dacă ții ⌥Space apăsat, selecția rămâne atașată și dictezi ce vrei despre ea.
 - Text selectat + ⌃⌥Space (Control+Option+Space): selecția ajunge în chatul curent FĂRĂ să se trimită
