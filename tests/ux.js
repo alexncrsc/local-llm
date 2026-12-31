@@ -696,3 +696,21 @@ tt("gemini: ⌥Space over selected text waits for ↵, local models still answer
     state.cloud = ""; window.autoAsk("ce înseamnă sintetic?", "Notes"); await ttUntil(() => turns.length === 1 && !busy, 5000, 50); ttEq((await cloudSent()).length, 1);
   } finally { await cloudOff(); }
 });
+tt("internet button keeps Photos only and Research on", async () => {
+  await freshAll(); const lit = id => $(id).classList.contains("on"), PX1 = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
+  try {
+    for (const [btn, mode] of [["pics", 4], ["deep", 3]]) {
+      state.web = -1; save(); paint(); $(btn).click(); ttEq(state.web, mode);
+      for (const m of [0, 1, 2, -1, 0, 1]) { $("web").click(); ttEq(state.web, mode, btn + " switched off by the internet button"); ttOk(lit(btn)); ttEq(state.webPrev, m); ttEq(lit("web"), m > 0); }
+      $(btn).click(); ttEq(state.web, 1, "the internet mode picked meanwhile is used after"); ttOk(!lit(btn) && lit("web"));
+    }
+    $("pics").click(); $("web").click(); await ttFake("search", [{ title: "a", url: "https://a.example", img: "https://a.example/a.jpg", thumb: PX1 }]);
+    q.value = "Lisabona"; await send(); ttOk(turns.at(-1).photos && turns.at(-1).imgs.length === 1, "no gallery"); ttEq(state.web, 4, "still on after a gallery");
+    for (const [tag, w, h, full] of [SIZES[0], SIZES[1], SIZES[3]]) {
+      await uxSize(w, h || undefined, full); $("web").click(); await ttSleep(300);
+      for (const x of document.getAnimations()) try { x.finish(); } catch {}      // fereastra ascunsă îngheață animațiile
+      ttOk(getComputedStyle($("pics")).backgroundColor !== "rgba(0, 0, 0, 0)", "Photos only is not lit"); ttOk(!ctxNote || ctxNote.msg === flashMsg, "an old message stays under the new one"); await uxShot("photos-with-internet-" + tag);
+    }
+    await uxSize(760, undefined, false);
+  } finally { await ttFake("search", []); state.web = -1; delete state.webPrev; save(); paint(); }
+});

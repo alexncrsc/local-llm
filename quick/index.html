@@ -470,20 +470,21 @@ const sizeOf = c => typeof c === "string" ? c.length : c.reduce((n, p) => n + (p
 /* ---------- preferințe ---------- */
 const coffeeOn = () => LITE && !!state.coffee;
 $("coffee").onclick = () => { state.coffee = !state.coffee; save(); paint(); q.focus(); flash(state.coffee ? "Coffee mode: only coffee questions" : "Coffee mode off"); };
+const netMode = () => state.web > 2 ? state.webPrev ?? -1 : state.web, specialName = () => state.web === 3 ? "Research" : "Photos only";
 function save() { localStorage.setItem("qc", JSON.stringify(state)); }
 function paint() {
   document.querySelectorAll("#model button").forEach(b => b.classList.toggle("on", b.dataset.c ? state.cloud === b.dataset.c : state.cloud ? b.dataset.m === "cloud" : state.auto ? b.dataset.m === "auto" : b.dataset.m === state.model));
-  const w = state.web, special = w === 3 || w === 4;
+  // în Research / Doar poze globul arată (și schimbă) modul de internet care rămâne după ele
+  const special = state.web > 2, w = netMode();
   $("web").classList.toggle("on", w === 1 || w === 2);
-  $("web").classList.toggle("off", w === 0 || special);
-  $("webb").textContent = special ? "" : { "-1": "A", 0: "", 1: "", 2: "+" }[w];
-  $("web").dataset.tip = special ? `Internet: paused while ${w === 3 ? "Research" : "Photos only"} is on · click = Auto (⌘I)`
-    : { "-1": "Internet: Auto · searches only when the question needs current info", 0: "Internet: off · answers only from what the model knows",
-        1: "Internet: quick · uses result snippets", 2: "Internet: deep · reads full pages (slower, more accurate)" }[w] + " · click to change (⌘I)";
-  $("deep").classList.toggle("on", w === 3);
+  $("web").classList.toggle("off", w === 0);
+  $("webb").textContent = { "-1": "A", 0: "", 1: "", 2: "+" }[w];
+  $("web").dataset.tip = { "-1": "Internet: Auto · searches only when the question needs current info", 0: "Internet: off · answers only from what the model knows",
+        1: "Internet: quick · uses result snippets", 2: "Internet: deep · reads full pages (slower, more accurate)" }[w] + (special ? ` · used after ${specialName()}` : "") + " · click to change (⌘I)";
+  $("deep").classList.toggle("on", state.web === 3);
   $("coffee").classList.toggle("on", coffeeOn()); $("coffee").setAttribute("aria-pressed", coffeeOn());
   if (LITE && !ctx.text && !ctx.images.length) q.placeholder = coffeeOn() ? "Ask about coffee…" : "Ask anything…";
-  $("pics").classList.toggle("on", w === 4);
+  $("pics").classList.toggle("on", state.web === 4);
   $("think").classList.toggle("on", state.think > 0);
   // nivelul ca 3 bare (ca semnalul): ține butonul la fel de lat ca înainte
   $("thinki").innerHTML = `<svg width="13" height="13" viewBox="0 0 13 13">${[0, 1, 2].map(i =>
@@ -511,10 +512,13 @@ document.querySelectorAll("#model button").forEach(b => b.onclick = () => {
 // apelat din meniul de sus când alegi un model acolo
 window.setModel = m => { state.cloud = ""; $("cloudbar").hidden = true; state.model = m; save(); paint(); refresh(); };
 $("web").onclick = () => {
-  const order = [-1, 0, 1, 2];
-  state.web = order[(order.indexOf(state.web) + 1) % 4]; save(); paint(); q.focus();
-  flash({ "-1": "Internet: Auto (searches only when needed)", 0: "Internet off",
-          1: "Internet quick: result snippets", 2: "Internet deep: reads full pages" }[state.web]);
+  // Research și Doar poze rămân pornite: se schimbă doar internetul de după ele
+  const order = [-1, 0, 1, 2], next = order[(order.indexOf(netMode()) + 1) % 4], special = state.web > 2;
+  if (special) state.webPrev = next; else state.web = next;
+  save(); paint(); q.focus();
+  if (special) flash(`${specialName()} stays on · then internet ${{ "-1": "Auto", 0: "off", 1: "quick", 2: "deep" }[next]}`);
+  else flash({ "-1": "Internet: Auto (searches only when needed)", 0: "Internet off",
+          1: "Internet quick: result snippets", 2: "Internet deep: reads full pages" }[next]);
 };
 // Research și Doar poze: comutatoare separate; la oprire revine modul de internet de dinainte
 function special(mode, msg) {
@@ -838,8 +842,9 @@ async function refresh() {
   return serverUp;
 }
 function flash(msg) {
+  if (ctxNote?.flash) noteCtx(null);      // mesajul lung de dinainte nu rămâne sub cel nou
   flashMsg = msg; paintStatus(); fit();
-  const st = $("stat"); if (st.scrollWidth > st.clientWidth + 1 && !ctxNote?.bad) noteCtx(msg);      // nu încape sus: întreg, sub câmpul de scris
+  const st = $("stat"); if (st.scrollWidth > st.clientWidth + 1 && !ctxNote?.bad) { noteCtx(msg); ctxNote.flash = true; }      // nu încape sus: întreg, sub câmpul de scris
   clearTimeout(flashT); flashT = setTimeout(() => { flashMsg = null; paintStatus(); }, 5000);
 }
 function paintStatus() {
